@@ -51,7 +51,7 @@ async function renderReservations(container, inscription, showView) {
       var nextReset = new Date();
       nextReset.setDate(1);
       nextReset.setMonth(nextReset.getMonth() + 1);
-      var resetLabel = (nextReset.getDate() === 1 ? '1<sup>er</sup> ' : nextReset.getDate() + ' ')
+      var resetLabel = (nextReset.getDate() === 1 ? '1er ' : nextReset.getDate() + ' ')
         + nextReset.toLocaleDateString('fr-FR', { month: 'long' });
       cartes.push('<div class="ur-stat">'
         + '<small>Pass de ' + nomMoisCourant() + '</small>'
@@ -178,7 +178,16 @@ async function renderReservations(container, inscription, showView) {
         } catch (e) {
           btn.disabled = false;
           btn.textContent = 'Annuler';
-          alert('Erreur : ' + e.message);
+          // Message affiché sous le bouton (plutôt qu'une fenêtre alert) et lu par les lecteurs d'écran
+          var msg = btn.parentElement.querySelector('.usager-error[role="alert"]');
+          if (!msg) {
+            msg = document.createElement('p');
+            msg.className = 'usager-error';
+            msg.setAttribute('role', 'alert');
+            msg.style.marginTop = '8px';
+            btn.insertAdjacentElement('afterend', msg);
+          }
+          msg.textContent = 'L\'annulation n\'a pas fonctionné. Vérifiez votre connexion internet, puis réessayez. (Détail : ' + (e.message || e) + ')';
         }
       });
     });

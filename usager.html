@@ -24,6 +24,7 @@
   </script>
 </head>
 <body>
+<a href="#usager-content" class="lien-evitement" id="lien-evitement">Aller au contenu</a>
 
 <header id="usager-header">
   <div class="usager-logo">
@@ -63,9 +64,11 @@
     </div>
   </aside>
 
-  <main id="usager-content">
+  <main id="usager-content" tabindex="-1">
     <!-- Inject&eacute; par usager-app.js -->
   </main>
+  <!-- Annonce le nom de l'écran affiché aux lecteurs d'écran (voir usager-app.js) -->
+  <p id="usager-annonce-vue" class="sr-only" aria-live="polite"></p>
 
 </div>
 
@@ -94,6 +97,7 @@
     <span>© 2026 CCAS d'Antibes — Handiplage</span>
     <a href="mentions-legales.html">Mentions légales</a>
     <a href="politique-confidentialite.html">Politique de confidentialité</a>
+    <a href="accessibilite.html">Accessibilité : non conforme</a>
   </div>
 </footer>
 

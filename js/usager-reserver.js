@@ -109,7 +109,9 @@ function _renderReserverContent(container, inscription, showView, days, dateKeys
   var dayFr    = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   var monthsFr = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 
-  var weekBar = '<div class="usager-week-bar">';
+  // Jours = vrais boutons (clavier + lecteur d'écran). Le libellé lu est la date en toutes
+  // lettres et la disponibilité ; l'affichage abrégé (« lun. 6 ») est masqué aux lecteurs d'écran.
+  var weekBar = '<div class="usager-week-bar" role="group" aria-label="Choisir un jour">';
   var lastMonth = -1;
   dateKeys.forEach(function(dateISO) {
     var d        = new Date(dateISO + 'T00:00:00');
@@ -117,16 +119,19 @@ function _renderReserverContent(container, inscription, showView, days, dateKeys
     var hasAvail = slots.some(function(s) { return s.available; });
     var cls      = hasAvail ? (dateISO === selectedDate ? 'selected available' : 'available') : 'full';
     if (dateISO === selectedDate) cls = hasAvail ? 'selected available' : 'selected full';
-    // Séparateur de mois
+    // Séparateur de mois (décoratif : le mois est déjà dans le libellé de chaque jour)
     if (d.getMonth() !== lastMonth) {
-      weekBar += '<div class="usager-month-sep">' + monthsFr[d.getMonth()] + '</div>';
+      weekBar += '<div class="usager-month-sep" aria-hidden="true">' + monthsFr[d.getMonth()] + '</div>';
       lastMonth = d.getMonth();
     }
-    weekBar += '<div class="usager-day-btn ' + cls + '" data-date="' + dateISO + '">'
-      + '<div class="usager-day-letter">' + dayFr[d.getDay()] + '</div>'
-      + '<div class="usager-day-num">' + d.getDate() + '</div>'
-      + (hasAvail ? '<div class="usager-day-dot"></div>' : '<div style="height:10px"></div>')
-      + '</div>';
+    var dateLue = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    weekBar += '<button type="button" class="usager-day-btn ' + cls + '" data-date="' + dateISO + '"'
+      + ' aria-pressed="' + (dateISO === selectedDate) + '"'
+      + ' aria-label="' + dateLue + (hasAvail ? ', places disponibles' : ', complet') + '">'
+      + '<span class="usager-day-letter" aria-hidden="true">' + dayFr[d.getDay()] + '</span>'
+      + '<span class="usager-day-num" aria-hidden="true">' + d.getDate() + '</span>'
+      + (hasAvail ? '<span class="usager-day-dot" aria-hidden="true"></span>' : '<span class="usager-day-vide" aria-hidden="true"></span>')
+      + '</button>';
   });
   weekBar += '</div>';
 
@@ -172,6 +177,10 @@ function _renderReserverContent(container, inscription, showView, days, dateKeys
       }
       var newBar = container.querySelector('.usager-week-bar');
       if (newBar) newBar.scrollLeft = savedScroll;
+      // La page vient d'être redessinée : on remet le focus sur le jour choisi,
+      // sinon une personne au clavier ou au lecteur d'écran repartirait du haut de la page.
+      var jourChoisi = container.querySelector('.usager-day-btn[data-date="' + selectedDate + '"]');
+      if (jourChoisi) jourChoisi.focus({ preventScroll: true });
     });
   });
 
@@ -285,29 +294,32 @@ function _renderSlots(slots, dateISO) {
     var cls    = s.userBooked ? 'booked' : (s.dayLimit || !s.available) ? 'full' : '';
     var color  = _SLOT_COLORS[(s.creneauId - 1) % _SLOT_COLORS.length];
     var resaAttr = s.resaId ? ' data-resa-id="' + s.resaId + '"' : '';
+    // Créneau réservable ou déjà réservé (cliquable pour le gérer) = vrai bouton ;
+    // créneau complet ou fermé = simple texte, lu mais pas activable.
     if (s.userBooked) {
-      return '<div class="usager-slot-card usager-slot-c' + s.creneauId + ' booked" data-creneau-id="' + s.creneauId + '"' + resaAttr + ' style="border-left:4px solid ' + color + ';cursor:pointer">'
-        + '<div class="usager-slot-dot" style="background:' + color + '"></div>'
-        + '<div class="usager-slot-body usager-slot-body-booked">'
-        +   '<div class="usager-slot-label">' + _escR(s.label) + '</div>'
-        +   '<div class="usager-slot-badge booked-badge">✓ Réservé</div>'
-        + '</div>'
-        + '</div>';
+      return '<button type="button" class="usager-slot-card usager-slot-c' + s.creneauId + ' booked" data-creneau-id="' + s.creneauId + '"' + resaAttr + ' style="border-left:4px solid ' + color + ';cursor:pointer">'
+        + '<span class="usager-slot-dot" style="background:' + color + '" aria-hidden="true"></span>'
+        + '<span class="usager-slot-body usager-slot-body-booked">'
+        +   '<span class="usager-slot-label">' + _escR(s.label) + '</span> '
+        +   '<span class="usager-slot-badge booked-badge">✓ Réservé<span class="sr-only"> : voir ou annuler</span></span>'
+        + '</span>'
+        + '</button>';
     }
     var badge = s.ferme
-      ? '<div class="usager-slot-badge full-badge">Plage fermée</div>'
+      ? '<span class="usager-slot-badge full-badge">Plage fermée</span>'
       : s.dayLimit
-      ? '<div class="usager-slot-badge full-badge">Limite journalière atteinte</div>'
+      ? '<span class="usager-slot-badge full-badge">Limite journalière atteinte</span>'
       : !s.available
-        ? '<div class="usager-slot-badge full-badge">Complet</div>'
-        : '<div class="usager-slot-badge">' + s.remaining + ' place' + (s.remaining > 1 ? 's' : '') + '</div>';
-    return '<div class="usager-slot-card usager-slot-c' + s.creneauId + ' ' + cls + '" data-creneau-id="' + s.creneauId + '" style="border-left:4px solid ' + color + '">'
-      + '<div class="usager-slot-dot" style="background:' + color + '"></div>'
-      + '<div class="usager-slot-body">'
-      +   '<div class="usager-slot-label">' + _escR(s.label) + '</div>'
+        ? '<span class="usager-slot-badge full-badge">Complet</span>'
+        : '<span class="usager-slot-badge">' + s.remaining + ' place' + (s.remaining > 1 ? 's' : '') + '</span>';
+    var balise = cls === 'full' ? 'div' : 'button type="button"';
+    return '<' + balise + ' class="usager-slot-card usager-slot-c' + s.creneauId + ' ' + cls + '" data-creneau-id="' + s.creneauId + '" style="border-left:4px solid ' + color + '">'
+      + '<span class="usager-slot-dot" style="background:' + color + '" aria-hidden="true"></span>'
+      + '<span class="usager-slot-body">'
+      +   '<span class="usager-slot-label">' + _escR(s.label) + '</span> '
       +   badge
-      + '</div>'
-      + '</div>';
+      + '</span>'
+      + '</' + (cls === 'full' ? 'div' : 'button') + '>';
   }).join('');
 }
 

@@ -228,13 +228,19 @@ html, body { overflow-x: clip; }
   gap: 8px;
   align-items: center;
 }
-.pub-dob select { flex: 1; min-width: 0; }
-/* Petits écrans : marges intérieures réduites pour que « Année » reste lisible en entier */
+/* Chaque menu prend la largeur de son contenu (le mois est écrit en toutes lettres : « septembre ») */
+.pub-dob { flex-wrap: wrap; }
+.pub-dob select { min-width: 0; }
+.pub-dob #f-dob-j { flex: 1 1 72px; }
+.pub-dob #f-dob-m { flex: 2 1 114px; }   /* assez large pour « septembre » en entier */
+.pub-dob #f-dob-y { flex: 1 1 86px; }    /* si la place manque, l'année passe à la ligne au lieu d'être coupée */
+.pub-dob span { color: #6b7385; font-size: 1.1rem; }
+/* Petits écrans : marges réduites et « / » masqués (décoratifs) pour que « Année » reste lisible en entier */
 @media (max-width: 480px) {
   .pub-dob { gap: 6px; }
   .pub-field .pub-dob select { padding-left: 10px; padding-right: 4px; }
+  .pub-dob span { display: none; }
 }
-.pub-dob span { color: #aaa; font-size: 1.1rem; }
 
 /* Cases à cocher et radios */
 .pub-checks { display: flex; flex-direction: column; gap: 10px; }
@@ -254,7 +260,7 @@ html, body { overflow-x: clip; }
   cursor: pointer;
   accent-color: #05559b;
 }
-.pub-hint { font-size: .8125rem; color: #4a5568; }
+.pub-hint { font-size: .875rem; color: #4a5568; }
 
 /* Fichiers */
 .pub-field input[type="file"] {
@@ -272,7 +278,7 @@ html, body { overflow-x: clip; }
   border: 1px solid #e6ecf3;
   border-radius: 12px;
   padding: 14px 16px;
-  font-size: .8125rem;
+  font-size: .875rem;
   color: #2f3b52;
   line-height: 1.6;
   margin-bottom: 16px;
@@ -316,6 +322,41 @@ html, body { overflow-x: clip; }
 }
 .pub-errors.visible { display: block; }
 .pub-errors p { margin-bottom: 4px; }
+.pub-errors:focus { outline: 3px solid #b71c1c; outline-offset: 2px; }
+.pub-errors-titre { font-weight: 700; font-size: 1rem; margin-bottom: 8px; }
+.pub-errors ul { margin: 0 0 0 18px; }
+.pub-errors li { margin-bottom: 4px; }
+.pub-errors a { color: #b71c1c; font-weight: 600; }
+
+/* Titre d'un groupe de champs (date de naissance, cases à cocher…) : même aspect qu'une étiquette */
+.pub-field .pub-label {
+  display: block;
+  font-size: .875rem;
+  font-weight: 600;
+  color: #1a2340;
+  margin-bottom: 6px;
+}
+h2.pub-card-title { margin-top: 0; font-family: inherit; }
+.pub-intro { font-size: .9375rem; color: #2f3b52; margin: -6px 0 16px; }
+
+/* Erreur affichée sous le champ concerné */
+.pub-err {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  color: #b71c1c;
+  font-size: .9rem;
+  font-weight: 600;
+  margin-top: 6px;
+  line-height: 1.4;
+}
+.pub-err::before { content: '⚠'; }
+.pub-field input[aria-invalid="true"],
+.pub-field select[aria-invalid="true"] { border-color: #c62828; background: #fff8f8; }
+.pub-groupe-invalide {
+  border-left: 3px solid #c62828;
+  padding-left: 10px;
+}
 
 .pub-success {
   background: #e8f5e9;
@@ -329,7 +370,7 @@ html, body { overflow-x: clip; }
 .pub-success p    { color: #555; font-size: .9375rem; line-height: 1.5; }
 
 /* ── Footer ─────────────────────────────────────────────────────── */
-.site-footer { background: #1a2340; color: rgba(255,255,255,.65); font-size: .8125rem; padding: 18px 20px calc(18px + env(safe-area-inset-bottom, 0px)); margin-top: 32px; }
+.site-footer { background: #1a2340; color: rgba(255,255,255,.65); font-size: .875rem; padding: 18px 20px calc(18px + env(safe-area-inset-bottom, 0px)); margin-top: 32px; }
 .site-footer-inner { max-width: 680px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
 .site-footer-inner a { color: rgba(255,255,255,.8); text-decoration: none; }
 .site-footer-inner a:hover { color: white; text-decoration: underline; }
@@ -429,3 +470,26 @@ body.legal-page { background: #eef2f6 linear-gradient(180deg, #e7eef6 0%, #eef2f
 @media (pointer: coarse) {
   input, select, textarea { font-size: max(16px, 1em) !important; }
 }
+
+/* Texte lu par les lecteurs d'écran mais masqué à l'écran */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Lien « Aller au contenu » : invisible tant qu'on n'utilise pas le clavier,
+   il apparaît en haut à gauche dès qu'il reçoit le focus (premier appui sur Tab) */
+.lien-evitement {
+  position: absolute;
+  left: 12px;
+  top: -100px;
+  z-index: 10000;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #05559b;
+  color: #fff;
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(10,22,40,.3);
+}
+.lien-evitement:focus { top: 12px; outline: 3px solid #ee751d; outline-offset: 2px; }
+/* Le contenu principal reçoit le focus via ce lien : pas de cadre */
+main[tabindex="-1"]:focus { outline: none; }

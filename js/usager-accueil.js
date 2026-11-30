@@ -53,7 +53,7 @@ async function renderAccueil(container, inscription, showView) {
       + '</div>'
       : '<div class="usager-summary-card">'
       +   '<div class="usager-summary-label">Prochaine réservation</div>'
-      +   '<div class="usager-summary-value" style="font-size:.9rem;color:#aaa">Aucune prévue</div>'
+      +   '<div class="usager-summary-value" style="font-size:.9rem;color:#5f6368">Aucune prévue</div>'
       + '</div>';
 
     var pct      = balance.quota > 0 ? Math.round((balance.remaining / balance.quota) * 100) : 0;
@@ -92,13 +92,15 @@ async function renderAccueil(container, inscription, showView) {
     container.innerHTML = annonceHtml
       + '<h1 class="usager-hello">Bonjour, <span class="usager-hello-name">' + _escA(inscription.prenom) + '</span></h1>'
       + '<div class="usager-summary-row">' + nextCard + passCard + '</div>'
-      + '<div class="usager-tiles">'
-      +   '<div class="usager-tile usager-tile-primary' + (inscription.passActif && !seasonOver ? '' : ' usager-tile-pass-off') + '" data-view="reserver"><div class="usager-tile-icon"><img src="icone%20r%C3%A9server.svg" alt="Réserver"></div><div class="usager-tile-label">Réserver</div>' + (inscription.passActif && !seasonOver ? '' : '<span class="usager-tile-lock">🔒</span>') + '</div>'
-      +   '<div class="usager-tile" data-view="reservations"><div class="usager-tile-icon"><img src="icone%20mes%20r%C3%A9servations.svg" alt="Mes réservations"></div><div class="usager-tile-label">Mes réservations</div></div>'
-      +   '<div class="usager-tile" data-view="compte"><div class="usager-tile-icon"><img src="icone%20mon%20compte.svg" alt="Mon compte"></div><div class="usager-tile-label">Mon compte</div></div>'
-      +   '<div class="usager-tile" data-view="infos"><div class="usager-tile-icon"><img src="icone%20infos.svg" alt="Infos"></div><div class="usager-tile-label">Infos</div></div>'
-      +   '<div class="usager-tile" data-view="contact"><div class="usager-tile-icon"><img src="icone%20contact.svg" alt="Contact"></div><div class="usager-tile-label">Contact</div></div>'
-      + '</div>';
+      // Tuiles = vrais boutons : atteignables à la touche Tab, activables avec Entrée ou Espace,
+      // annoncés « bouton » par les lecteurs d'écran. Icônes décoratives (alt vide) : le libellé suffit.
+      + '<nav class="usager-tiles" aria-label="Menu principal">'
+      +   '<button type="button" class="usager-tile usager-tile-primary' + (inscription.passActif && !seasonOver ? '' : ' usager-tile-pass-off') + '" data-view="reserver"><span class="usager-tile-icon"><img src="icone%20r%C3%A9server.svg" alt=""></span><span class="usager-tile-label">Réserver</span>' + (inscription.passActif && !seasonOver ? '' : '<span class="usager-tile-lock" aria-hidden="true">🔒</span><span class="sr-only"> (indisponible pour le moment)</span>') + '</button>'
+      +   '<button type="button" class="usager-tile" data-view="reservations"><span class="usager-tile-icon"><img src="icone%20mes%20r%C3%A9servations.svg" alt=""></span><span class="usager-tile-label">Mes réservations</span></button>'
+      +   '<button type="button" class="usager-tile" data-view="compte"><span class="usager-tile-icon"><img src="icone%20mon%20compte.svg" alt=""></span><span class="usager-tile-label">Mon compte</span></button>'
+      +   '<button type="button" class="usager-tile" data-view="infos"><span class="usager-tile-icon"><img src="icone%20infos.svg" alt=""></span><span class="usager-tile-label">Infos</span></button>'
+      +   '<button type="button" class="usager-tile" data-view="contact"><span class="usager-tile-icon"><img src="icone%20contact.svg" alt=""></span><span class="usager-tile-label">Contact</span></button>'
+      + '</nav>';
 
     var annonceToggle = container.querySelector('.usager-annonce-toggle');
     if (annonceToggle) {

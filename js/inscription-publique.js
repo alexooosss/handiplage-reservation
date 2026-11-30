@@ -5,30 +5,119 @@ function _escP(s) {
   return (s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function validatePublicForm(data) {
+// Validation détaillée : chaque erreur indique le champ concerné (pour l'afficher sous ce champ)
+// et un message simple, qui dit quoi faire.
+function validerChampsInscription(data) {
   var errors = [];
-  if (!data.nom)                errors.push('Nom requis');
-  if (!data.prenom)             errors.push('Prénom requis');
-  if (!data.dobJ || !data.dobM || !data.dobY) errors.push('Date de naissance complète requise');
-  if (!data.telephone)          errors.push('Téléphone requis');
-  if (!data.mail)               errors.push('Adresse mail requise');
-  if (!data.mail2)              errors.push('Confirmation mail requise');
-  if (data.mail && data.mail2 && data.mail !== data.mail2) errors.push('Les deux adresses mail ne correspondent pas');
-  if (!data.contact || data.contact.length === 0) errors.push('Modalité de contact préférée requise');
-  if (!data.adresse)            errors.push('Adresse requise');
-  if (!data.cp)                 errors.push('Code postal requis');
-  if (!data.ville)              errors.push('Ville requise');
-  if (!data.pays)               errors.push('Pays requis');
-  if (!data.urgNom)             errors.push('Nom du contact d\'urgence requis');
-  if (!data.urgTel)             errors.push('Téléphone du contact d\'urgence requis');
-  if (!data.accomp || data.accomp.length === 0) errors.push('Besoin d\'accompagnement requis');
-  if (!data.gilet)              errors.push('Réponse sur le gilet de sauvetage requise');
-  if (!data.rgpd)               errors.push('Attestation RGPD requise');
-  if (!data.sante)              errors.push('Consentement aux données de santé requis');
-  if (!data.ccas)               errors.push('Réponse communications CCAS requise');
-  if (!data.reglement)          errors.push('Règlement de fonctionnement requis');
-  if (!data.signature)          errors.push('Signature requise');
+  function err(champ, msg) { errors.push({ champ: champ, msg: msg }); }
+  if (!data.nom)                err('nom', 'Indiquez votre nom.');
+  if (!data.prenom)             err('prenom', 'Indiquez votre prénom.');
+  if (!data.dobJ || !data.dobM || !data.dobY) err('dob', 'Choisissez le jour, le mois et l\'année de votre date de naissance.');
+  if (!data.telephone)          err('telephone', 'Indiquez votre numéro de téléphone.');
+  if (!data.mail)               err('mail', 'Indiquez votre adresse mail.');
+  if (!data.mail2)              err('mail2', 'Écrivez une deuxième fois votre adresse mail.');
+  if (data.mail && data.mail2 && data.mail !== data.mail2) err('mail2', 'Les deux adresses mail ne correspondent pas. Vérifiez-les.');
+  if (!data.contact || data.contact.length === 0) err('contact', 'Cochez comment vous préférez être contacté : téléphone, mail ou les deux.');
+  if (!data.adresse)            err('adresse', 'Indiquez votre adresse.');
+  if (!data.cp)                 err('cp', 'Indiquez votre code postal.');
+  if (!data.ville)              err('ville', 'Indiquez votre ville.');
+  if (!data.pays)               err('pays', 'Indiquez votre pays.');
+  if (!data.urgNom)             err('urgNom', 'Indiquez le nom et le prénom de la personne à contacter en cas d\'urgence.');
+  if (!data.urgTel)             err('urgTel', 'Indiquez le téléphone de la personne à contacter en cas d\'urgence.');
+  if (!data.accomp || data.accomp.length === 0) err('accomp', 'Cochez au moins une case pour l\'accompagnement, ou « Aucun besoin ».');
+  if (!data.at || data.at.length === 0) err('at', 'Cochez au moins une case pour les aides techniques, ou « Aucun besoin ».');
+  if (!data.gilet)              err('gilet', 'Choisissez une réponse pour le gilet de sauvetage.');
+  if (!data.rgpd)               err('rgpd', 'Cochez la case pour confirmer que vous avez lu l\'information sur vos données personnelles (RGPD).');
+  if (!data.sante)              err('sante', 'Cochez la case pour accepter l\'utilisation de vos données de santé.');
+  if (!data.ccas)               err('ccas', 'Choisissez si vous acceptez ou non de recevoir des informations du CCAS.');
+  if (!data.reglement)          err('reglement', 'Cochez la case pour accepter le règlement de fonctionnement.');
+  if (!data.signature)          err('signature', 'Écrivez votre prénom et votre nom pour signer.');
   return errors;
+}
+
+// Liste simple des messages (conservée pour les tests et les appels existants)
+function validatePublicForm(data) {
+  return validerChampsInscription(data).map(function(e) { return e.msg; });
+}
+
+// Champ du formulaire correspondant à chaque erreur : id de l'élément, et s'il s'agit d'un groupe
+var _CHAMPS_INSCRIPTION = {
+  nom: 'f-nom', prenom: 'f-prenom', dob: 'grp-dob', telephone: 'f-tel', mail: 'f-mail', mail2: 'f-mail2',
+  contact: 'grp-contact', adresse: 'f-adresse', cp: 'f-cp', ville: 'f-ville', pays: 'f-pays',
+  urgNom: 'f-urg-nom', urgTel: 'f-urg-tel', accomp: 'grp-accomp', at: 'grp-at', gilet: 'grp-gilet',
+  rgpd: 'f-rgpd', sante: 'f-sante', ccas: 'grp-ccas', reglement: 'f-reglement',
+  signature: 'f-signature', doc1: 'f-doc1',
+};
+
+// Élément qui reçoit le focus quand on clique sur une erreur du récapitulatif
+function _cibleFocus(el) {
+  if (!el) return null;
+  if (el.tagName === 'INPUT' || el.tagName === 'SELECT') return el;
+  // Groupe : premier menu encore vide (date de naissance), sinon première case
+  var vide = Array.prototype.find.call(el.querySelectorAll('select'), function(s) { return !s.value; });
+  return vide || el.querySelector('input, select');
+}
+
+// Affiche chaque erreur sous son champ, marque le champ « invalide » pour les lecteurs d'écran
+// et remplit le récapitulatif en haut du formulaire (liens vers chaque champ).
+function _afficherErreursInscription(errors, errEl, avecFocus) {
+  // 1. On efface l'affichage précédent
+  document.querySelectorAll('.pub-err').forEach(function(p) { p.remove(); });
+  document.querySelectorAll('[data-desc-orig]').forEach(function(el) {
+    var orig = el.getAttribute('data-desc-orig');
+    if (orig) el.setAttribute('aria-describedby', orig); else el.removeAttribute('aria-describedby');
+    el.removeAttribute('data-desc-orig');
+    el.removeAttribute('aria-invalid');
+    el.classList.remove('pub-groupe-invalide');
+  });
+
+  // 2. Une erreur par champ (la première suffit), affichée juste sous le champ
+  var dejaVu = {};
+  errors.forEach(function(e) {
+    if (dejaVu[e.champ]) return;
+    dejaVu[e.champ] = true;
+    var el = document.getElementById(_CHAMPS_INSCRIPTION[e.champ]);
+    if (!el) return;
+    var p = document.createElement('p');
+    p.className = 'pub-err';
+    p.id = 'err-' + e.champ;
+    p.textContent = e.msg;
+    var estGroupe = el.getAttribute('role') === 'group' || el.getAttribute('role') === 'radiogroup';
+    var apres = estGroupe ? el : (el.closest('.pub-check') || el);
+    apres.insertAdjacentElement('afterend', p);
+    el.setAttribute('data-desc-orig', el.getAttribute('aria-describedby') || '');
+    el.setAttribute('aria-describedby', ((el.getAttribute('aria-describedby') || '') + ' ' + p.id).trim());
+    if (estGroupe) el.classList.add('pub-groupe-invalide');
+    else el.setAttribute('aria-invalid', 'true');
+  });
+
+  // 3. Récapitulatif en haut
+  if (errors.length === 0) {
+    errEl.innerHTML = '';
+    errEl.classList.remove('visible');
+    return;
+  }
+  var champs = Object.keys(dejaVu);
+  errEl.innerHTML = '<p class="pub-errors-titre">Votre demande n\'est pas complète : '
+    + (champs.length > 1 ? champs.length + ' points à corriger.' : '1 point à corriger.') + '</p>'
+    + '<ul>' + champs.map(function(c) {
+        var msg = errors.find(function(e) { return e.champ === c; }).msg;
+        return '<li><a href="#' + _CHAMPS_INSCRIPTION[c] + '" data-champ="' + c + '">' + _escP(msg) + '</a></li>';
+      }).join('') + '</ul>';
+  errEl.classList.add('visible');
+  errEl.querySelectorAll('a[data-champ]').forEach(function(a) {
+    a.addEventListener('click', function(ev) {
+      ev.preventDefault();
+      var cible = _cibleFocus(document.getElementById(_CHAMPS_INSCRIPTION[a.dataset.champ]));
+      if (!cible) return;
+      cible.focus({ preventScroll: true });
+      cible.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+  if (avecFocus) {
+    errEl.focus({ preventScroll: true });
+    errEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 }
 
 function _collectFormData() {
@@ -109,26 +198,38 @@ function initInscriptionPublique() {
     });
   }
 
-  form.addEventListener('submit', function(e) {
-    e.preventDefault();
-    errEl.innerHTML = '';
-    errEl.classList.remove('visible');
-
-    var data   = _collectFormData();
-    var errors = validatePublicForm(data);
-
+  function _toutesLesErreurs() {
+    var errors = validerChampsInscription(_collectFormData());
     // Validation fichier obligatoire
     var doc1Input = document.getElementById('f-doc1');
     if (!doc1Input || !doc1Input.files || doc1Input.files.length === 0) {
-      errors.push('Document justificatif principal requis (CMI recto-verso)');
+      errors.push({ champ: 'doc1', msg: 'Joignez votre Carte Mobilité Inclusion (CMI), recto et verso.' });
     }
+    return errors;
+  }
+
+  // Après un premier envoi incomplet, les messages se mettent à jour pendant la saisie :
+  // l'erreur disparaît dès que le champ est corrigé.
+  var envoiTente = false;
+  function _miseAJourEnDirect() {
+    if (!envoiTente) return;
+    _afficherErreursInscription(_toutesLesErreurs(), errEl, false);
+  }
+  form.addEventListener('input', _miseAJourEnDirect);
+  form.addEventListener('change', _miseAJourEnDirect);
+
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    envoiTente = true;
+
+    var data   = _collectFormData();
+    var errors = _toutesLesErreurs();
 
     if (errors.length > 0) {
-      errEl.innerHTML = errors.map(function(e) { return '<p>• ' + _escP(e) + '</p>'; }).join('');
-      errEl.classList.add('visible');
-      errEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      _afficherErreursInscription(errors, errEl, true);
       return;
     }
+    _afficherErreursInscription([], errEl, false);
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Envoi en cours…';
@@ -176,14 +277,19 @@ function initInscriptionPublique() {
           metadata:  inscData.metadata,
         }).then(function(result) {
           if (result.error) {
-            errEl.innerHTML = '<p>Erreur lors de l\'envoi : ' + _escP(result.error.message) + '</p>';
+            errEl.innerHTML = '<p class="pub-errors-titre">Votre demande n\'a pas pu être envoyée.</p>'
+              + '<p>Vérifiez votre connexion internet, puis réessayez. (Détail : ' + _escP(result.error.message) + ')</p>';
             errEl.classList.add('visible');
+            errEl.focus({ preventScroll: true });
+            errEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
             submitBtn.disabled = false;
-            submitBtn.textContent = 'VALIDER MA DEMANDE D\'INSCRIPTION';
+            submitBtn.textContent = 'Valider ma demande d\'inscription';
             return;
           }
           form.style.display = 'none';
           succEl.style.display = 'block';
+          // Le focus va sur le message de confirmation : il est lu par les lecteurs d'écran
+          succEl.focus({ preventScroll: true });
           succEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
       }
@@ -204,5 +310,5 @@ if (typeof getSaisonDates === 'function') {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { validatePublicForm };
+  module.exports = { validatePublicForm, validerChampsInscription };
 }

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/public.css">
 </head>
 <body>
+<a href="#contenu" class="lien-evitement">Aller au contenu</a>
 
 <header class="pub-header">
   <a href="login.html"><img src="logo-handiplage-mot-bleu.svg" alt="Handiplage — retour à la connexion" class="pub-header-logo"></a>
@@ -47,71 +48,73 @@
   </div>
 </aside>
 
-<div class="pub-main">
+<main class="pub-main" id="contenu" tabindex="-1">
 <div class="pub-container">
 
   <h1 class="pub-page-title">Demande d'inscription 2026</h1>
+  <p class="pub-intro">Votre demande est traitée par le Centre communal d'action sociale (CCAS) d'Antibes.<br>Les champs marqués d'une étoile <span class="req" aria-hidden="true">*</span> sont obligatoires.</p>
 
-  <div id="pub-errors" class="pub-errors"></div>
+  <!-- Récapitulatif des erreurs : reçoit le focus après un envoi incomplet (voir inscription-publique.js) -->
+  <div id="pub-errors" class="pub-errors" tabindex="-1"></div>
 
   <!-- Message de succès (masqué au départ) -->
-  <div id="pub-success" class="pub-success" style="display:none">
-    <div class="pub-success-icon">✅</div>
+  <div id="pub-success" class="pub-success" style="display:none" tabindex="-1">
+    <div class="pub-success-icon" aria-hidden="true">✅</div>
     <h2>Demande envoyée !</h2>
     <p>Votre demande d'inscription a bien été enregistrée.<br>
        Vous recevrez un email lorsqu'elle sera traitée par notre équipe (délai habituel : quelques jours).</p>
   </div>
 
-  <form id="pub-form">
+  <form id="pub-form" novalidate>
 
     <!-- IDENTITÉ -->
     <div class="pub-card">
-      <div class="pub-card-title">Identité</div>
+      <h2 class="pub-card-title">1. Identité</h2>
       <div class="pub-row">
         <div class="pub-field">
-          <label>Nom <span class="req">*</span></label>
-          <input type="text" id="f-nom" placeholder="NOM" style="text-transform:uppercase">
+          <label for="f-nom">Nom <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="f-nom" placeholder="NOM" style="text-transform:uppercase" autocomplete="family-name" aria-required="true">
         </div>
         <div class="pub-field">
-          <label>Prénom <span class="req">*</span></label>
-          <input type="text" id="f-prenom" placeholder="Prénom">
+          <label for="f-prenom">Prénom <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="f-prenom" placeholder="Prénom" autocomplete="given-name" aria-required="true">
         </div>
       </div>
       <div class="pub-row">
         <div class="pub-field">
-          <label>Date de naissance <span class="req">*</span></label>
-          <div class="pub-dob">
-            <select id="f-dob-j">
+          <span class="pub-label" id="lbl-dob">Date de naissance <span class="req" aria-hidden="true">*</span></span>
+          <div class="pub-dob" id="grp-dob" role="group" aria-labelledby="lbl-dob">
+            <select id="f-dob-j" aria-label="Jour" aria-required="true">
               <option value="">Jour</option>
             </select>
-            <span>/</span>
-            <select id="f-dob-m">
+            <span aria-hidden="true">/</span>
+            <select id="f-dob-m" aria-label="Mois" aria-required="true">
               <option value="">Mois</option>
             </select>
-            <span>/</span>
-            <select id="f-dob-y">
+            <span aria-hidden="true">/</span>
+            <select id="f-dob-y" aria-label="Année" aria-required="true">
               <option value="">Année</option>
             </select>
           </div>
         </div>
         <div class="pub-field">
-          <label>Téléphone <span class="req">*</span></label>
-          <input type="tel" id="f-tel" placeholder="Ex : 06 00 00 00 00">
+          <label for="f-tel">Téléphone <span class="req" aria-hidden="true">*</span></label>
+          <input type="tel" id="f-tel" placeholder="Ex : 06 00 00 00 00" autocomplete="tel" aria-required="true">
         </div>
       </div>
       <div class="pub-row">
         <div class="pub-field">
-          <label>Adresse mail <span class="req">*</span></label>
-          <input type="email" id="f-mail" placeholder="adresse@mail.fr">
+          <label for="f-mail">Adresse mail <span class="req" aria-hidden="true">*</span></label>
+          <input type="email" id="f-mail" placeholder="adresse@mail.fr" autocomplete="email" aria-required="true">
         </div>
         <div class="pub-field">
-          <label>Confirmation du mail <span class="req">*</span></label>
-          <input type="email" id="f-mail2" placeholder="adresse@mail.fr">
+          <label for="f-mail2">Confirmation du mail <span class="req" aria-hidden="true">*</span></label>
+          <input type="email" id="f-mail2" placeholder="adresse@mail.fr" autocomplete="email" aria-required="true">
         </div>
       </div>
       <div class="pub-field">
-        <label>Modalité de contact préférée <span class="req">*</span></label>
-        <div class="pub-checks">
+        <span class="pub-label" id="lbl-contact">Modalité de contact préférée <span class="req" aria-hidden="true">*</span></span>
+        <div class="pub-checks" id="grp-contact" role="group" aria-labelledby="lbl-contact">
           <label class="pub-check"><input type="checkbox" name="contact" value="telephone"> Téléphone</label>
           <label class="pub-check"><input type="checkbox" name="contact" value="mail"> Mail</label>
         </div>
@@ -120,54 +123,55 @@
 
     <!-- ADRESSE -->
     <div class="pub-card">
-      <div class="pub-card-title">Adresse</div>
+      <h2 class="pub-card-title">2. Adresse</h2>
       <div class="pub-field">
-        <label>Adresse <span class="req">*</span></label>
-        <input type="text" id="f-adresse" placeholder="N° et nom de la voie">
+        <label for="f-adresse">Adresse <span class="req" aria-hidden="true">*</span></label>
+        <input type="text" id="f-adresse" placeholder="N° et nom de la voie" autocomplete="street-address" aria-required="true">
       </div>
       <div class="pub-row">
         <div class="pub-field">
-          <label>Code postal <span class="req">*</span></label>
-          <input type="text" id="f-cp" placeholder="06600">
+          <label for="f-cp">Code postal <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="f-cp" placeholder="06600" inputmode="numeric" autocomplete="postal-code" aria-required="true">
         </div>
         <div class="pub-field">
-          <label>Ville <span class="req">*</span></label>
-          <input type="text" id="f-ville" placeholder="Antibes">
+          <label for="f-ville">Ville <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="f-ville" placeholder="Antibes" autocomplete="address-level2" aria-required="true">
         </div>
       </div>
       <div class="pub-field">
-        <label>Pays <span class="req">*</span></label>
-        <input type="text" id="f-pays" value="France">
+        <label for="f-pays">Pays <span class="req" aria-hidden="true">*</span></label>
+        <input type="text" id="f-pays" value="France" autocomplete="country-name" aria-required="true">
       </div>
     </div>
 
     <!-- CONTACT D'URGENCE -->
     <div class="pub-card">
-      <div class="pub-card-title">Contact d'urgence</div>
+      <h2 class="pub-card-title">3. Contact d'urgence</h2>
       <div class="pub-row">
         <div class="pub-field">
-          <label>Nom et prénom <span class="req">*</span></label>
-          <input type="text" id="f-urg-nom" placeholder="Prénom NOM">
+          <label for="f-urg-nom">Nom et prénom <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="f-urg-nom" placeholder="Prénom NOM" aria-required="true">
         </div>
         <div class="pub-field">
-          <label>Téléphone <span class="req">*</span></label>
-          <input type="tel" id="f-urg-tel" placeholder="Ex : 06 00 00 00 00">
+          <label for="f-urg-tel">Téléphone <span class="req" aria-hidden="true">*</span></label>
+          <input type="tel" id="f-urg-tel" placeholder="Ex : 06 00 00 00 00" aria-required="true">
         </div>
       </div>
     </div>
 
     <!-- BESOINS -->
     <div class="pub-card">
-      <div class="pub-card-title">Besoins d'accompagnement par notre équipe d'handiplagistes <span class="req">*</span></div>
-      <div class="pub-checks">
+      <h2 class="pub-card-title" id="lbl-accomp">4. Besoins d'accompagnement par notre équipe d'handiplagistes <span class="req" aria-hidden="true">*</span></h2>
+      <p class="pub-hint" style="margin:-6px 0 12px">Les handiplagistes sont les membres de l'équipe qui vous aident sur la plage et dans l'eau.</p>
+      <div class="pub-checks" id="grp-accomp" role="group" aria-labelledby="lbl-accomp">
         <label class="pub-check"><input type="checkbox" name="accomp" value="aucun" id="accomp-aucun"> Aucun besoin</label>
         <label class="pub-check"><input type="checkbox" name="accomp" value="transfert"> Aide au transfert</label>
         <label class="pub-check"><input type="checkbox" name="accomp" value="entree_sortie"> Aide à l'entrée et à la sortie de l'eau</label>
         <label class="pub-check"><input type="checkbox" name="accomp" value="baignade"> Aide à la baignade, maximum 30 minutes</label>
       </div>
 
-      <div class="pub-card-title" style="margin-top:20px">Besoins d'aides techniques <span class="req">*</span></div>
-      <div class="pub-checks">
+      <h2 class="pub-card-title" id="lbl-at" style="margin-top:20px">5. Besoins d'aides techniques <span class="req" aria-hidden="true">*</span></h2>
+      <div class="pub-checks" id="grp-at" role="group" aria-labelledby="lbl-at">
         <label class="pub-check"><input type="checkbox" name="at" value="aucun" id="at-aucun"> Aucun besoin</label>
         <label class="pub-check"><input type="checkbox" name="at" value="tiralo" id="at-tiralo"> Tiralo <span class="pub-hint">(fauteuil amphibie équipé de flotteurs)</span></label>
         <label class="pub-check"><input type="checkbox" name="at" value="hippocampe" id="at-hippocampe"> Hippocampe <span class="pub-hint">(fauteuil tout terrain pour aller au bord de l'eau)</span></label>
@@ -177,58 +181,58 @@
 
     <!-- ENGAGEMENTS -->
     <div class="pub-card">
-      <div class="pub-card-title">Engagements</div>
+      <h2 class="pub-card-title">6. Engagements</h2>
 
       <div class="pub-field">
-        <label>Port du gilet de sauvetage <span class="req">*</span></label>
-        <div class="pub-checks">
+        <span class="pub-label" id="lbl-gilet">Port du gilet de sauvetage <span class="req" aria-hidden="true">*</span></span>
+        <div class="pub-checks" id="grp-gilet" role="radiogroup" aria-labelledby="lbl-gilet" aria-required="true">
           <label class="pub-radio"><input type="radio" name="gilet" value="oui"> J'accepte le port du gilet de sauvetage, obligatoire dans le cadre de ma baignade</label>
           <label class="pub-radio"><input type="radio" name="gilet" value="non"> Je n'accepte pas, et j'atteste dégager le CCAS d'Antibes Juan-les-Pins de toutes responsabilités</label>
         </div>
       </div>
 
       <div class="pub-field">
-        <label>Traitement des données personnelles <span class="req">*</span></label>
-        <label class="pub-check"><input type="checkbox" id="f-rgpd"> J'atteste avoir pris connaissance de l'information relative au traitement des données personnelles — <a href="politique-confidentialite.html" target="_blank" style="color:#1565c0">Politique de confidentialité</a></label>
+        <span class="pub-label">Traitement des données personnelles <span class="req" aria-hidden="true">*</span></span>
+        <label class="pub-check"><input type="checkbox" id="f-rgpd" aria-required="true"> J'atteste avoir pris connaissance de l'information relative au traitement des données personnelles — <a href="politique-confidentialite.html" target="_blank" rel="noopener" style="color:#1565c0">Politique de confidentialité<span class="sr-only"> (s'ouvre dans un nouvel onglet)</span></a></label>
       </div>
 
       <div class="pub-field">
-        <label>Données de santé <span class="req">*</span></label>
-        <label class="pub-check"><input type="checkbox" id="f-sante"> Je consens expressément au traitement de mes données relatives à mes besoins d'accompagnement et aides techniques (données de santé — Art. 9 RGPD)</label>
+        <span class="pub-label">Données de santé <span class="req" aria-hidden="true">*</span></span>
+        <label class="pub-check"><input type="checkbox" id="f-sante" aria-required="true"> Je consens expressément au traitement de mes données relatives à mes besoins d'accompagnement et aides techniques (données de santé — article 9 du Règlement général sur la protection des données, RGPD)</label>
       </div>
 
       <div class="pub-field">
-        <label>Communications du CCAS <span class="req">*</span></label>
-        <div class="pub-checks">
+        <span class="pub-label" id="lbl-ccas">Communications du CCAS <span class="req" aria-hidden="true">*</span></span>
+        <div class="pub-checks" id="grp-ccas" role="radiogroup" aria-labelledby="lbl-ccas" aria-required="true">
           <label class="pub-radio"><input type="radio" name="ccas" value="accepte"> J'accepte de recevoir par mail des informations de la part du CCAS</label>
           <label class="pub-radio"><input type="radio" name="ccas" value="refuse"> Je refuse de recevoir par mail des informations de la part du CCAS</label>
         </div>
       </div>
 
       <div class="pub-field">
-        <label>Règlement de fonctionnement <span class="req">*</span></label>
-        <label class="pub-check"><input type="checkbox" id="f-reglement"> J'ai lu et j'accepte le règlement de fonctionnement Handiplage 2026 sans restriction</label>
+        <span class="pub-label">Règlement de fonctionnement <span class="req" aria-hidden="true">*</span></span>
+        <label class="pub-check"><input type="checkbox" id="f-reglement" aria-required="true"> J'ai lu et j'accepte le règlement de fonctionnement Handiplage 2026 sans restriction</label>
       </div>
     </div>
 
     <!-- DOCUMENTS -->
     <div class="pub-card">
-      <div class="pub-card-title">Documents justificatifs</div>
-      <p style="font-size:.9rem;color:#555;margin-bottom:12px;line-height:1.5">
-        Joindre le justificatif du handicap <strong>RECTO-VERSO</strong>, avec identité et date de validité lisible <span class="req">*</span><br>
-        <em>Carte Mobilité Inclusion (CMI) — les documents de l'assurance maladie ne sont pas valables.</em>
+      <h2 class="pub-card-title">7. Documents justificatifs</h2>
+      <p id="aide-doc" style="font-size:.9rem;color:#4a5568;margin-bottom:12px;line-height:1.5">
+        Joignez votre justificatif de handicap, <strong>recto et verso</strong>, avec votre identité et la date de validité bien lisibles.<br>
+        Document accepté : la Carte Mobilité Inclusion (CMI). Les documents de l'assurance maladie ne sont pas acceptés.
       </p>
       <div class="pub-field">
-        <label>Document principal (recto-verso) <span class="req">*</span></label>
-        <input type="file" id="f-doc1" accept="image/*,.pdf">
+        <label for="f-doc1">Document principal (recto-verso) <span class="req" aria-hidden="true">*</span></label>
+        <input type="file" id="f-doc1" accept="image/*,.pdf" aria-required="true" aria-describedby="aide-doc">
       </div>
       <div class="pub-field">
-        <label>Deuxième document <span style="font-size:.8rem;color:#777">(verso si le premier n'est pas recto-verso)</span></label>
+        <label for="f-doc2">Deuxième document <span style="font-size:.875rem;color:#4a5568">(le verso, si le premier document n'a que le recto)</span></label>
         <input type="file" id="f-doc2" accept="image/*,.pdf">
       </div>
       <div class="pub-field">
-        <label>Signature <span class="req">*</span> — <span style="font-size:.8rem;color:#777">La saisie de vos nom et prénom vaut signature</span></label>
-        <input type="text" id="f-signature" placeholder="Prénom NOM">
+        <label for="f-signature">Signature <span class="req" aria-hidden="true">*</span> — <span style="font-size:.875rem;color:#4a5568">écrivez votre prénom et votre nom : cela vaut signature</span></label>
+        <input type="text" id="f-signature" placeholder="Prénom NOM" aria-required="true">
       </div>
     </div>
 
@@ -239,14 +243,14 @@
         <li>Remplir les obligations notamment statistiques du CCAS ;</li>
         <li>Améliorer, si nécessaire, les actions proposées en vous demandant par mail de remplir le questionnaire de satisfaction.</li>
       </ul>
-      <p style="margin-top:8px">Vous disposez d'un droit d'accès, de rectification, d'opposition, de limitation et de suppression de vos données en contactant le DPO du CCAS : <a href="mailto:rgpd@ccas-antibes.fr">rgpd@ccas-antibes.fr</a> — CCAS, 2 avenue de la Libération, BP 83, 06602 Antibes CEDEX.</p>
+      <p style="margin-top:8px">Vous disposez d'un droit d'accès, de rectification, d'opposition, de limitation et de suppression de vos données en contactant le délégué à la protection des données (DPO) du CCAS : <a href="mailto:rgpd@ccas-antibes.fr">rgpd@ccas-antibes.fr</a> — CCAS, 2 avenue de la Libération, BP 83, 06602 Antibes CEDEX.</p>
     </div>
 
-    <button type="submit" class="pub-btn" id="pub-submit">VALIDER MA DEMANDE D'INSCRIPTION</button>
+    <button type="submit" class="pub-btn" id="pub-submit">Valider ma demande d'inscription</button>
 
   </form>
 </div>
-</div><!-- .pub-main -->
+</main><!-- .pub-main -->
 </div><!-- .pub-shell -->
 
 <footer class="site-footer">
@@ -254,6 +258,7 @@
     <span>© 2026 CCAS d'Antibes — Handiplage</span>
     <a href="mentions-legales.html">Mentions légales</a>
     <a href="politique-confidentialite.html">Politique de confidentialité</a>
+    <a href="accessibilite.html">Accessibilité : non conforme</a>
   </div>
 </footer>
 
@@ -297,9 +302,10 @@
       o.value = d; o.textContent = String(d).padStart(2, '0');
       dobJ.appendChild(o);
     }
+    var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
     for (var m = 1; m <= 12; m++) {
       var o = document.createElement('option');
-      o.value = m; o.textContent = String(m).padStart(2, '0');
+      o.value = m; o.textContent = MOIS[m - 1];
       dobM.appendChild(o);
     }
     var currentYear = new Date().getFullYear();
