@@ -317,3 +317,30 @@ label.nav-item { cursor: pointer; }
 .lect-heure { font-size: 12.5px; min-width: 104px; text-align: right; }
 /* Cases et en-têtes non cliquables : même aspect que l'éditeur, sans effet de survol */
 .lect-cellule, .lect-jour-tete { cursor: default; pointer-events: none; }
+
+/* ── Recrutement (pages/Recrutement.jsx) ── */
+.rec-nom { font-weight: 700; padding-left: 0; }
+.rec-mois { border: 0; padding: 0; margin: 0; }
+.rec-mois legend { margin-bottom: 4px; }
+.drawer.rec-fiche { width: min(640px, 100%); }
+.rec-actions-fiche { display: flex; flex-wrap: wrap; gap: 8px; }
+.rec-h3 { font-size: 15px; font-weight: 800; margin: 0 0 8px; color: var(--ink); }
+.rec-kv { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.rec-kv span { color: var(--ink-3); }
+.rec-kv b { text-align: right; }
+.rec-docs-admin { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.rec-docs-admin > li { font-size: 14px; }
+.rec-doc-admin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
+.rec-decision { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rec-motif-input { width: 190px; min-height: 36px; padding: 6px 10px; }
+.rec-valider { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.rec-tenues-tete { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.rec-tenues { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+@media (min-width: 900px) { .rec-tenues-tshirts { grid-column: span 2; } }   /* 4 colonnes : jamais coupé */
+
+/* Téléphones dans « Aujourd'hui sur la plage » (administratif plage) */
+.lect-appel { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--brand); text-decoration: none; padding: 6px 8px; border-radius: 8px; }
+.lect-appel:hover { background: var(--brand-soft); }
+.lect-urgence { font-size: 13px; }
+.lect-urgence summary { cursor: pointer; color: var(--ink-3); padding: 4px 0; }
+.lect-urgence p { margin: 4px 0 0; }

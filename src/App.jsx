@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import {
   Users, LayoutGrid, Activity, Clock, Inbox, CalendarDays, FileDown, IdCard, Archive,
-  Wand2, CheckCircle2, Check, LogOut, Download, Upload, Printer, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight,
+  Wand2, CheckCircle2, Check, LogOut, Download, Upload, Printer, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight, UserPlus,
 } from "lucide-react";
 import { supabase, PLANNING_ID, RESERVATION_URL, modeDepuisSession } from "./supabase.js";
 import {
@@ -18,6 +18,7 @@ import Badges, { badgeStatus } from "./pages/Badges.jsx";
 import Historique from "./pages/Historique.jsx";
 import Agent from "./pages/Agent.jsx";
 import Lecture from "./pages/Lecture.jsx";
+import Recrutement from "./pages/Recrutement.jsx";
 import Profile from "./pages/Profile.jsx";
 
 const BASE = import.meta.env.BASE_URL;
@@ -164,7 +165,7 @@ export default function App() {
   // Raccourci depuis l'écran de choix du site Réservation : ?page=demandes ouvre directement la page
   const [page, setPage] = useState(() => {
     const demandee = new URLSearchParams(window.location.search).get("page");
-    const pages = ["equipe", "planning", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique"];
+    const pages = ["recrutement", "equipe", "planning", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique"];
     if (demandee) window.history.replaceState(null, "", window.location.pathname);
     return pages.includes(demandee) ? demandee : "planning";
   });
@@ -359,7 +360,7 @@ export default function App() {
   const badgeTodo = team.filter((a) => badgeStatus(a, db.badges) !== "ok").length;
 
   const NAV = [
-    ["Préparer", [["equipe", "Équipe", Users, team.length], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
+    ["Préparer", [["recrutement", "Recrutement", UserPlus], ["equipe", "Équipe", Users, team.length], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
     ["Contrôler", [["couverture", "Couverture", Activity], ["heures", "Heures", Clock]]],
     ["Communiquer", [["demandes", "Demandes", Inbox, pending.length ? { count: pending.length } : null], ["evenements", "Événements", CalendarDays], ["export", "Export", FileDown], ["badges", "Badges", IdCard, badgeTodo ? `${badgeTodo} à faire` : null]]],
     ["Gérer", [["historique", "Historique", Archive]]],
@@ -368,10 +369,10 @@ export default function App() {
     team, setTeam, plan, plans: db.plans, dates, mk, mName, months, season, setSeason, sel, setSel, setCell, swapCells,
     dayNotes: db.dayNotes, setDayNotes, happenings: db.happenings, setHappenings, requests, removeRequest, removeDoneRequests, pending, decide, setPage,
     generate, generateAll, archived, archives: db.archives, validate: () => setConfirmValidate(true), copyPrev,
-    allPeople, monthTeams: db.monthTeams, badges: db.badges, setBadges,
+    allPeople, monthTeams: db.monthTeams, setMonthTeams, badges: db.badges, setBadges,
     covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
   };
-  const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique }[page];
+  const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement }[page];
   const moi = mode === "agent" ? team.find((a) => pkey(a) === session.pkey) || Object.values(db.monthTeams).flat().find((a) => pkey(a) === session.pkey) : null;
   const nomAffiche = moi ? `${moi.first} ${(moi.last || "").toUpperCase()}`.trim() : session.name;
   const me = { id: session.id, name: nomAffiche, first: nomAffiche.split(" ")[0], last: nomAffiche.split(" ").slice(1).join(" ") };

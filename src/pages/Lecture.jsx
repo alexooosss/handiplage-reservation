@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Eye, Flag, Sun, Sunset, Clock } from "lucide-react";
-import { SHIFTS, ROLES, WD, keyOf, dayLabel, deM, cap } from "../data.js";
+import { Eye, Flag, Sun, Sunset, Clock, Phone } from "lucide-react";
+import { SHIFTS, ROLES, WD, keyOf, dayLabel, deM, cap, pkey } from "../data.js";
+import { supabase } from "../supabase.js";
 import { Shift, PersonName, RoleDot, PageHead, Legend, Cov } from "../ui.jsx";
 import { halfCounts } from "./Planning.jsx";
 
@@ -24,6 +25,14 @@ export default function Lecture({ team, plan, dates, mk, mName, season, dayNotes
   // Heure courante, rafraîchie chaque minute
   const [maintenant, setMaintenant] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setMaintenant(new Date()), 60000); return () => clearInterval(t); }, []);
+  // Téléphones et personnes à prévenir (dossiers de recrutement, lisibles par l'équipe administrative)
+  const [contacts, setContacts] = useState({});
+  useEffect(() => {
+    supabase.from("recrues").select("prenom, nom, telephone, urgence_nom, urgence_lien, urgence_tel").then(({ data, error }) => {
+      if (error || !data) return;
+      setContacts(Object.fromEntries(data.map((r) => [pkey({ first: r.prenom, last: r.nom }), r])));
+    });
+  }, []);
 
   const statut = monthStatus === "ok" ? "publié" : monthStatus === "draft" ? "provisoire" : "pas encore prêt";
   const head = (
@@ -57,14 +66,26 @@ export default function Lecture({ team, plan, dates, mk, mName, season, dayNotes
   const matin = aujourdhui ? parRole(team.filter((a) => ["M", "CP"].includes(typeDe(a)))) : [];
   const apresMidi = aujourdhui ? parRole(team.filter((a) => ["AM", "CP"].includes(typeDe(a)))) : [];
   const chefsPresents = presents.filter((a) => a.role === "chef");
-  const ligne = (a) => (
-    <li key={a.id} className="lect-pers">
-      <RoleDot role={a.role} /><PersonName a={a} />
-      <span className="lect-role">{ROLES[a.role]?.short}</span>
-      <Shift t={typeDe(a)} size="sm" />
-      <span className="muted lect-heure">{SHIFTS[typeDe(a)]?.time}</span>
-    </li>
-  );
+  const ligne = (a) => {
+    const c = contacts[pkey(a)];
+    return (
+      <li key={a.id}>
+        <div className="lect-pers">
+          <RoleDot role={a.role} /><PersonName a={a} />
+          <span className="lect-role">{ROLES[a.role]?.short}</span>
+          {c?.telephone && <a className="lect-appel" href={`tel:${c.telephone.replace(/s/g, "")}`} aria-label={`Appeler ${a.first} ${a.last}, ${c.telephone}`}><Phone size={14} />Appeler</a>}
+          <Shift t={typeDe(a)} size="sm" />
+          <span className="muted lect-heure">{SHIFTS[typeDe(a)]?.time}</span>
+        </div>
+        {c?.urgence_tel && (
+          <details className="lect-urgence">
+            <summary>Personne à prévenir</summary>
+            <p>{c.urgence_nom}{c.urgence_lien ? ` (${c.urgence_lien})` : ""} · <a href={`tel:${c.urgence_tel.replace(/s/g, "")}`}>{c.urgence_tel}</a></p>
+          </details>
+        )}
+      </li>
+    );
+  };
 
   return (
     <>
