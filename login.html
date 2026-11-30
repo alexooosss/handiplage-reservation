@@ -404,18 +404,63 @@
       body { align-items: flex-start; }   /* très petits écrans : la page défile normalement */
     }
 
-    /* ── Téléphone : carte pleine largeur, photo visible autour ── */
+    /* ── Téléphone : photo nette en tête, feuille de verre qui monte dessus ──
+          Deux couches de photo : en haut, la photo entière à la largeur de l'écran (nette) ;
+          derrière, la même en plein cadre, que le verre de la feuille floute. La jonction
+          entre les deux est cachée sous la feuille. */
     @media (max-width: 680px) {
       body {
         flex-direction: column; align-items: stretch;
-        padding: calc(14px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px))
-                 calc(18px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
+        min-height: 100vh; min-height: 100dvh;
+        padding: 0;
+        background:
+          linear-gradient(180deg, #6a9bd8 0, rgba(106,155,216,.85) 24px, rgba(106,155,216,0) 110px),
+          url('images/connexion-plage.jpg') 50% -13vw / 100% auto no-repeat,   /* remontée : on voit les transats au-dessus de la feuille */
+          url('images/connexion-plage.jpg') 60% 100% / cover no-repeat #6a9bd8;
       }
-      /* Étiquette d'adresse sous la carte de connexion (puis le pied de page) */
-      .login-place { position: static; align-self: center; order: 1; margin-top: 14px; }
-      .login-card { padding: 26px 20px 20px; border-radius: 24px; }
-      .login-logo { width: 270px; }
-      .login-footer { position: static; order: 2; justify-content: center; margin-top: 14px; }
+      body::before { display: none; }   /* pas de voile : la photo de tête reste nette */
+
+      /* Étiquette d'adresse posée sur la photo, en haut à droite */
+      .login-place {
+        position: absolute;
+        top: calc(14px + env(safe-area-inset-top, 0px));
+        right: calc(14px + env(safe-area-inset-right, 0px));
+        padding: 7px 12px;
+        font-size: .75rem;
+      }
+
+      /* Feuille de verre : démarre sur le bas de la photo, va jusqu'en bas de l'écran.
+         La photo de tête mesure 85,5vw de haut ; la feuille en recouvre le bas (sable),
+         en laissant visibles les parasols et la mer. */
+      .login-card {
+        flex: 1;
+        width: 100%;
+        margin-top: clamp(170px, 60vw, 300px);
+        border-radius: 30px 30px 0 0;
+        border-bottom: none;
+        padding: 26px calc(22px + env(safe-area-inset-right, 0px))
+                 calc(76px + env(safe-area-inset-bottom, 0px)) calc(22px + env(safe-area-inset-left, 0px));
+        box-shadow:
+          0 -12px 32px -14px rgba(10,22,40,.35),
+          inset 0 1px 0 rgba(255,255,255,.95),
+          inset 0 -1px 0 rgba(255,255,255,.18);
+      }
+      .login-logo { width: 260px; margin-bottom: 6px; }
+      .login-sub { margin-bottom: 18px; }
+
+      /* Pied de page dans le bas de la feuille (place réservée par le padding de la carte) */
+      .login-footer {
+        position: relative;
+        z-index: 1;
+        right: auto; bottom: auto;
+        height: calc(76px + env(safe-area-inset-bottom, 0px));
+        margin-top: calc(-76px - env(safe-area-inset-bottom, 0px));
+        padding: 0 16px env(safe-area-inset-bottom, 0px);
+        justify-content: center;
+        align-content: center;
+        color: #2f3b52;
+        text-shadow: none;
+      }
     }
 
     /* iPhone / tablette : un champ dont le texte fait moins de 16 px déclenche un zoom
