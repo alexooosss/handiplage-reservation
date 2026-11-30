@@ -161,7 +161,13 @@ export default function App() {
   }, [mode, db, fetchRequests]);
 
   /* ---------- Interface ---------- */
-  const [page, setPage] = useState("planning");
+  // Raccourci depuis l'écran de choix du site Réservation : ?page=demandes ouvre directement la page
+  const [page, setPage] = useState(() => {
+    const demandee = new URLSearchParams(window.location.search).get("page");
+    const pages = ["equipe", "planning", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique"];
+    if (demandee) window.history.replaceState(null, "", window.location.pathname);
+    return pages.includes(demandee) ? demandee : "planning";
+  });
   const [month, setMonth] = useState(todayKey().slice(0, 7));
   const [profiles, setProfiles] = useState(() => { try { return JSON.parse(localStorage.getItem(PROFILES_KEY) || "{}"); } catch { return {}; } });
   const [profileOpen, setProfileOpen] = useState(false);
