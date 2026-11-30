@@ -178,6 +178,13 @@
         await chargerPlanDuJour();   // plan en service aujourd'hui (sinon plan de secours)
         renderMapStatic(mapEl);
         App.init();
+        // Raccourci depuis l'écran de choix (choix.html) : index.html#inscription ouvre directement l'onglet
+        var vueDemandee = location.hash.slice(1);
+        var vuesPossibles = ['planning', 'mc', 'inscription', 'groupes', 'messages', 'stats'].concat(window.HP_RESPONSABLE ? ['plans'] : []);
+        if (vuesPossibles.indexOf(vueDemandee) !== -1) {
+          history.replaceState(null, '', location.pathname + location.search);
+          App.showView(vueDemandee);
+        }
       } catch (err) {
         console.error('Auth check failed:', err);
         window.location.href = 'login.html';

@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Choisir un espace — Handiplage</title>
+  <title>Accueil équipe — Handiplage</title>
   <link rel="icon" type="image/png" sizes="128x128" href="icons/favicon-palmier.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="icons/icone-handiplage.svg">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest-staff.json">
-  <meta name="theme-color" content="#eef2f6">
+  <meta name="theme-color" content="#ffffff">
   <link rel="stylesheet" href="css/public.css">
   <!-- Rien ne s'affiche tant que le rôle n'est pas vérifié -->
   <style>body.choix-attente main { visibility: hidden; }</style>
 </head>
-<body class="legal-page choix-attente">
+<body class="choix-page choix-attente">
 <a href="#contenu" class="lien-evitement">Aller au contenu</a>
 
 <header class="pub-header legal-header">
@@ -21,24 +21,54 @@
   <button type="button" class="legal-back" id="btn-deconnexion">Déconnexion</button>
 </header>
 
-<main class="pub-container legal-main" id="contenu" tabindex="-1">
+<main class="choix-main" id="contenu" tabindex="-1">
 
-  <h1 class="legal-title" id="choix-titre">Bonjour</h1>
+  <div class="choix-salut">
+    <h1 id="choix-titre">Bonjour</h1>
+    <p class="choix-date" id="choix-date"></p>
+  </div>
   <p class="choix-role" id="choix-role"></p>
-  <p class="choix-intro">Choisissez l'espace à ouvrir.</p>
 
-  <nav class="choix-grille" aria-labelledby="choix-titre">
-    <a class="choix-tuile" href="index.html">
-      <img src="icone%20mes%20r%C3%A9servations.svg" alt="" class="choix-icone">
-      <span class="choix-nom">Réservations</span>
-      <span class="choix-desc" id="choix-desc-resa">Inscriptions, réservations des usagers, plan de la plage.</span>
-    </a>
-    <a class="choix-tuile" id="choix-planning" href="#">
-      <img src="icone%20horaire.svg" alt="" class="choix-icone">
-      <span class="choix-nom">Planning</span>
-      <span class="choix-desc" id="choix-desc-planning">Plannings des équipes, heures, demandes, badges.</span>
-    </a>
-  </nav>
+  <!-- La journée en un coup d'œil (données réelles, chargées après la vérification du rôle) -->
+  <section class="choix-jour" aria-label="Aujourd'hui">
+    <div class="choix-info">
+      <span class="choix-info-pastille" id="info-plage-pastille" aria-hidden="true"></span>
+      <div><span class="choix-info-libelle">La plage</span><strong id="info-plage">…</strong></div>
+    </div>
+    <div class="choix-info">
+      <span class="choix-info-pastille orange" aria-hidden="true"></span>
+      <div><span class="choix-info-libelle" id="info-resp-libelle">Responsable sur la plage</span><strong id="info-resp">…</strong></div>
+    </div>
+    <div class="choix-info">
+      <span class="choix-info-pastille bleu" aria-hidden="true"></span>
+      <div><span class="choix-info-libelle">Réservations aujourd'hui</span><strong id="info-resa">…</strong></div>
+    </div>
+  </section>
+
+  <div class="choix-espaces">
+    <section class="choix-carte" aria-labelledby="titre-resa">
+      <div class="choix-visuel choix-visuel-plage" role="img" aria-label="La plage de la Handiplage d'Antibes"></div>
+      <div class="choix-corps">
+        <h2 id="titre-resa">Réservations</h2>
+        <p id="desc-resa">Accueillir les usagers et gérer la plage au quotidien.</p>
+        <ul class="choix-liens" id="liens-resa" aria-label="Raccourcis Réservations"></ul>
+        <a class="choix-ouvrir" href="index.html">Ouvrir les réservations <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+
+    <section class="choix-carte planning" aria-labelledby="titre-planning">
+      <div class="choix-visuel choix-visuel-planning" aria-hidden="true">
+        <!-- Mini-planning décoratif : une couleur par horaire, comme dans le Planning -->
+        <div class="choix-grille-deco" id="grille-deco"></div>
+      </div>
+      <div class="choix-corps">
+        <h2 id="titre-planning">Planning des équipes</h2>
+        <p id="desc-planning">Préparer les équipes et suivre qui est sur la plage.</p>
+        <ul class="choix-liens" id="liens-planning" aria-label="Raccourcis Planning"></ul>
+        <a class="choix-ouvrir" id="ouvrir-planning" href="#">Ouvrir le planning <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </div>
 
 </main>
 
@@ -55,7 +85,14 @@
 <script src="js/env.js"></script>
 <script src="js/supabase-client.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/slots.js"></script>
 <script>
+  // Mini-planning décoratif (même rendu à chaque visite)
+  (function () {
+    var codes = 'm m a r m c a a r m a a m r c a m m r a m m a r c m a a'.split(' ');
+    document.getElementById('grille-deco').innerHTML = codes.map(function (c) { return '<i class="' + c + '"></i>'; }).join('');
+  })();
+
   (async function () {
     var session = null;
     try { session = await getSession(); } catch (e) {}
@@ -64,18 +101,130 @@
     if (getUserRole(session) !== 'staff') { window.location.href = pageApresConnexion(session) || 'login.html'; return; }
 
     var responsable = estResponsable(session);
+    var planning = urlPlanning();
+    var $ = function (id) { return document.getElementById(id); };
+    var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+
+    // ── En-tête : prénom (métadonnées du compte, sinon début de l'adresse e-mail), date, rôle
     var meta = session.user.user_metadata || {};
     var prenom = meta.prenom || meta.first_name || '';
-    document.getElementById('choix-titre').textContent = prenom ? 'Bonjour, ' + prenom : 'Bonjour';
-    document.getElementById('choix-role').textContent = responsable ? 'Responsable administratif' : 'Administratif plage';
-    if (!responsable) {
-      // Administratif plage : planning en lecture seule, réservations sans plans ni réglage des places
-      document.getElementById('choix-desc-resa').textContent = 'Inscriptions et réservations des usagers.';
-      document.getElementById('choix-desc-planning').textContent = 'Consulter les plannings des équipes et qui est sur la plage.';
+    if (!prenom && session.user.email) {
+      var debut = session.user.email.split('@')[0].split(/[._-]/)[0].replace(/[^a-zA-ZÀ-ÿ]/g, '');
+      if (debut.length > 1) prenom = debut.charAt(0).toUpperCase() + debut.slice(1).toLowerCase();
     }
-    document.getElementById('choix-planning').href = urlPlanning();
-    document.getElementById('btn-deconnexion').addEventListener('click', signOut);
+    $('choix-titre').textContent = prenom ? 'Bonjour, ' + prenom : 'Bonjour';
+    var auj = new Date();
+    $('choix-date').textContent = auj.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('choix-role').textContent = responsable ? 'Responsable administratif' : 'Administratif plage';
+
+    // ── Raccourcis (index.html#vue ouvre directement l'onglet ; ?page= pour le Planning)
+    var liensResa = [
+      ['Plage', 'index.html#carte'], ['Réservations', 'index.html#planning'], ['Inscriptions', 'index.html#inscription', 'badge-insc'],
+      ['Groupes', 'index.html#groupes'], ['Messages', 'index.html#messages', 'badge-msg'],
+    ];
+    if (responsable) liensResa.push(['Plans', 'index.html#plans']);
+    var liensPlanning = responsable
+      ? [['Planning du mois', planning + '?page=planning'], ['Demandes', planning + '?page=demandes', 'badge-dem'], ['Équipe', planning + '?page=equipe'], ['Heures', planning + '?page=heures']]
+      : [['Aujourd\'hui sur la plage', planning], ['Planning du mois', planning]];
+    var lien = function (l) {
+      return '<li><a href="' + esc(l[1]) + '">' + esc(l[0]) + (l[2] ? '<span class="choix-badge" id="' + l[2] + '" hidden></span>' : '') + '</a></li>';
+    };
+    $('liens-resa').innerHTML = liensResa.map(lien).join('');
+    $('liens-planning').innerHTML = liensPlanning.map(lien).join('');
+    $('ouvrir-planning').href = planning;
+    if (!responsable) {
+      $('desc-resa').textContent = 'Accueillir les usagers et suivre les réservations.';
+      $('desc-planning').textContent = 'Consulter les plannings et voir qui est sur la plage.';
+    }
+
+    $('btn-deconnexion').addEventListener('click', signOut);
     document.body.classList.remove('choix-attente');
+
+    // ── Données du jour (chacune indépendante : en cas d'erreur, « — »)
+    var iso = auj.getFullYear() + '-' + String(auj.getMonth() + 1).padStart(2, '0') + '-' + String(auj.getDate()).padStart(2, '0');
+    var hhmm = String(auj.getHours()).padStart(2, '0') + ':' + String(auj.getMinutes()).padStart(2, '0');
+    var badge = function (id, n, libelle) {
+      var b = $(id); if (!b || !n) return;
+      b.textContent = n; b.hidden = false;
+      b.insertAdjacentHTML('afterend', '<span class="sr-only"> : ' + n + ' ' + libelle + '</span>');
+    };
+
+    // La plage : saison, fermeture du jour, créneau en cours
+    (async function () {
+      var etat = '—', couleur = 'gris';
+      try {
+        var cfg = await supabaseClient.from('app_config').select('saison_debut, saison_fin').eq('id', 1).single();
+        var ferm = await supabaseClient.from('fermetures').select('heure_fermeture, heure_reouverture').eq('date', iso);
+        // Sans les dates de saison ou les fermetures, on ne peut rien affirmer : « — » plutôt que « Ouverte »
+        if (cfg.error || ferm.error || !cfg.data || !cfg.data.saison_debut || !cfg.data.saison_fin) throw new Error('état inconnu');
+        var s = cfg.data;
+        var fermeture = (ferm.data || []).find(function (f) {
+          return hhmm >= f.heure_fermeture.slice(0, 5) && (!f.heure_reouverture || hhmm < f.heure_reouverture.slice(0, 5));
+        });
+        var enCours = SLOTS.find(function (c) { return hhmm >= c.start && hhmm < c.end; });
+        var prochain = SLOTS.find(function (c) { return hhmm < c.start; });
+        if (s.saison_debut && iso < s.saison_debut) {
+          etat = 'Fermée · ouverture le ' + new Date(s.saison_debut + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+        } else if (s.saison_fin && iso > s.saison_fin) {
+          etat = 'Fermée · saison terminée';
+        } else if (fermeture) {
+          etat = 'Fermée en ce moment' + (fermeture.heure_reouverture ? ' · réouverture ' + fermeture.heure_reouverture.slice(0, 5).replace(':', 'h') : ''); couleur = 'rouge';
+        } else if (enCours) {
+          etat = 'Ouverte · créneau ' + enCours.label; couleur = 'vert';
+        } else if (prochain) {
+          etat = 'Ouverte · prochain créneau ' + prochain.start.replace(':', 'h'); couleur = 'vert';
+        } else {
+          etat = 'Fermée pour aujourd\'hui';
+        }
+      } catch (e) {}
+      $('info-plage').textContent = etat;
+      $('info-plage-pastille').className = 'choix-info-pastille ' + couleur;
+    })();
+
+    // Responsable(s) sur la plage (même règle que pour les usagers : pendant un créneau)
+    (async function () {
+      var texte = '—';
+      try {
+        var r = await supabaseClient.rpc('responsable_sur_la_plage');
+        var noms = (r.data || []).map(function (p) { return [p.prenom, String(p.nom || '').toLocaleUpperCase('fr-FR')].filter(Boolean).join(' '); });
+        if (noms.length > 1) $('info-resp-libelle').textContent = 'Responsables sur la plage';
+        texte = noms.length ? noms.join(' et ') : 'Personne en ce moment';
+      } catch (e) {}
+      $('info-resp').textContent = texte;
+    })();
+
+    // Réservations du jour (hors annulations), dont groupes
+    (async function () {
+      var texte = '—';
+      try {
+        var r = await supabaseClient.from('reservations').select('resa_type').eq('date', iso).neq('statut', 'annule');
+        if (!r.error) {
+          var total = r.data.length, groupes = r.data.filter(function (x) { return x.resa_type === 'groupe'; }).length;
+          texte = total ? total + ' réservation' + (total > 1 ? 's' : '') + (groupes ? ' · dont ' + groupes + ' groupe' + (groupes > 1 ? 's' : '') : '') : 'Aucune';
+        }
+      } catch (e) {}
+      $('info-resa').textContent = texte;
+    })();
+
+    // Pastilles : inscriptions à valider, messages non lus, demandes d'agents en attente
+    (async function () {
+      try {
+        var r = await supabaseClient.from('inscriptions').select('id', { count: 'exact', head: true }).eq('statut', 'en_attente');
+        if (!r.error) badge('badge-insc', r.count, 'à valider');
+      } catch (e) {}
+    })();
+    (async function () {
+      try {
+        var r = await supabaseClient.from('messages').select('id', { count: 'exact', head: true }).eq('lu', false).not('contenu', 'is', null);
+        if (!r.error) badge('badge-msg', r.count, 'non lus');
+      } catch (e) {}
+    })();
+    if (responsable) (async function () {
+      try {
+        var r = await supabaseClient.from('planning_demandes').select('id', { count: 'exact', head: true }).eq('statut', 'pending');
+        if (!r.error) badge('badge-dem', r.count, 'en attente');
+      } catch (e) {}
+    })();
   })();
 </script>
 </body>
