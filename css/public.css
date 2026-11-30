@@ -556,9 +556,28 @@ button.legal-back { border: 0; font-family: inherit; cursor: pointer; }
 .choix-liens a:focus-visible, .choix-ouvrir:focus-visible { outline: 3px solid #ee751d; outline-offset: 2px; }
 .planning .choix-liens a:focus-visible, .planning .choix-ouvrir:focus-visible { outline-color: #05559b; }
 
+/* Tablette (portrait) : les 3 infos restent côte à côte, les deux espaces passent l'un sous
+   l'autre mais en format horizontal (image à gauche) pour ne pas devenir très hauts */
+@media (max-width: 899px) {
+  .choix-espaces { grid-template-columns: 1fr; gap: 16px; }
+  .choix-carte { flex-direction: row; }
+  .choix-visuel { width: 34%; height: auto; min-height: 190px; flex-shrink: 0; }
+  .choix-grille-deco { grid-template-columns: repeat(5, 26px); gap: 4px; }
+  .choix-grille-deco i { height: 16px; }
+  .choix-grille-deco i:nth-child(n+21) { display: none; }
+}
 @media (max-width: 760px) {
   .choix-main { padding: 22px 16px 36px; }
   .choix-salut h1 { font-size: 1.6rem; }
-  .choix-jour, .choix-espaces { grid-template-columns: 1fr; }
-  .choix-visuel { height: 130px; }
+  .choix-jour { gap: 8px; }
+  .choix-info { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
+}
+/* Téléphone : tout en une colonne, image au-dessus du texte */
+@media (max-width: 559px) {
+  .choix-jour { grid-template-columns: 1fr; }
+  .choix-info { flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; }
+  .choix-carte { flex-direction: column; }
+  .choix-visuel { width: auto; height: 120px; min-height: 0; }
+  .choix-grille-deco { grid-template-columns: repeat(7, 26px); }
+  .choix-grille-deco i:nth-child(n+21) { display: block; }
 }

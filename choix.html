@@ -108,9 +108,11 @@
     // ── En-tête : prénom (métadonnées du compte, sinon début de l'adresse e-mail), date, rôle
     var meta = session.user.user_metadata || {};
     var prenom = meta.prenom || meta.first_name || '';
-    if (!prenom && session.user.email) {
-      var debut = session.user.email.split('@')[0].split(/[._-]/)[0].replace(/[^a-zA-ZÀ-ÿ]/g, '');
-      if (debut.length > 1) prenom = debut.charAt(0).toUpperCase() + debut.slice(1).toLowerCase();
+    // Sinon, seulement une adresse de la forme « prenom.nom@… » (pas une adresse de service comme handiplageresa@)
+    var local = session.user.email ? session.user.email.split('@')[0] : '';
+    if (!prenom && /^[a-zA-ZÀ-ÿ]{2,}[._-][a-zA-ZÀ-ÿ]/.test(local)) {
+      var debut = local.split(/[._-]/)[0];
+      prenom = debut.charAt(0).toUpperCase() + debut.slice(1).toLowerCase();
     }
     $('choix-titre').textContent = prenom ? 'Bonjour, ' + prenom : 'Bonjour';
     var auj = new Date();
