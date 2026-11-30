@@ -7,9 +7,29 @@ function getUserRole(session) {
   return (session.user.app_metadata && session.user.app_metadata.role) || null;
 }
 
-// Responsable : membre du staff autorisé à modifier les plans de la plage
+// Responsable administratif : membre du staff qui a accès à tout (plans, réglage des places,
+// planning complet). Un staff sans ce drapeau est un « administratif plage ».
 function estResponsable(session) {
   return getUserRole(session) === 'staff' && !!(session.user.app_metadata && session.user.app_metadata.responsable);
+}
+
+// Adresse du site Planning : même origine (alexooosss.github.io), donc même session Supabase.
+// window.PLANNING_URL permet de la changer (tests en local).
+function urlPlanning() {
+  if (typeof window !== 'undefined' && window.PLANNING_URL) return window.PLANNING_URL;
+  return (typeof location !== 'undefined' ? location.origin : '') + '/Planning-Handiplage/';
+}
+
+// Page d'arrivée après connexion, selon le rôle :
+//   staff (responsable ou administratif plage) → écran de choix Réservations / Planning
+//   agent (handiplagiste)                      → son planning
+//   user (usager)                              → son espace usager
+function pageApresConnexion(session) {
+  var role = getUserRole(session);
+  if (role === 'staff') return 'choix.html';
+  if (role === 'agent') return urlPlanning();
+  if (role === 'user')  return 'usager.html';
+  return null;
 }
 
 async function signIn(email, password) {
@@ -78,5 +98,5 @@ async function inviteUser(email, inscriptionId) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { getUserRole, estResponsable, signIn, signOut, getSession, requireStaffAuth, inviteUser };
+  module.exports = { getUserRole, estResponsable, urlPlanning, pageApresConnexion, signIn, signOut, getSession, requireStaffAuth, inviteUser };
 }

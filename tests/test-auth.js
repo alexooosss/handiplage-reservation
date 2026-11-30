@@ -6,7 +6,7 @@ global.supabase = { auth: {} };
 // Mock window.location pour éviter une erreur dans Node
 global.window = { location: { href: '' } };
 
-const { getUserRole, estResponsable } = require('../js/auth.js');
+const { getUserRole, estResponsable, pageApresConnexion } = require('../js/auth.js');
 
 // 1. Rôle staff
 const staffSession = { user: { app_metadata: { role: 'staff' } } };
@@ -36,5 +36,16 @@ assert.strictEqual(estResponsable({ user: { user_metadata: { role: 'staff', resp
 // 5. user absent
 const noUser = {};
 assert.strictEqual(getUserRole(noUser), null, 'getUserRole retourne null si user absent');
+
+// 6. Page d'arrivée après connexion, selon le rôle (fusion Réservation + Planning)
+const sess = (meta) => ({ user: { app_metadata: meta } });
+assert.strictEqual(pageApresConnexion(sess({ role: 'staff', responsable: true })), 'choix.html', 'responsable administratif → écran de choix');
+assert.strictEqual(pageApresConnexion(sess({ role: 'staff', responsable: false })), 'choix.html', 'administratif plage → écran de choix');
+assert.ok(pageApresConnexion(sess({ role: 'agent', pkey: 'marie|dupont' })).endsWith('/Planning-Handiplage/'), 'handiplagiste → planning');
+assert.strictEqual(pageApresConnexion(sess({ role: 'user' })), 'usager.html', 'usager → espace usager');
+assert.strictEqual(pageApresConnexion(sess({})), null, 'rôle inconnu → rien');
+assert.strictEqual(pageApresConnexion(null), null, 'pas de session → rien');
+assert.strictEqual(estResponsable(sess({ role: 'agent', responsable: true })), false, "un agent n'est jamais responsable");
+console.log('✓ pageApresConnexion : 4 rôles');
 
 console.log('✓ test-auth.js OK');

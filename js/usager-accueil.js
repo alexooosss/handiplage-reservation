@@ -91,6 +91,8 @@ async function renderAccueil(container, inscription, showView) {
 
     container.innerHTML = annonceHtml
       + '<h1 class="usager-hello">Bonjour, <span class="usager-hello-name">' + _escA(inscription.prenom) + '</span></h1>'
+      // Responsable sur la plage : rempli par _majResponsable, seulement pendant un créneau en cours
+      + '<p class="usager-responsable" id="usager-responsable" aria-live="polite" hidden></p>'
       + '<div class="usager-summary-row">' + nextCard + passCard + '</div>'
       // Tuiles = vrais boutons : atteignables à la touche Tab, activables avec Entrée ou Espace,
       // annoncés « bouton » par les lecteurs d'écran. Icônes décoratives (alt vide) : le libellé suffit.
@@ -117,9 +119,41 @@ async function renderAccueil(container, inscription, showView) {
       tile.addEventListener('click', function() { showView(tile.dataset.view); });
     });
 
+    _suivreResponsable();
+
   } catch (e) {
     container.innerHTML = '<div class="usager-error">Erreur de chargement : ' + _escA(e.message) + '</div>';
   }
+}
+
+// ── Responsable sur la plage ──────────────────────────────────────
+// La base (fonction responsable_sur_la_plage) ne renvoie que le prénom et le nom des chef·fes
+// d'équipe présent·es maintenant, et seulement pendant un créneau usager ouvert : rien entre
+// les créneaux, hors saison ou pendant une fermeture. Les usagers ne lisent jamais le planning.
+var _responsableMinuteur = null;
+
+async function _majResponsable() {
+  var el = document.getElementById('usager-responsable');
+  if (!el) { clearInterval(_responsableMinuteur); _responsableMinuteur = null; return; }   // on a quitté l'accueil
+  var liste = [];
+  try {
+    var res = await supabaseClient.rpc('responsable_sur_la_plage');
+    if (!res.error && Array.isArray(res.data)) liste = res.data;
+  } catch (e) { /* pas de réseau, ou base pas encore à jour : on n'affiche rien */ }
+  var noms = liste.map(function(r) {
+    return [r.prenom, String(r.nom || '').toLocaleUpperCase('fr-FR')].filter(Boolean).join(' ');
+  }).filter(Boolean);
+  if (!noms.length) { el.hidden = true; el.textContent = ''; return; }
+  var texte = (noms.length > 1 ? 'Responsables sur la plage : ' : 'Responsable sur la plage : ')
+    + (noms.length > 1 ? noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1] : noms[0]);
+  if (el.textContent !== texte) el.textContent = texte;   // pas de nouvelle annonce si rien n'a changé
+  el.hidden = false;
+}
+
+function _suivreResponsable() {
+  _majResponsable();
+  // Vérifie chaque minute : le nom change ou disparaît tout seul au changement de créneau
+  if (!_responsableMinuteur) _responsableMinuteur = setInterval(_majResponsable, 60000);
 }
 
 var ANNONCE_VUE_KEY = 'handiplage_annonce_vue';

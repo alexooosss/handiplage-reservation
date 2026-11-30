@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Choisir un espace — Handiplage</title>
+  <link rel="icon" type="image/png" sizes="128x128" href="icons/favicon-palmier.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="icons/icone-handiplage.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest-staff.json">
+  <meta name="theme-color" content="#eef2f6">
+  <link rel="stylesheet" href="css/public.css">
+  <!-- Rien ne s'affiche tant que le rôle n'est pas vérifié -->
+  <style>body.choix-attente main { visibility: hidden; }</style>
+</head>
+<body class="legal-page choix-attente">
+<a href="#contenu" class="lien-evitement">Aller au contenu</a>
+
+<header class="pub-header legal-header">
+  <span class="legal-header-logo"><img src="logo-handiplage-mot-bleu.svg" alt="Handiplage"></span>
+  <button type="button" class="legal-back" id="btn-deconnexion">Déconnexion</button>
+</header>
+
+<main class="pub-container legal-main" id="contenu" tabindex="-1">
+
+  <h1 class="legal-title" id="choix-titre">Bonjour</h1>
+  <p class="choix-role" id="choix-role"></p>
+  <p class="choix-intro">Choisissez l'espace à ouvrir.</p>
+
+  <nav class="choix-grille" aria-labelledby="choix-titre">
+    <a class="choix-tuile" href="index.html">
+      <img src="icone%20mes%20r%C3%A9servations.svg" alt="" class="choix-icone">
+      <span class="choix-nom">Réservations</span>
+      <span class="choix-desc" id="choix-desc-resa">Inscriptions, réservations des usagers, plan de la plage.</span>
+    </a>
+    <a class="choix-tuile" id="choix-planning" href="#">
+      <img src="icone%20horaire.svg" alt="" class="choix-icone">
+      <span class="choix-nom">Planning</span>
+      <span class="choix-desc" id="choix-desc-planning">Plannings des équipes, heures, demandes, badges.</span>
+    </a>
+  </nav>
+
+</main>
+
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span>© 2026 CCAS d'Antibes — Handiplage</span>
+    <a href="mentions-legales.html">Mentions légales</a>
+    <a href="politique-confidentialite.html">Politique de confidentialité</a>
+    <a href="accessibilite.html">Accessibilité : non conforme</a>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/env.js"></script>
+<script src="js/supabase-client.js"></script>
+<script src="js/auth.js"></script>
+<script>
+  (async function () {
+    var session = null;
+    try { session = await getSession(); } catch (e) {}
+    // Écran réservé à l'équipe administrative : les autres vont vers leur propre espace
+    if (!session) { window.location.href = 'login.html'; return; }
+    if (getUserRole(session) !== 'staff') { window.location.href = pageApresConnexion(session) || 'login.html'; return; }
+
+    var responsable = estResponsable(session);
+    var meta = session.user.user_metadata || {};
+    var prenom = meta.prenom || meta.first_name || '';
+    document.getElementById('choix-titre').textContent = prenom ? 'Bonjour, ' + prenom : 'Bonjour';
+    document.getElementById('choix-role').textContent = responsable ? 'Responsable administratif' : 'Administratif plage';
+    if (!responsable) {
+      // Administratif plage : planning en lecture seule, réservations sans plans ni réglage des places
+      document.getElementById('choix-desc-resa').textContent = 'Inscriptions et réservations des usagers.';
+      document.getElementById('choix-desc-planning').textContent = 'Consulter les plannings des équipes et qui est sur la plage.';
+    }
+    document.getElementById('choix-planning').href = urlPlanning();
+    document.getElementById('btn-deconnexion').addEventListener('click', signOut);
+    document.body.classList.remove('choix-attente');
+  })();
+</script>
+</body>
+</html>

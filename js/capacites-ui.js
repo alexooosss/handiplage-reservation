@@ -5,8 +5,15 @@ function _escCap(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// Réglage des places usagers / groupes : responsable administratif uniquement.
+// window.HP_RESPONSABLE est posé au démarrage de index.html ; la base vérifie aussi ce droit.
+function peutReglerPlaces() {
+  return typeof window === 'undefined' || window.HP_RESPONSABLE !== false;
+}
+
 // opts : { date, creneauId?, portee: 'creneau'|'matin'|'apresmidi'|'journee', depart: {totale, groupes, groupeId}, onDone }
 function ouvrirReglageCapacite(opts) {
+  if (!peutReglerPlaces()) return;
   const old = document.getElementById('cap-dlg');
   if (old) old.remove();
   const slot  = opts.creneauId ? SLOTS.find(s => s.id === opts.creneauId) : null;
@@ -124,6 +131,7 @@ function ouvrirReglageCapacite(opts) {
 
 // Menu de l'en-tête d'un jour dans le Planning
 function ouvrirMenuJournee(ancre, dateISO, index, onDone) {
+  if (!peutReglerPlaces()) return;
   const old = document.getElementById('cap-menu');
   if (old) { old.remove(); if (old.dataset.date === dateISO) return; }
   const jour = new Date(dateISO + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });

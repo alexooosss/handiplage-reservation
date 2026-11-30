@@ -157,7 +157,10 @@ async function renderPlanning(container, weekOffset, onCellClick) {
     const isToday = iso === todayISO;
     const jourModifie = SLOTS.some(s => capaIndex[iso + '_' + s.id]);
     gridHtml += '<button type="button" class="planning-grid-header pgh-btn' + (isToday ? ' today' : '') + (jourModifie ? ' pgh-modif' : '') + '"'
-      + ' data-date="' + iso + '" aria-haspopup="menu" title="Régler les places de la journée"' + (isToday ? ' aria-current="date"' : '') + '>'
+      + ' data-date="' + iso + '"'
+      // Réglage des places : responsable administratif uniquement (sinon l'en-tête n'ouvre rien)
+      + ((typeof peutReglerPlaces !== 'function' || peutReglerPlaces()) ? ' aria-haspopup="menu" title="Régler les places de la journée"' : ' tabindex="-1"')
+      + (isToday ? ' aria-current="date"' : '') + '>'
       + (isToday ? '<span class="pgh-today-tag">Aujourd\'hui</span>' : '')
       + '<span>' + _formatDayHeader(d) + '</span>'
       + '<span class="pgh-regler">Places ▾</span>'

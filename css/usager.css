@@ -118,6 +118,27 @@ body > header + * { flex: 1 0 auto; width: 100%; }
 }
 .usager-hello-name { color: #05559b; }
 @media (min-width: 720px) { .usager-hello { font-size: 1.85rem; margin: 26px 0 20px; } }
+/* Responsable sur la plage (pendant un créneau en cours), sous la salutation */
+.usager-responsable {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: -6px 0 16px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #fff4e5;
+  border: 1px solid #f5c58a;
+  color: #6b3a00;
+  font-size: .9375rem;
+  font-weight: 700;
+}
+.usager-responsable::before {
+  content: '';
+  width: 10px; height: 10px; flex-shrink: 0;
+  border-radius: 50%;
+  background: #2e7d32;   /* point vert : présent en ce moment */
+}
+.usager-responsable[hidden] { display: none; }
 
 /* ── Contenu principal ─────────────────────────────────────────── */
 #usager-content {

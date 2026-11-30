@@ -493,3 +493,39 @@ body.legal-page { background: #eef2f6 linear-gradient(180deg, #e7eef6 0%, #eef2f
 .lien-evitement:focus { top: 12px; outline: 3px solid #ee751d; outline-offset: 2px; }
 /* Le contenu principal reçoit le focus via ce lien : pas de cadre */
 main[tabindex="-1"]:focus { outline: none; }
+
+/* ── Écran de choix Réservations / Planning (choix.html, équipe administrative) ── */
+button.legal-back { border: 0; font-family: inherit; cursor: pointer; }
+.choix-role {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #e3f2fd;
+  color: #05559b;
+  font-size: .875rem;
+  font-weight: 700;
+}
+.choix-intro { margin: 18px 0 16px; font-size: 1rem; color: #2f3b52; }
+.choix-grille { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 640px) { .choix-grille { grid-template-columns: 1fr 1fr; } }
+.choix-tuile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 24px;
+  border-radius: 18px;
+  background: #fff;
+  border: 2px solid transparent;
+  color: #1a2340;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(10,22,40,.05), 0 10px 28px -14px rgba(10,22,40,.22);
+  transition: border-color .15s, transform .12s;
+}
+.choix-tuile:hover { border-color: #05559b; transform: translateY(-1px); }
+.choix-tuile:focus-visible { outline: 3px solid #ee751d; outline-offset: 3px; }
+.choix-icone { width: 48px; height: 48px; margin-bottom: 6px; }
+.choix-nom { font-size: 1.35rem; font-weight: 800; color: #05559b; }
+.choix-desc { font-size: .9375rem; line-height: 1.5; color: #2f3b52; }
+@media (prefers-reduced-motion: reduce) { .choix-tuile { transition: none; } .choix-tuile:hover { transform: none; } }

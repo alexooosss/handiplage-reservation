@@ -945,7 +945,7 @@ function openSlotPlanningModal(dateISO, slot, callbacks) {
           <em id="pm-rest-groupe">&nbsp;</em>
         </div>
         <div class="pm-actions">
-          ${typeof ouvrirReglageCapacite === 'function' ? '<button type="button" class="pm-act" id="pf-capa">Régler les places</button>' : ''}
+          ${typeof ouvrirReglageCapacite === 'function' && peutReglerPlaces() ? '<button type="button" class="pm-act" id="pf-capa">Régler les places</button>' : ''}
           <button type="button" class="pm-act" id="btn-export-pdf">PDF</button>
           ${goLiveBtn}
           <button type="button" class="pm-fermer" id="modal-close" aria-label="Fermer">✕</button>

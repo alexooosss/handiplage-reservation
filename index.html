@@ -46,6 +46,8 @@
       <button type="button" id="btn-plans-tab" class="planning-tab-btn" hidden>Plans</button>
     </nav>
     <div class="header-actions">
+      <!-- Retour à l'écran de choix Réservations / Planning des équipes -->
+      <a href="choix.html" id="lien-choix" class="planning-tab-btn header-espace-btn">Changer d'espace</a>
       <button type="button" id="btn-profil-tab" class="planning-tab-btn header-icon-btn" title="Mon profil" aria-label="Mon profil"><img src="icone%20mon%20compte.svg" alt=""></button>
       <button type="button" id="btn-logout" class="planning-tab-btn header-logout-btn">Déconnexion</button>
       <div class="datetime" id="datetime">
@@ -168,8 +170,10 @@
         // Animation d'ouverture : la page se charge dessous pendant ce temps
         if (typeof introStaff === 'function') introStaff();
         document.getElementById('btn-logout').addEventListener('click', signOut);
-        // Onglet « Plans » : responsable uniquement (la base vérifie aussi ce droit)
-        if (estResponsable(session)) document.getElementById('btn-plans-tab').hidden = false;
+        // Responsable administratif : onglet « Plans » et réglage des places usagers / groupes.
+        // Administratif plage : ni l'un ni l'autre (la base vérifie aussi ces droits).
+        window.HP_RESPONSABLE = estResponsable(session);
+        if (window.HP_RESPONSABLE) document.getElementById('btn-plans-tab').hidden = false;
         var mapEl = document.getElementById('beach-map');
         await chargerPlanDuJour();   // plan en service aujourd'hui (sinon plan de secours)
         renderMapStatic(mapEl);

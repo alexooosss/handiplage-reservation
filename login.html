@@ -651,16 +651,10 @@
       if (!isInvite) {
         try {
           const session = await getSession();
-          if (session) {
-            const role = getUserRole(session);
-            if (role === 'staff') {
-              window.location.href = 'index.html';
-              return;
-            }
-            if (role === 'user') {
-              window.location.href = 'usager.html';
-              return;
-            }
+          const page = session && pageApresConnexion(session);   // choix.html, planning ou usager.html selon le rôle
+          if (page) {
+            window.location.href = page;
+            return;
           }
         } catch (e) {
           // Pas de session ou erreur réseau — afficher le formulaire normalement
@@ -683,9 +677,8 @@
           document.getElementById('set-password-form').style.display = 'block';
           history.replaceState(null, '', window.location.pathname);
         } else if (event === 'SIGNED_IN' && session && !isInvite) {
-          const role = getUserRole(session);
-          if (role === 'staff') { window.location.href = 'index.html'; }
-          else if (role === 'user') { window.location.href = 'usager.html'; }
+          const page = pageApresConnexion(session);
+          if (page) window.location.href = page;
         }
       });
 
@@ -703,7 +696,9 @@
         try {
           const { error } = await supabaseClient.auth.updateUser({ password: pwd });
           if (error) throw error;
-          window.location.href = 'usager.html';
+          // Invitation d'un usager → son espace ; d'un handiplagiste (dossier de recrutement) → son planning
+          const sessionInvite = await getSession();
+          window.location.href = (sessionInvite && pageApresConnexion(sessionInvite)) || 'usager.html';
         } catch (err) {
           errorMsg.textContent = 'Erreur : ' + (err.message || 'Impossible de définir le mot de passe.');
           setPwdBtn.disabled = false;
@@ -729,11 +724,9 @@
 
         try {
           const data = await signIn(email, password);
-          const role = getUserRole(data.session);
-          if (role === 'staff') {
-            window.location.href = 'index.html';
-          } else if (role === 'user') {
-            window.location.href = 'usager.html';
+          const page = pageApresConnexion(data.session);
+          if (page) {
+            window.location.href = page;
           } else {
             errorMsg.textContent = 'Rôle inconnu. Contactez l\'administrateur.';
             submitBtn.disabled = false;

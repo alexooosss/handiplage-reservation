@@ -184,6 +184,12 @@ header#app-header .header-logout-btn {
   padding: 8px 20px; font-weight: 700; box-shadow: 0 2px 8px rgba(5,85,155,.25);
 }
 header#app-header .header-logout-btn:hover { background: #03437a; color: #fff; }
+/* « Changer d'espace » : retour à l'écran de choix Réservations / Planning des équipes */
+header#app-header .header-espace-btn {
+  text-decoration: none; color: #05559b; border: 1.5px solid rgba(5,85,155,.35);
+  border-radius: 50px; padding: 0 16px; font-weight: 700; background: rgba(255,255,255,.7);
+}
+header#app-header .header-espace-btn:hover { background: #eaf2fb; border-color: #05559b; }
 header#app-header .header-icon-btn { background: rgba(255,255,255,.7); }
 /* Le contenu, sous l'en-tête flottant */
 .main { margin: 0 8px; border-radius: 16px 16px 0 0; }
