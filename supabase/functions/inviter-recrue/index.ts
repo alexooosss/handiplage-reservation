@@ -5,7 +5,9 @@
 //      (la personne choisit son mot de passe puis arrive sur recrutement.html)
 // Un ancien handiplagiste (compte agent) recruté à nouveau garde son compte : il est repassé
 // « recrue » le temps du nouveau dossier, et se connecte avec son mot de passe habituel.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+// Bibliothèque Supabase en version fixe : la dernière (2.120.0) dépend d'un paquet absent du registre
+// npm, ce qui faisait échouer le déploiement. 2.110.2 est la version utilisée par le Planning.
+import { createClient } from 'npm:@supabase/supabase-js@2.110.2'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
