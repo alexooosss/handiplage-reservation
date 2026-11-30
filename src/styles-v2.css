@@ -304,3 +304,16 @@ label.nav-item { cursor: pointer; }
 :root[data-theme="dark"] .event, :root[data-theme="dark"] .myreq, :root[data-theme="dark"] .ot-row, :root[data-theme="dark"] .badge-person,
 :root[data-theme="dark"] details.past, :root[data-theme="dark"] .person-row, :root[data-theme="dark"] table.plan td.cell { border-color: var(--line); }
 :root[data-theme="dark"] .event.today { background: var(--warn-soft); }
+
+/* ── Lecture seule (administratif plage) : pages/Lecture.jsx ── */
+.lect-jour { margin-bottom: 18px; }
+.lect-resp { margin: 0 0 14px; font-size: 16px; }
+.lect-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+.lect-colonnes h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.lect-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lect-pers { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; }
+.lect-role { font-size: 12.5px; color: var(--ink-3); }
+.lect-pers .shift { margin-left: auto; }
+.lect-heure { font-size: 12.5px; min-width: 104px; text-align: right; }
+/* Cases et en-têtes non cliquables : même aspect que l'éditeur, sans effet de survol */
+.lect-cellule, .lect-jour-tete { cursor: default; pointer-events: none; }

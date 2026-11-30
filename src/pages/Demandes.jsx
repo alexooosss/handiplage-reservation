@@ -4,12 +4,13 @@ import { SHIFTS, parseDate, dayLabel, keyOf, pkey, since } from "../data.js";
 import { PageHead, Shift } from "../ui.jsx";
 import { halfCounts } from "./Planning.jsx";
 
-export default function Demandes({ monthTeams, plans, archives, requests, setRequests, decide, season, say }) {
+export default function Demandes({ monthTeams, plans, archives, requests, removeRequest, removeDoneRequests, decide, season, say }) {
   const [tab, setTab] = useState("pending");
   const [replies, setReplies] = useState({});
   const [confirmAll, setConfirmAll] = useState(false);
-  const remove = (r) => { setRequests((l) => l.filter((x) => x.id !== r.id)); say("Demande supprimée."); };
-  const removeDone = () => { const k = n("done"); setRequests((l) => l.filter((x) => x.status === "pending")); setConfirmAll(false); say(`${k} demande${k > 1 ? "s" : ""} traitée${k > 1 ? "s" : ""} supprimée${k > 1 ? "s" : ""}.`); };
+  // Les demandes sont dans la table planning_demandes (voir App.jsx)
+  const remove = (r) => { removeRequest(r); say("Demande supprimée."); };
+  const removeDone = () => { const k = n("done"); removeDoneRequests(); setConfirmAll(false); say(`${k} demande${k > 1 ? "s" : ""} traitée${k > 1 ? "s" : ""} supprimée${k > 1 ? "s" : ""}.`); };
   const list = requests.filter((r) => (tab === "all" ? true : tab === "pending" ? r.status === "pending" : r.status !== "pending"));
   const n = (s) => requests.filter((r) => (s === "pending" ? r.status === "pending" : r.status !== "pending")).length;
   return (

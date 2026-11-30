@@ -1,9 +1,9 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import {
-  Users, LayoutGrid, Activity, Clock, Inbox, CalendarDays, FileDown, IdCard, Archive, KeyRound,
-  Wand2, CheckCircle2, Check, LogOut, Download, Upload, Printer, Loader2, AlertTriangle, X, Menu, UserRound,
+  Users, LayoutGrid, Activity, Clock, Inbox, CalendarDays, FileDown, IdCard, Archive,
+  Wand2, CheckCircle2, Check, LogOut, Download, Upload, Printer, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight,
 } from "lucide-react";
-import { supabase, PLANNING_ID } from "./supabase.js";
+import { supabase, PLANNING_ID, RESERVATION_URL, modeDepuisSession } from "./supabase.js";
 import {
   monthsInSeason, monthDates, monthName, buildPlanning, keyOf, pkey, uid, todayKey, frDate, loadState, emptyState, DATA_VERSION, seasonHours, deM, parseDate, dayLabel, SHIFTS, fmtH } from "./data.js";
 import { Avatar } from "./ui.jsx";
@@ -16,16 +16,42 @@ import Evenements from "./pages/Evenements.jsx";
 import Export from "./pages/Export.jsx";
 import Badges, { badgeStatus } from "./pages/Badges.jsx";
 import Historique from "./pages/Historique.jsx";
-import Comptes from "./pages/Comptes.jsx";
 import Agent from "./pages/Agent.jsx";
-import Login from "./pages/Login.jsx";
+import Lecture from "./pages/Lecture.jsx";
 import Profile from "./pages/Profile.jsx";
 
 const BASE = import.meta.env.BASE_URL;
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const PROFILES_KEY = "hp-profiles";
 
+// Ligne de la table planning_demandes → demande au format utilisé par l'interface
+const demandeDepuisLigne = (l) => ({
+  id: l.id, status: l.statut, createdAt: Date.parse(l.created_at), monthKey: String(l.date).slice(0, 7), reply: l.reponse || "",
+  type: l.type, from: l.de_pkey, target: l.cible_pkey, date: String(l.date), reason: l.motif || "",
+});
+const allerA = (page) => { window.location.href = RESERVATION_URL + page; };
+
 export default function App() {
+  /* ---------- Connexion : session Supabase partagée avec le site Réservation ---------- */
+  // undefined = vérification en cours ; ensuite { id, uid, email, name, mode, pkey }
+  const [session, setSession] = useState(undefined);
+  useEffect(() => {
+    const appliquer = (s) => {
+      const m = modeDepuisSession(s);
+      if (!s) { allerA("login.html"); return; }                                   // pas connecté : connexion commune
+      if (!m) { allerA(s.user?.app_metadata?.role === "user" ? "usager.html" : "login.html"); return; } // usager : son espace
+      const meta = s.user.user_metadata || {};
+      const name = [meta.prenom || meta.first_name, meta.nom || meta.last_name].filter(Boolean).join(" ") || s.user.email;
+      setSession((old) => (old && old.uid === s.user.id && old.mode === m ? old
+        : { id: s.user.email, uid: s.user.id, email: s.user.email, name, mode: m, pkey: s.user.app_metadata.pkey || null }));
+    };
+    supabase.auth.getSession().then(({ data }) => appliquer(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((evt, s) => { if (evt === "SIGNED_OUT" || evt === "TOKEN_REFRESHED" || evt === "USER_UPDATED") appliquer(s); });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+  const mode = session?.mode;
+  const deconnexion = async () => { try { await supabase.auth.signOut(); } finally { allerA("login.html"); } };
+
   /* ---------- Données (une seule ligne Supabase, comme l'ancien site) ---------- */
   const [db, setDb] = useState(null);       // état complet de la saison
   const [legacy, setLegacy] = useState(null); // données de l'ancien site, conservées telles quelles
@@ -49,7 +75,8 @@ export default function App() {
       setDb(loadState(raw));
     })
     .catch(() => { if (initial) { setLoadError(true); setDb(emptyState()); } }), []);
-  useEffect(() => { fetchState(true); }, [fetchState]);
+  // Chargement une fois la session vérifiée (la base refuse la lecture sans connexion)
+  useEffect(() => { if (session) fetchState(true); }, [session?.uid, fetchState]);
 
   // Modifications locales pas encore enregistrées (attente de 2,5 s) ou enregistrement en cours
   const unsaved = useRef(false), inflight = useRef(false);
@@ -63,7 +90,7 @@ export default function App() {
 
   // Synchronisation en direct (Supabase Realtime) + contrôle en revenant sur l'onglet
   useEffect(() => {
-    if (loadError) return;
+    if (loadError || !session) return;
     const channel = supabase.channel(`planning-${PLANNING_ID}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "planning_state", filter: `id=eq.${PLANNING_ID}` }, (msg) => onRemote(msg.new?.updated_at))
       .subscribe();
@@ -74,17 +101,19 @@ export default function App() {
     };
     document.addEventListener("visibilitychange", onShow);
     return () => { document.removeEventListener("visibilitychange", onShow); supabase.removeChannel(channel); };
-  }, [onRemote, loadError]);
+  }, [onRemote, loadError, session?.uid]);
 
   // Enregistrement automatique 2,5 s après la dernière modification. La base n'écrit que si personne
   // n'a enregistré entre-temps (fonction save_planning) : deux ordinateurs ne peuvent pas s'écraser.
   useEffect(() => {
-    if (!db || loadError || conflict) return;
+    if (!db || loadError || conflict || mode !== "admin") return; // seul le responsable administratif enregistre
     if (firstSave.current) { firstSave.current = false; return; }
     setSave({ s: "saving" }); unsaved.current = true;
     const t = setTimeout(async () => {
       unsaved.current = false; inflight.current = true;
-      const payload = { ...db, version: DATA_VERSION, ...(legacy ? { legacyV1: legacy } : {}) };
+      // Les comptes (Supabase Auth) et les demandes (table planning_demandes) ne sont plus dans le planning
+      const { accounts: _comptes, requests: _demandes, ...reste } = db;
+      const payload = { ...reste, version: DATA_VERSION, ...(legacy ? { legacyV1: legacy } : {}) };
       const { data: stamp, error } = await supabase.rpc("save_planning", { p_id: PLANNING_ID, p_expected: version.current, p_data: payload });
       inflight.current = false;
       if (error) { setSave({ s: "error" }); return; }
@@ -93,15 +122,45 @@ export default function App() {
       setSave({ s: "saved", at: new Date() });
     }, 2500);
     return () => { clearTimeout(t); unsaved.current = false; };
-  }, [db, legacy, loadError, conflict]);
+  }, [db, legacy, loadError, conflict, mode]);
 
   // Modifie une partie de l'état (valeur ou fonction)
   const upd = useCallback((key) => (v) => setDb((d) => ({ ...d, [key]: typeof v === "function" ? v(d[key]) : v })), []);
   const setSeason = upd("season"), setMonthTeams = upd("monthTeams"), setPlans = upd("plans"), setArchives = upd("archives");
-  const setRequests = upd("requests"), setHappenings = upd("happenings"), setDayNotes = upd("dayNotes"), setAccounts = upd("accounts"), setBadges = upd("badges");
+  const setHappenings = upd("happenings"), setDayNotes = upd("dayNotes"), setBadges = upd("badges");
+
+  /* ---------- Demandes des agents : table planning_demandes (hors du bloc JSON) ---------- */
+  const [requests, setRequestsList] = useState([]);
+  const fetchRequests = useCallback(() => supabase.from("planning_demandes").select("*").order("created_at", { ascending: false })
+    .then(({ data, error }) => { if (!error && data) setRequestsList(data.map(demandeDepuisLigne)); }), []);
+  useEffect(() => {
+    if (!session) return;
+    fetchRequests();
+    const ch = supabase.channel("planning-demandes")
+      .on("postgres_changes", { event: "*", schema: "public", table: "planning_demandes" }, () => fetchRequests())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [session?.uid, fetchRequests]);
+  // Reprise : les demandes encore rangées dans le bloc JSON (ancien planning, ou fichier importé)
+  // sont copiées une fois dans la table, puis retirées du bloc
+  const repriseEnCours = useRef(false);
+  useEffect(() => {
+    if (mode !== "admin" || !db || repriseEnCours.current || !(db.requests || []).length) return;
+    const lignes = db.requests.filter((r) => r.from && r.date && (r.type === "swap" || r.type === "leave")).map((r) => ({
+      de_pkey: r.from, type: r.type, cible_pkey: r.target || null, date: r.date, motif: r.reason || "",
+      statut: ["pending", "approved", "rejected"].includes(r.status) ? r.status : "pending", reponse: r.reply || "",
+      ...(r.createdAt ? { created_at: new Date(r.createdAt).toISOString() } : {}),
+    }));
+    repriseEnCours.current = true;
+    (lignes.length ? supabase.from("planning_demandes").insert(lignes) : Promise.resolve({ error: null })).then(({ error }) => {
+      repriseEnCours.current = false;
+      if (error) return; // on réessaiera au prochain chargement
+      setDb((d) => ({ ...d, requests: [] }));
+      fetchRequests();
+    });
+  }, [mode, db, fetchRequests]);
 
   /* ---------- Interface ---------- */
-  const [session, setSession] = useState(null);
   const [page, setPage] = useState("planning");
   const [month, setMonth] = useState(todayKey().slice(0, 7));
   const [profiles, setProfiles] = useState(() => { try { return JSON.parse(localStorage.getItem(PROFILES_KEY) || "{}"); } catch { return {}; } });
@@ -147,7 +206,7 @@ export default function App() {
   const rawPlan = archived ? archived.snapshot : db.plans[mk] || null;
   // Grille complète pour l'affichage : une personne ajoutée après la génération apparaît au repos
   const plan = rawPlan && team.some((a) => rawPlan[a.id]) ? Object.fromEntries(team.map((a) => [a.id, Object.fromEntries(dates.map((d) => { const k = keyOf(d); return [k, rawPlan[a.id]?.[k] || { type: "R", ot: 0 }]; }))])) : null;
-  const pending = db.requests.filter((r) => r.status === "pending");
+  const pending = requests.filter((r) => r.status === "pending");
   const say = (msg, undo) => setToast({ msg, undo });
 
   const setTeam = (u) => setMonthTeams((p) => ({ ...p, [mk]: typeof u === "function" ? u(p[mk] || []) : u }));
@@ -220,12 +279,28 @@ export default function App() {
         : `Échange accepté : ${who(r.from)}${A ? ` (${SHIFTS[A.type].label})` : ""} ↔ ${who(r.target)}${B ? ` (${SHIFTS[B.type].label})` : ""}, ${dayLabel(parseDate(r.date))}${r.reason ? `. Motif : « ${r.reason} »` : ""}`;
       setArchives((as) => as.map((a) => (a.mk === r.monthKey ? { ...a, snapshot: apply(a.snapshot), log: [...(a.log || []), { at: Date.now(), text: text + (reply ? `. Réponse : « ${reply} »` : "") }] } : a)));
     }
-    setRequests((l) => l.map((x) => (x.id === r.id ? { ...x, status: ok ? "approved" : "rejected", reply } : x)));
+    setRequestsList((l) => l.map((x) => (x.id === r.id ? { ...x, status: ok ? "approved" : "rejected", reply } : x)));
+    supabase.from("planning_demandes").update({ statut: ok ? "approved" : "rejected", reponse: reply }).eq("id", r.id)
+      .then(({ error }) => { if (error) { say("La réponse n’a pas pu être enregistrée : vérifiez la connexion internet."); fetchRequests(); } });
     say(`Demande ${ok ? "acceptée et appliquée au planning" : "refusée"}. L’agent voit la réponse dans son espace.`);
   };
   const submit = (req) => {
-    setRequests((l) => [{ id: uid(), status: "pending", createdAt: Date.now(), monthKey: req.date.slice(0, 7), reply: "", ...req }, ...l]);
-    say("Demande envoyée. La réponse apparaîtra dans « Mes demandes ».");
+    supabase.from("planning_demandes").insert({ de_pkey: req.from, type: req.type, cible_pkey: req.target || null, date: req.date, motif: req.reason || "" })
+      .then(({ error }) => {
+        if (error) { say("La demande n’a pas pu être envoyée. Vérifiez la connexion internet, puis réessayez."); return; }
+        fetchRequests();
+        say("Demande envoyée. La réponse apparaîtra dans « Mes demandes ».");
+      });
+  };
+  const removeRequest = (r) => {
+    setRequestsList((l) => l.filter((x) => x.id !== r.id));
+    supabase.from("planning_demandes").delete().eq("id", r.id)
+      .then(({ error }) => { if (error) { say("Suppression impossible : vérifiez la connexion internet."); fetchRequests(); } });
+  };
+  const removeDoneRequests = () => {
+    setRequestsList((l) => l.filter((x) => x.status === "pending"));
+    supabase.from("planning_demandes").delete().neq("statut", "pending")
+      .then(({ error }) => { if (error) { say("Suppression impossible : vérifiez la connexion internet."); fetchRequests(); } });
   };
   const copyPrev = () => {
     const i = months.indexOf(mk);
@@ -251,7 +326,8 @@ export default function App() {
         const next = loadState(raw);
         const lost = db.archives.filter((a) => !next.archives.some((b) => b.mk === a.mk));
         const ok = window.confirm(`Remplacer toutes les données du site par ce fichier ?\n\n` +
-          `Fichier : saison ${next.season.open.slice(0, 4)}, ${Object.values(next.monthTeams).reduce((s, x) => s + x.length, 0)} fiches d’équipe, ${next.archives.length} mois validé(s), ${next.accounts.length} comptes.\n` +
+          `Fichier : saison ${next.season.open.slice(0, 4)}, ${Object.values(next.monthTeams).reduce((s, x) => s + x.length, 0)} fiches d’équipe, ${next.archives.length} mois validé(s).\n` +
+          `Les comptes du fichier sont ignorés : les connexions passent désormais par le site Réservation.\n` +
           `Une copie des données actuelles va d’abord être téléchargée.` + (lost.length ? `\nLes ${lost.length} mois validés absents du fichier seront conservés.` : ""));
         if (!ok) return;
         exportJSON();
@@ -261,38 +337,38 @@ export default function App() {
       } catch { say("Fichier illisible : ce n’est pas une sauvegarde de planning."); }
     });
   };
-  const changePassword = (cur, next) => {
-    const i = db.accounts.findIndex((a) => a.id === session.id);
-    if (i < 0 || db.accounts[i].password !== cur) return "Mot de passe actuel incorrect.";
-    setAccounts((a) => a.map((x, j) => (j === i ? { ...x, password: next } : x)));
-    return null;
+  // Mot de passe du compte Supabase (le même que pour le site Réservation)
+  const changePassword = async (cur, next) => {
+    const { error: e1 } = await supabase.auth.signInWithPassword({ email: session.email, password: cur });
+    if (e1) return "Mot de passe actuel incorrect.";
+    const { error: e2 } = await supabase.auth.updateUser({ password: next });
+    return e2 ? `Le mot de passe n’a pas pu être changé : ${e2.message}` : null;
   };
   // Toutes les personnes de la saison, une fois chacune (la plus récente fiche fait foi)
   const allPeople = (() => { const m = new Map(); months.forEach((mm) => (db.monthTeams[mm] || []).forEach((p) => p.first && m.set(pkey(p), p))); return [...m.values()]; })();
 
-  if (!session) return <Login accounts={db.accounts} loadError={loadError} onLogin={(a) => { setSession(a); setPage("planning"); }} />;
-
-  const isAdmin = session.role === "admin";
+  const isAdmin = mode === "admin";
   const status = (m) => (db.archives.some((a) => a.mk === m) ? "ok" : db.plans[m] && (db.monthTeams[m] || []).some((a) => db.plans[m][a.id]) ? "draft" : "empty");
   const lowCount = plan ? dates.reduce((s, d) => { const k = keyOf(d); let m = 0, am = 0; team.forEach((a) => { const t = plan[a.id]?.[k]?.type; if (t === "M" || t === "CP") m++; if (t === "AM" || t === "CP") am++; }); return s + (m < season.minHalf) + (am < season.minHalf); }, 0) : 0;
   const badgeTodo = team.filter((a) => badgeStatus(a, db.badges) !== "ok").length;
-  const noAcc = allPeople.filter((p) => !db.accounts.some((c) => c.pkey === pkey(p))).length;
 
   const NAV = [
     ["Préparer", [["equipe", "Équipe", Users, team.length], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
     ["Contrôler", [["couverture", "Couverture", Activity], ["heures", "Heures", Clock]]],
     ["Communiquer", [["demandes", "Demandes", Inbox, pending.length ? { count: pending.length } : null], ["evenements", "Événements", CalendarDays], ["export", "Export", FileDown], ["badges", "Badges", IdCard, badgeTodo ? `${badgeTodo} à faire` : null]]],
-    ["Gérer", [["historique", "Historique", Archive], ["comptes", "Comptes", KeyRound, noAcc ? `${noAcc} sans compte` : null]]],
+    ["Gérer", [["historique", "Historique", Archive]]],
   ];
   const ctx = {
     team, setTeam, plan, plans: db.plans, dates, mk, mName, months, season, setSeason, sel, setSel, setCell, swapCells,
-    dayNotes: db.dayNotes, setDayNotes, happenings: db.happenings, setHappenings, requests: db.requests, setRequests, pending, decide, setPage,
+    dayNotes: db.dayNotes, setDayNotes, happenings: db.happenings, setHappenings, requests, removeRequest, removeDoneRequests, pending, decide, setPage,
     generate, generateAll, archived, archives: db.archives, validate: () => setConfirmValidate(true), copyPrev,
-    accounts: db.accounts, setAccounts, allPeople, monthTeams: db.monthTeams, badges: db.badges, setBadges,
+    allPeople, monthTeams: db.monthTeams, badges: db.badges, setBadges,
     covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
   };
-  const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, comptes: Comptes }[page];
-  const me = { id: session.id, name: session.name, first: session.name.split(" ")[0], last: session.name.split(" ").slice(1).join(" ") };
+  const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique }[page];
+  const moi = mode === "agent" ? team.find((a) => pkey(a) === session.pkey) || Object.values(db.monthTeams).flat().find((a) => pkey(a) === session.pkey) : null;
+  const nomAffiche = moi ? `${moi.first} ${(moi.last || "").toUpperCase()}`.trim() : session.name;
+  const me = { id: session.id, name: nomAffiche, first: nomAffiche.split(" ")[0], last: nomAffiche.split(" ").slice(1).join(" ") };
   const saveLabel = save.s === "saving" ? <><Loader2 size={15} className="spin" />Enregistrement…</>
     : save.s === "error" ? <><AlertTriangle size={15} />Erreur d’enregistrement</>
       : loadError ? <><AlertTriangle size={15} />Hors ligne : rien n’est enregistré</>
@@ -323,13 +399,14 @@ export default function App() {
               <button className="nav-item" onClick={exportJSON}><Download size={18} strokeWidth={1.9} />Sauvegarder (.json)</button>
               <label className="nav-item"><Upload size={18} strokeWidth={1.9} />Importer…<input type="file" accept="application/json" hidden onChange={importJSON} /></label>
               <button className="nav-item" onClick={() => setPage("export")}><Printer size={18} strokeWidth={1.9} />Imprimer</button>
+              <a className="nav-item" href={`${RESERVATION_URL}choix.html`}><ArrowLeftRight size={18} strokeWidth={1.9} />Changer d’espace</a>
             </div>
           </nav>
           <div className="side-foot">
             <button className="profile-btn" onClick={() => setProfileOpen(true)} aria-label="Mon profil">
-              <Avatar a={me} size={32} photo={profile.photo} /><span className="who">{session.name}<span>Mon profil</span></span>
+              <Avatar a={me} size={32} photo={profile.photo} /><span className="who">{nomAffiche}<span>Mon profil</span></span>
             </button>
-            <button className="icon-btn" title="Se déconnecter" aria-label="Se déconnecter" onClick={() => setSession(null)}><LogOut size={17} /></button>
+            <button className="icon-btn" title="Se déconnecter" aria-label="Se déconnecter" onClick={deconnexion}><LogOut size={17} /></button>
           </div>
         </aside>
       )}
@@ -347,7 +424,8 @@ export default function App() {
             ))}
           </div>
           <div className="top-spacer" />
-          <span className={`save ${save.s}${loadError ? " error" : ""}`} role="status">{saveLabel}</span>
+          {isAdmin && <span className={`save ${save.s}${loadError ? " error" : ""}`} role="status">{saveLabel}</span>}
+          {!isAdmin && loadError && <span className="save error" role="status"><AlertTriangle size={15} />Hors ligne : planning indisponible</span>}
           {isAdmin && (archived
             ? <span className="chip ok lg"><CheckCircle2 size={15} />Validé le {archived.validatedAt}</span>
             : !plan ? <button className="btn btn-primary" onClick={generate}><Wand2 size={17} />Générer {mName.toLowerCase()}</button>
@@ -359,8 +437,9 @@ export default function App() {
                 </span>
               ) : <button className="btn btn-primary" onClick={() => setConfirmValidate(true)}><CheckCircle2 size={17} />Valider {mName.toLowerCase()}</button>)}
           {!isAdmin && <>
-            <button className="profile-btn light" onClick={() => setProfileOpen(true)} aria-label="Mon profil"><Avatar a={me} size={32} photo={profile.photo} /><span className="who">{session.name}<span>Mon profil</span></span></button>
-            <button className="btn btn-ghost btn-sm quit" onClick={() => setSession(null)} aria-label="Quitter"><LogOut size={15} /><span>Quitter</span></button>
+            {mode === "lecture" && <a className="btn btn-ghost btn-sm" href={`${RESERVATION_URL}choix.html`}><ArrowLeftRight size={15} /><span>Changer d’espace</span></a>}
+            <button className="profile-btn light" onClick={() => setProfileOpen(true)} aria-label="Mon profil"><Avatar a={me} size={32} photo={profile.photo} /><span className="who">{nomAffiche}<span>Mon profil</span></span></button>
+            <button className="btn btn-ghost btn-sm quit" onClick={deconnexion} aria-label="Se déconnecter"><LogOut size={15} /><span>Quitter</span></button>
           </>}
         </header>
 
@@ -372,7 +451,9 @@ export default function App() {
           </div>
         )}
         <main className="page">
-          {isAdmin ? <Page {...ctx} /> : <Agent me={team.find((a) => pkey(a) === session.pkey)} {...{ team, plan, dates, mName, happenings: db.happenings, requests: db.requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => (status(m) === "ok" ? "publié" : status(m) === "draft" ? "provisoire" : "à venir") }} />}
+          {isAdmin ? <Page {...ctx} />
+            : mode === "lecture" ? <Lecture {...{ team, plan, dates, mk, mName, season, dayNotes: db.dayNotes, happenings: db.happenings, today: todayKey(), monthStatus: status(mk) }} />
+            : <Agent me={team.find((a) => pkey(a) === session.pkey)} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => (status(m) === "ok" ? "publié" : status(m) === "draft" ? "provisoire" : "à venir") }} />}
         </main>
       </div>
 
@@ -414,8 +495,9 @@ export default function App() {
                   <div className="more-list">
                     <button onClick={() => { setMoreOpen(false); exportJSON(); }}><Download size={18} />Sauvegarder (.json)</button>
                     <label><Upload size={18} />Importer…<input type="file" accept="application/json" hidden onChange={(e) => { setMoreOpen(false); importJSON(e); }} /></label>
-                    <button onClick={() => { setMoreOpen(false); setProfileOpen(true); }}><UserRound size={18} />Mon profil<span className="muted">{session.name}</span></button>
-                    <button className="danger" onClick={() => { setMoreOpen(false); setSession(null); }}><LogOut size={18} />Se déconnecter</button>
+                    <a href={`${RESERVATION_URL}choix.html`}><ArrowLeftRight size={18} />Changer d’espace</a>
+                    <button onClick={() => { setMoreOpen(false); setProfileOpen(true); }}><UserRound size={18} />Mon profil<span className="muted">{nomAffiche}</span></button>
+                    <button className="danger" onClick={() => { setMoreOpen(false); deconnexion(); }}><LogOut size={18} />Se déconnecter</button>
                   </div>
                   <p className="more-foot">CCAS Antibes · saison {season.open.slice(0, 4)}</p>
                 </div>
@@ -424,7 +506,7 @@ export default function App() {
           </>
         );
       })()}
-      {profileOpen && <Profile session={session} profile={profile} setProfile={(p) => setProfiles({ ...profiles, [session.id]: p })} changePassword={changePassword} onClose={() => setProfileOpen(false)} />}
+      {profileOpen && <Profile session={{ ...session, name: nomAffiche }} profile={profile} setProfile={(p) => setProfiles({ ...profiles, [session.id]: p })} changePassword={changePassword} onClose={() => setProfileOpen(false)} />}
       {toast && <div className="toast" role="status"><Check size={17} />{toast.msg}{toast.undo && <button onClick={() => { toast.undo(); setToast(null); }}>Annuler</button>}</div>}
     </div>
   );
