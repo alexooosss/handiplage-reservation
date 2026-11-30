@@ -676,6 +676,29 @@
           document.getElementById('btn-demo').style.display = 'none';
           document.getElementById('set-password-form').style.display = 'block';
           history.replaceState(null, '', window.location.pathname);
+          // Textes selon le cas : on est déjà invité, l'inscription à la Handiplage n'a pas lieu d'être ici
+          document.querySelector('.login-signup-sep').hidden = true;
+          document.querySelector('.login-signup-link').hidden = true;
+          const titre = document.querySelector('.login-title');
+          const sousTitre = document.querySelector('.login-sub');
+          const intro = document.querySelector('.login-card-intro');
+          const role = getUserRole(session);
+          if (urlHash.includes('type=recovery')) {
+            titre.textContent = 'Nouveau mot de passe';
+            sousTitre.textContent = 'Choisissez un nouveau mot de passe pour votre compte.';
+            intro.hidden = true;
+          } else if (role === 'recrue') {
+            titre.textContent = 'Bienvenue dans l\'équipe';
+            sousTitre.textContent = 'Votre candidature à la Handiplage d\'Antibes a été retenue.';
+            intro.innerHTML = 'Choisissez un mot de passe. Il vous servira à remplir votre <strong>dossier de recrutement</strong>, puis à consulter votre planning pendant la saison.';
+          } else if (role === 'staff' || role === 'agent') {
+            titre.textContent = 'Créer votre mot de passe';
+            sousTitre.textContent = 'Bienvenue dans l\'équipe de la Handiplage d\'Antibes.';
+            intro.textContent = 'Choisissez un mot de passe pour accéder à votre espace.';
+          } else {
+            titre.textContent = 'Créer votre mot de passe';
+            intro.innerHTML = 'Bienvenue sur votre espace Handiplage.<br>Choisissez un mot de passe pour accéder à votre compte.';
+          }
         } else if (event === 'SIGNED_IN' && session && !isInvite) {
           const page = pageApresConnexion(session);
           if (page) window.location.href = page;
