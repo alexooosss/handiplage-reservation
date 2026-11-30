@@ -43,6 +43,7 @@ assert.strictEqual(pageApresConnexion(sess({ role: 'staff', responsable: true })
 assert.strictEqual(pageApresConnexion(sess({ role: 'staff', responsable: false })), 'choix.html', 'administratif plage → écran de choix');
 assert.ok(pageApresConnexion(sess({ role: 'agent', pkey: 'marie|dupont' })).endsWith('/Planning-Handiplage/'), 'handiplagiste → planning');
 assert.strictEqual(pageApresConnexion(sess({ role: 'user' })), 'usager.html', 'usager → espace usager');
+assert.strictEqual(pageApresConnexion(sess({ role: 'recrue', recrue_id: 'x' })), 'recrutement.html', 'recrue → son dossier');
 assert.strictEqual(pageApresConnexion(sess({})), null, 'rôle inconnu → rien');
 assert.strictEqual(pageApresConnexion(null), null, 'pas de session → rien');
 assert.strictEqual(estResponsable(sess({ role: 'agent', responsable: true })), false, "un agent n'est jamais responsable");

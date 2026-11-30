@@ -581,3 +581,58 @@ button.legal-back { border: 0; font-family: inherit; cursor: pointer; }
   .choix-grille-deco { grid-template-columns: repeat(7, 26px); }
   .choix-grille-deco i:nth-child(n+21) { display: block; }
 }
+
+/* ── Dossier de recrutement de la recrue (recrutement.html) ── */
+body.rec-page { background: #f6f8fb; }
+.rec-bienvenue { margin: 10px 0 16px; font-size: 1.0625rem; line-height: 1.6; color: #2f3b52; }
+.rec-etat { margin-bottom: 16px; }
+.rec-etat-msg { padding: 14px 16px; border-radius: 14px; background: #eaf2fb; color: #05559b; border: 1px solid #c9ddf2; line-height: 1.5; }
+.rec-etat-msg.ok { background: #e8f5e9; color: #1b5e20; border-color: #b9dfbb; }
+.rec-etat-msg.attention { background: #fff4e5; color: #8a4b00; border-color: #f5c58a; }
+.rec-etat-msg.erreur { background: #ffebee; color: #b71c1c; border-color: #ef9a9a; }
+.rec-btn-petit { width: auto; margin-top: 10px; padding: 12px 20px; }
+.rec-liste { margin: 0 0 0 20px; line-height: 1.6; color: #2f3b52; }
+.rec-liste li + li { margin-top: 6px; }
+.rec-liste a { color: #05559b; font-weight: 700; }
+.rec-aide { display: block; margin: -6px 0 14px; font-size: .9375rem; }
+.rec-tshirts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.rec-tshirts label { font-size: .9375rem; font-weight: 600; }
+.pub-field .rec-tshirts input[type="number"] {
+  width: 84px; padding: 12px 10px; border: 1.5px solid #d5dde7; border-radius: 12px; font: inherit; font-size: 1rem; color: #1a2340;
+}
+.pub-field .rec-tshirts input[type="number"]:focus { outline: none; border-color: #05559b; box-shadow: 0 0 0 4px rgba(5,85,155,.15); }
+.rec-total { font-weight: 700; color: #05559b; }
+.pub-field input[type="date"] {
+  width: 100%; padding: 12px 14px; border: 1.5px solid #d5dde7; border-radius: 12px; font: inherit; font-size: 1rem; color: #1a2340; background: #fff;
+}
+.rec-psc1-conseil { color: #05559b; font-weight: 600; }
+.rec-psc1-conseil:empty { display: none; }
+.rec-actions { margin: 4px 0 18px; }
+.rec-enregistre { margin-top: 8px; color: #2f3b52; font-size: .9375rem; }
+.rec-enregistre:empty { display: none; }
+
+.rec-docs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.rec-doc { padding: 14px 16px; border-radius: 14px; border: 1px solid #e6ecf3; background: #fbfcfe; }
+.rec-doc-nom { font-weight: 700; color: #1a2340; }
+.rec-doc .pub-hint { display: block; margin-top: 4px; }
+.rec-doc-vide { margin: 8px 0; color: #4a5568; font-size: .9375rem; }
+.rec-fichiers { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.rec-fichiers li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: .9375rem; }
+.rec-fichier-nom { font-weight: 600; word-break: break-all; }
+.rec-statut { padding: 2px 10px; border-radius: 999px; font-size: .875rem; font-weight: 700; background: #eef2f6; color: #2f3b52; }
+.rec-statut.valide { background: #e8f5e9; color: #1b5e20; }
+.rec-statut.refuse { background: #ffebee; color: #b71c1c; }
+.rec-motif { flex-basis: 100%; color: #b71c1c; font-weight: 600; }
+.rec-retirer { border: 0; background: none; color: #05559b; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 6px 2px; }
+.rec-deposer {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; padding: 10px 16px; border-radius: 12px;
+  background: #05559b; color: #fff; font-weight: 700; cursor: pointer;
+}
+.rec-deposer input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.rec-deposer:focus-within { outline: 3px solid #ee751d; outline-offset: 2px; }
+.rec-doc-etat { margin-top: 6px; font-size: .9375rem; color: #2f3b52; }
+.rec-doc-etat:empty { display: none; }
+.rec-doc .pub-err { margin-top: 8px; }
+.rec-envoi p { margin-bottom: 14px; color: #2f3b52; line-height: 1.6; }
+.rec-rgpd { margin-top: 18px; font-size: .875rem; color: #4a5568; line-height: 1.6; }
+.rec-rgpd a { color: #05559b; }

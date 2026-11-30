@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mon dossier de recrutement — Handiplage</title>
+  <link rel="icon" type="image/png" sizes="128x128" href="icons/favicon-palmier.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="icons/icone-handiplage.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="css/public.css">
+  <style>body.rec-attente main { visibility: hidden; }</style>
+</head>
+<body class="legal-page rec-page rec-attente">
+<a href="#contenu" class="lien-evitement">Aller au contenu</a>
+
+<header class="pub-header legal-header">
+  <span class="legal-header-logo"><img src="logo-handiplage-mot-bleu.svg" alt="Handiplage"></span>
+  <button type="button" class="legal-back" id="btn-deconnexion">Déconnexion</button>
+</header>
+
+<main class="pub-container legal-main" id="contenu" tabindex="-1">
+  <h1 class="legal-title">Mon dossier de recrutement</h1>
+  <p class="rec-bienvenue" id="rec-bienvenue"></p>
+
+  <!-- Où en est le dossier -->
+  <div class="rec-etat" id="rec-etat" role="status"></div>
+
+  <!-- Démarches à faire par téléphone et formations -->
+  <section class="pub-card rec-rappels" aria-labelledby="rappels-titre">
+    <h2 class="pub-card-title" id="rappels-titre">À faire aussi</h2>
+    <ul class="rec-liste">
+      <li>Appelez le service au <a id="rec-tel" href="#"></a> pour vous inscrire à la formation PSC1 et pour fixer votre visite médicale d'embauche.</li>
+      <li id="rec-formation-handi" hidden></li>
+      <li id="rec-formation-psc1" hidden></li>
+    </ul>
+  </section>
+
+  <div id="rec-erreurs" class="pub-errors" tabindex="-1"></div>
+
+  <form id="rec-form" novalidate>
+    <p class="pub-intro">Les champs marqués d'une étoile <span class="req" aria-hidden="true">*</span> sont obligatoires. Vous pouvez enregistrer et revenir plus tard.</p>
+
+    <!-- 1. Coordonnées -->
+    <section class="pub-card">
+      <h2 class="pub-card-title">1. Mes coordonnées</h2>
+      <div class="pub-row">
+        <div class="pub-field"><label for="r-prenom">Prénom <span class="req" aria-hidden="true">*</span></label><input type="text" id="r-prenom" autocomplete="given-name" aria-required="true"></div>
+        <div class="pub-field"><label for="r-nom">Nom <span class="req" aria-hidden="true">*</span></label><input type="text" id="r-nom" autocomplete="family-name" aria-required="true"></div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-field"><label for="r-naissance">Date de naissance <span class="req" aria-hidden="true">*</span></label><input type="date" id="r-naissance" autocomplete="bday" aria-required="true"></div>
+        <div class="pub-field"><label for="r-tel">Téléphone portable <span class="req" aria-hidden="true">*</span></label><input type="tel" id="r-tel" autocomplete="tel" placeholder="Ex : 06 00 00 00 00" aria-required="true"></div>
+      </div>
+      <div class="pub-field"><label for="r-adresse">Adresse <span class="req" aria-hidden="true">*</span></label><input type="text" id="r-adresse" autocomplete="street-address" placeholder="N° et nom de la voie" aria-required="true"></div>
+      <div class="pub-row">
+        <div class="pub-field"><label for="r-cp">Code postal <span class="req" aria-hidden="true">*</span></label><input type="text" id="r-cp" inputmode="numeric" autocomplete="postal-code" aria-required="true"></div>
+        <div class="pub-field"><label for="r-ville">Ville <span class="req" aria-hidden="true">*</span></label><input type="text" id="r-ville" autocomplete="address-level2" aria-required="true"></div>
+      </div>
+    </section>
+
+    <!-- 2. Personne à prévenir -->
+    <section class="pub-card">
+      <h2 class="pub-card-title">2. Personne à prévenir</h2>
+      <p class="pub-hint rec-aide">En cas d'accident ou de malaise pendant votre service. Le formulaire papier signé est aussi demandé dans la partie 5.</p>
+      <div class="pub-row">
+        <div class="pub-field"><label for="r-urg-nom">Nom et prénom <span class="req" aria-hidden="true">*</span></label><input type="text" id="r-urg-nom" aria-required="true"></div>
+        <div class="pub-field"><label for="r-urg-lien">Lien avec vous <span class="req" aria-hidden="true">*</span></label><input type="text" id="r-urg-lien" placeholder="Ex : mère, conjoint, ami" aria-required="true"></div>
+      </div>
+      <div class="pub-field"><label for="r-urg-tel">Téléphone <span class="req" aria-hidden="true">*</span></label><input type="tel" id="r-urg-tel" placeholder="Ex : 06 00 00 00 00" aria-required="true"></div>
+    </section>
+
+    <!-- 3. Tenue -->
+    <section class="pub-card">
+      <h2 class="pub-card-title">3. Ma tenue</h2>
+      <p class="pub-hint rec-aide" id="aide-tenue">Pour commander les tenues obligatoires.</p>
+      <div class="pub-row">
+        <div class="pub-field"><label for="r-tshirt">Taille de t-shirt <span class="req" aria-hidden="true">*</span></label>
+          <select id="r-tshirt" aria-required="true"><option value="">Choisir</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option></select></div>
+        <div class="pub-field"><label for="r-short">Taille de short <span class="req" aria-hidden="true">*</span></label>
+          <select id="r-short" aria-required="true"><option value="">Choisir</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option></select></div>
+      </div>
+      <div class="pub-field">
+        <span class="pub-label" id="lbl-tshirts">Vos 5 t-shirts : combien de chaque sorte ? <span class="req" aria-hidden="true">*</span></span>
+        <div class="rec-tshirts" id="grp-tshirts" role="group" aria-labelledby="lbl-tshirts">
+          <label for="r-coton">Coton</label><input type="number" id="r-coton" min="0" max="5" inputmode="numeric">
+          <label for="r-antiuv">Anti-UV</label><input type="number" id="r-antiuv" min="0" max="5" inputmode="numeric">
+          <span class="rec-total" id="rec-total" aria-live="polite"></span>
+        </div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-field"><label for="r-tete">Tour de tête (bob ou casquette) <span class="req" aria-hidden="true">*</span></label>
+          <select id="r-tete" aria-required="true"><option value="">Choisir</option><option>S/M</option><option>L/XL</option></select></div>
+        <div class="pub-field"><label for="r-pointure">Pointure <span class="req" aria-hidden="true">*</span></label>
+          <select id="r-pointure" aria-required="true"><option value="">Choisir</option></select></div>
+      </div>
+    </section>
+
+    <!-- 4. PSC1 -->
+    <section class="pub-card">
+      <h2 class="pub-card-title">4. Mon PSC1</h2>
+      <p class="pub-hint rec-aide">Le PSC1 est la formation aux premiers secours, obligatoire pour travailler à la Handiplage.</p>
+      <div class="pub-field">
+        <span class="pub-label" id="lbl-psc1">Avez-vous le PSC1 ? <span class="req" aria-hidden="true">*</span></span>
+        <div class="pub-checks" id="grp-psc1" role="radiogroup" aria-labelledby="lbl-psc1">
+          <label class="pub-radio"><input type="radio" name="psc1" value="non"> Non, je n'ai pas le PSC1</label>
+          <label class="pub-radio"><input type="radio" name="psc1" value="oui"> Oui, je l'ai</label>
+        </div>
+      </div>
+      <div class="pub-field" id="bloc-psc1-date" hidden>
+        <label for="r-psc1-date">Date d'obtention ou du dernier recyclage <span class="req" aria-hidden="true">*</span></label>
+        <input type="date" id="r-psc1-date" aria-required="true">
+      </div>
+      <p class="rec-psc1-conseil" id="rec-psc1-conseil" role="status"></p>
+    </section>
+
+    <div class="rec-actions">
+      <button type="submit" class="pub-btn" id="rec-enregistrer">Enregistrer mes informations</button>
+      <p class="rec-enregistre" id="rec-enregistre" role="status"></p>
+    </div>
+  </form>
+
+  <!-- 5. Documents -->
+  <section class="pub-card" aria-labelledby="docs-titre">
+    <h2 class="pub-card-title" id="docs-titre">5. Mes documents</h2>
+    <p class="pub-hint rec-aide" id="aide-docs">Une photo nette ou un fichier PDF par document (10 Mo maximum). Pour un document recto-verso, déposez les deux faces.</p>
+    <ul class="rec-docs" id="rec-docs"></ul>
+  </section>
+
+  <section class="pub-card rec-envoi">
+    <h2 class="pub-card-title">Envoyer mon dossier</h2>
+    <p>Quand tout est rempli et déposé, envoyez votre dossier. L'équipe le vérifie et vous prévient si un document doit être refait.</p>
+    <button type="button" class="pub-btn" id="rec-envoyer">Envoyer mon dossier</button>
+  </section>
+
+  <p class="rec-rgpd">Vos informations et documents servent uniquement à constituer votre contrat saisonnier au CCAS d'Antibes. Seule l'équipe administrative y a accès. Les documents sont conservés pendant la durée légale des dossiers du personnel, puis supprimés. Questions sur vos données : <a href="mailto:rgpd@ccas-antibes.fr">rgpd@ccas-antibes.fr</a>.</p>
+</main>
+
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span>© 2026 CCAS d'Antibes — Handiplage</span>
+    <a href="mentions-legales.html">Mentions légales</a>
+    <a href="politique-confidentialite.html">Politique de confidentialité</a>
+    <a href="accessibilite.html">Accessibilité : non conforme</a>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/env.js"></script>
+<script src="js/supabase-client.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/recrutement.js"></script>
+</body>
+</html>

@@ -23,11 +23,13 @@ function urlPlanning() {
 // Page d'arrivée après connexion, selon le rôle :
 //   staff (responsable ou administratif plage) → écran de choix Réservations / Planning
 //   agent (handiplagiste)                      → son planning
+//   recrue (dossier de recrutement en cours)   → son dossier
 //   user (usager)                              → son espace usager
 function pageApresConnexion(session) {
   var role = getUserRole(session);
   if (role === 'staff') return 'choix.html';
   if (role === 'agent') return urlPlanning();
+  if (role === 'recrue') return 'recrutement.html';
   if (role === 'user')  return 'usager.html';
   return null;
 }
