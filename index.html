@@ -10,6 +10,17 @@
   <!-- Installation sur l'écran d'accueil (iOS et Android) -->
   <link rel="apple-touch-icon" href="apple-icon-1024-v3.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <!-- Ouvert depuis l'application installée (tablette de plage, plein écran) : la première touche rétablit
+       le plein écran (même logique que js/plein-ecran.js du site Réservations). Sans effet dans un navigateur. -->
+  <script>
+    (function () {
+      var mm = window.matchMedia, el = document.documentElement;
+      if (!(mm && mm('(display-mode: fullscreen)').matches) || !el.requestFullscreen) return;
+      function demander() { if (document.fullscreenElement) return; try { var p = el.requestFullscreen({ navigationUI: 'hide' }); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+      document.addEventListener('pointerdown', demander, true);
+      document.addEventListener('keydown', demander, true);
+    })();
+  </script>
   <meta name="theme-color" content="#F3F2F1">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
