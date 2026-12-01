@@ -12,7 +12,7 @@ export function genreFichier(d) {
 /* Visionneuse quasi plein écran (même principe que la vérification des justificatifs du site Réservations) :
    lire le document, zoomer / pivoter, puis le valider ou le refuser avec un motif.
    Après une décision, passe au document suivant encore à vérifier. */
-export default function VisionneuseDoc({ docs, urls, depart, titre, libelles, onDecider, fermer }) {
+export default function VisionneuseDoc({ docs, urls, chargerUrl, depart, titre, libelles, onDecider, fermer }) {
   const dlg = useRef(null);
   const stage = useRef(null);
   const [idx, setIdx] = useState(Math.max(0, depart));
@@ -25,10 +25,13 @@ export default function VisionneuseDoc({ docs, urls, depart, titre, libelles, on
 
   const d = docs[idx];
   const genre = d ? genreFichier(d) : null;
-  const url = d ? urls[d.id] : null;
+  const lien = d ? urls[d.id] : null;
+  const url = lien && lien !== "erreur" ? lien : null;
 
   useEffect(() => { dlg.current?.showModal(); }, []);
   useEffect(() => { setRot(0); setZoom(false); setRefus(false); setMotif(""); }, [idx]);
+  // Le fichier n'est demandé qu'au moment où il est affiché
+  useEffect(() => { if (d && (!urls[d.id] || urls[d.id] === "erreur")) chargerUrl(d); }, [d?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return null;
 
   const aller = (i) => setIdx((i + docs.length) % docs.length);
@@ -101,7 +104,8 @@ export default function VisionneuseDoc({ docs, urls, depart, titre, libelles, on
         onPointerUp={() => { drag.current = null; stage.current.classList.remove("grabbing"); }}
         onPointerCancel={() => { drag.current = null; stage.current.classList.remove("grabbing"); }}
         onDoubleClick={() => zoom && setZoom(false)}>
-        {!url && <p className="vd-vide">Chargement…</p>}
+        {!lien && <p className="vd-vide">Chargement…</p>}
+        {lien === "erreur" && <p className="vd-vide">Le document n’a pas pu être chargé. Fermez puis rouvrez-le pour réessayer.</p>}
         {url && genre === "image" && (
           <img key={d.id} className={`vd-img${rot % 180 ? " quart" : ""}`} src={url} alt={`${libelles[d.type]} : ${d.nom_fichier}`} draggable={false}
             style={rot ? { transform: `rotate(${rot}deg)` } : undefined} onClick={(e) => !zoom && zoomSur(e)} />

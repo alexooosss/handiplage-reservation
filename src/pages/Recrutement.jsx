@@ -192,21 +192,16 @@ function Fiche({ r, docs, config, monthTeams, setMonthTeams, say, recharger, fer
   const [admin, setAdmin] = useState({ visite_medicale: r?.visite_medicale || "", formation_handiplagiste: !!r?.formation_handiplagiste, formation_psc1: !!r?.formation_psc1, note_interne: r?.note_interne || "" });
   const [occupe, setOccupe] = useState(false);
   const [vue, setVue] = useState(null);         // index du document ouvert dans la visionneuse
-  const [urls, setUrls] = useState({});         // liens temporaires (1 h) vers les fichiers, par id de document
+  // Liens temporaires vers les fichiers, demandés un par un, seulement quand un document est affiché
+  // (rien n'est téléchargé à l'ouverture de la fiche ; un document déjà vu n'est pas redemandé)
+  const [urls, setUrls] = useState({});
+  const chargerUrl = useCallback(async (d) => {
+    const { data, error } = await supabase.storage.from("recrutement").createSignedUrl(d.chemin, 3600);
+    if (error || !data?.signedUrl) { setUrls((u) => ({ ...u, [d.id]: "erreur" })); return; }
+    setUrls((u) => ({ ...u, [d.id]: data.signedUrl }));
+  }, []);
   // Échap ferme la fiche, sauf quand la visionneuse est ouverte (elle se ferme seule)
   useEffect(() => { const k = (e) => e.key === "Escape" && vue === null && fermer(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [fermer, vue]);
-  const chemins = docs.map((d) => d.chemin).join("|");
-  useEffect(() => {
-    if (!docs.length) return;
-    let actif = true;
-    supabase.storage.from("recrutement").createSignedUrls(docs.map((d) => d.chemin), 3600).then(({ data }) => {
-      if (!actif || !data) return;
-      const m = {};
-      data.forEach((x, i) => { if (x.signedUrl) m[docs[i].id] = x.signedUrl; });
-      setUrls(m);
-    });
-    return () => { actif = false; };
-  }, [chemins]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!r) return null;
   const a = avancement(r, docs);
   // Ordre de lecture : celui de la liste des documents demandés
@@ -299,9 +294,7 @@ function Fiche({ r, docs, config, monthTeams, setMonthTeams, say, recharger, fer
                       return (
                         <div key={d.id} className="rec-doc-carte">
                           <button type="button" className="rec-doc-vignette" onClick={ouvrirVue} title="Ouvrir en grand" aria-label={`Ouvrir en grand : ${DOC_LIB[t]}`}>
-                            {genre === "image" && urls[d.id]
-                              ? <img src={urls[d.id]} alt="" loading="lazy" />
-                              : <span>{genre === "pdf" ? "PDF" : genre === "image" ? "…" : "HEIC"}</span>}
+                            <span aria-hidden="true">{genre === "pdf" ? "PDF" : genre === "image" ? "IMG" : "HEIC"}</span>
                           </button>
                           <div className="rec-doc-meta">
                             <span className="rec-doc-nom">{d.nom_fichier || "fichier"}</span>
@@ -339,7 +332,7 @@ function Fiche({ r, docs, config, monthTeams, setMonthTeams, say, recharger, fer
           )}
         </div>
         {vue !== null && ordre[vue] && (
-          <VisionneuseDoc docs={ordre} urls={urls} depart={vue} titre={nomComplet(r)} libelles={DOC_LIB}
+          <VisionneuseDoc docs={ordre} urls={urls} chargerUrl={chargerUrl} depart={vue} titre={nomComplet(r)} libelles={DOC_LIB}
             onDecider={decider} fermer={() => setVue(null)} />
         )}
       </aside>
