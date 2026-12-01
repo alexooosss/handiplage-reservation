@@ -3,6 +3,7 @@ import { UserPlus, Mail, Phone, FileText, Check, X, Printer, Settings, Shirt, Cl
 import { supabase, RESERVATION_URL } from "../supabase.js";
 import { monthName, pkey, uid } from "../data.js";
 import { PageHead, Panel } from "../ui.jsx";
+import VisionneuseDoc, { genreFichier } from "./VisionneuseDoc.jsx";
 
 /* ---------- Libellés et règles (mêmes que js/recrutement.js côté recrue) ---------- */
 const DOCS = [
@@ -190,22 +191,35 @@ function Fiche({ r, docs, config, monthTeams, setMonthTeams, say, recharger, fer
   const [motifs, setMotifs] = useState({});
   const [admin, setAdmin] = useState({ visite_medicale: r?.visite_medicale || "", formation_handiplagiste: !!r?.formation_handiplagiste, formation_psc1: !!r?.formation_psc1, note_interne: r?.note_interne || "" });
   const [occupe, setOccupe] = useState(false);
-  useEffect(() => { const k = (e) => e.key === "Escape" && fermer(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [fermer]);
+  const [vue, setVue] = useState(null);         // index du document ouvert dans la visionneuse
+  const [urls, setUrls] = useState({});         // liens temporaires (1 h) vers les fichiers, par id de document
+  // Échap ferme la fiche, sauf quand la visionneuse est ouverte (elle se ferme seule)
+  useEffect(() => { const k = (e) => e.key === "Escape" && vue === null && fermer(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [fermer, vue]);
+  const chemins = docs.map((d) => d.chemin).join("|");
+  useEffect(() => {
+    if (!docs.length) return;
+    let actif = true;
+    supabase.storage.from("recrutement").createSignedUrls(docs.map((d) => d.chemin), 3600).then(({ data }) => {
+      if (!actif || !data) return;
+      const m = {};
+      data.forEach((x, i) => { if (x.signedUrl) m[docs[i].id] = x.signedUrl; });
+      setUrls(m);
+    });
+    return () => { actif = false; };
+  }, [chemins]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!r) return null;
   const a = avancement(r, docs);
+  // Ordre de lecture : celui de la liste des documents demandés
+  const ordre = docsDemandes(r).flatMap((t) => docs.filter((d) => d.type === t));
 
-  const ouvrirDoc = async (d) => {
-    const { data, error } = await supabase.storage.from("recrutement").createSignedUrl(d.chemin, 120);
-    if (error) { say("Le document n’a pas pu être ouvert."); return; }
-    window.open(data.signedUrl, "_blank", "noopener");
-  };
-  const decider = async (d, ok) => {
-    const motif = (motifs[d.id] || "").trim();
-    if (!ok && !motif) { say("Indiquez le motif du refus : la recrue le verra dans son dossier."); return; }
+  const decider = async (d, ok, motifSaisi) => {
+    const motif = (motifSaisi ?? motifs[d.id] ?? "").trim();
+    if (!ok && !motif) { say("Indiquez le motif du refus : la recrue le verra dans son dossier."); return false; }
     const { error } = await supabase.from("recrue_documents").update({ statut: ok ? "valide" : "refuse", motif_refus: ok ? "" : motif, verifie_at: new Date().toISOString() }).eq("id", d.id);
-    if (error) { say("La décision n’a pas pu être enregistrée."); return; }
+    if (error) { say("La décision n’a pas pu être enregistrée."); return false; }
     await recharger();
     say(ok ? `${DOC_LIB[d.type]} validé.` : `${DOC_LIB[d.type]} refusé. Pensez à prévenir ${r.prenom} (bouton « Prévenir par e-mail »).`);
+    return true;
   };
   const enregistrerAdmin = async () => {
     const { error } = await supabase.from("recrues").update({ ...admin, visite_medicale: admin.visite_medicale || null }).eq("id", r.id);
@@ -279,20 +293,27 @@ function Fiche({ r, docs, config, monthTeams, setMonthTeams, say, recharger, fer
                   <li key={t}>
                     <b>{DOC_LIB[t]}</b>
                     {!fichiers.length && <span className="muted"> · pas encore déposé</span>}
-                    {fichiers.map((d) => (
-                      <div key={d.id} className="rec-doc-admin">
-                        <button className="btn btn-quiet btn-sm" onClick={() => ouvrirDoc(d)}><FileText size={15} />{d.nom_fichier || "fichier"}<ExternalLink size={13} /></button>
-                        {d.statut === "valide" && <span className="chip ok"><Check size={13} />Validé</span>}
-                        {d.statut === "refuse" && <span className="chip warn">Refusé : {d.motif_refus}</span>}
-                        {d.statut === "a_verifier" && (
-                          <span className="rec-decision">
-                            <button className="btn btn-primary btn-sm" onClick={() => decider(d, true)}><Check size={14} />Valider</button>
-                            <input className="input rec-motif-input" placeholder="Motif si refus" aria-label={`Motif du refus : ${DOC_LIB[t]}`} value={motifs[d.id] || ""} onChange={(e) => setMotifs({ ...motifs, [d.id]: e.target.value })} />
-                            <button className="btn btn-ghost btn-sm" onClick={() => decider(d, false)}><X size={14} />Refuser</button>
-                          </span>
-                        )}
-                      </div>
-                    ))}
+                    {fichiers.map((d) => {
+                      const genre = genreFichier(d);
+                      const ouvrirVue = () => setVue(ordre.findIndex((x) => x.id === d.id));
+                      return (
+                        <div key={d.id} className="rec-doc-carte">
+                          <button type="button" className="rec-doc-vignette" onClick={ouvrirVue} title="Ouvrir en grand" aria-label={`Ouvrir en grand : ${DOC_LIB[t]}`}>
+                            {genre === "image" && urls[d.id]
+                              ? <img src={urls[d.id]} alt="" loading="lazy" />
+                              : <span>{genre === "pdf" ? "PDF" : genre === "image" ? "…" : "HEIC"}</span>}
+                          </button>
+                          <div className="rec-doc-meta">
+                            <span className="rec-doc-nom">{d.nom_fichier || "fichier"}</span>
+                            {d.statut === "valide" && <span className="chip ok"><Check size={13} />Validé</span>}
+                            {d.statut === "refuse" && <span className="chip warn">Refusé : {d.motif_refus}</span>}
+                            <button type="button" className={`btn btn-sm ${d.statut === "a_verifier" ? "btn-primary" : "btn-ghost"}`} onClick={ouvrirVue}>
+                              <FileText size={14} />{d.statut === "a_verifier" ? "Vérifier le document" : "Voir le document"}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </li>
                 );
               })}
@@ -317,6 +338,10 @@ function Fiche({ r, docs, config, monthTeams, setMonthTeams, say, recharger, fer
             </section>
           )}
         </div>
+        {vue !== null && ordre[vue] && (
+          <VisionneuseDoc docs={ordre} urls={urls} depart={vue} titre={nomComplet(r)} libelles={DOC_LIB}
+            onDecider={decider} fermer={() => setVue(null)} />
+        )}
       </aside>
     </div>
   );
