@@ -34,8 +34,33 @@ Deno.serve(async (req) => {
     return json({ error: 'Accès refusé : réservé au responsable administratif' }, 403)
   }
 
-  let corps: { prenom?: string; nom?: string; email?: string; fonction?: string; mois?: string[] }
+  let corps: { action?: string; recrueId?: string; prenom?: string; nom?: string; email?: string; fonction?: string; mois?: string[] }
   try { corps = await req.json() } catch { return json({ error: 'Corps de requête JSON invalide' }, 400) }
+
+  // ── Renvoyer l'invitation d'un dossier existant ──
+  // Le lien d'invitation ne sert qu'une fois (et expire) : s'il a déjà été ouvert, la personne
+  // reçoit à la place un e-mail pour choisir son mot de passe (même écran, puis son dossier).
+  if (corps.action === 'renvoyer') {
+    const adminR = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
+    const { data: r } = await adminR.from('recrues').select('id, email, prenom, nom, user_id, statut').eq('id', corps.recrueId ?? '').maybeSingle()
+    if (!r) return json({ error: 'Dossier introuvable' }, 404)
+    if (r.statut === 'valide') return json({ error: 'Ce dossier est déjà validé' }, 409)
+    let confirme = false
+    if (r.user_id) {
+      const { data: u } = await adminR.auth.admin.getUserById(r.user_id)
+      confirme = !!(u?.user?.email_confirmed_at || u?.user?.last_sign_in_at)
+    }
+    if (!confirme) {
+      // Jamais ouvert : nouvelle invitation (Supabase renvoie l'e-mail pour un compte pas encore confirmé)
+      const { error } = await adminR.auth.admin.inviteUserByEmail(r.email, { data: { prenom: r.prenom, nom: r.nom }, redirectTo: siteUrl + '/login.html' })
+      if (error) return json({ error: 'Renvoi impossible : ' + error.message }, 400)
+      return json({ success: true, envoi: 'invitation' })
+    }
+    // Lien déjà ouvert : e-mail « choisir un mot de passe »
+    const { error } = await createClient(supabaseUrl, anonKey).auth.resetPasswordForEmail(r.email, { redirectTo: siteUrl + '/login.html' })
+    if (error) return json({ error: 'Renvoi impossible : ' + error.message }, 400)
+    return json({ success: true, envoi: 'mot_de_passe' })
+  }
   const prenom = (corps.prenom ?? '').trim()
   const nom = (corps.nom ?? '').trim()
   const email = (corps.email ?? '').trim().toLowerCase()
