@@ -2,11 +2,12 @@ import React, { useEffect, useState } from "react";
 import { CalendarRange, Database, Download, Upload, UserPlus, AlertTriangle, Sparkles, Check, X } from "lucide-react";
 import { validDay, fixSeason, monthDates, monthName, monthState, STATE_LABEL, frDate } from "../data.js";
 import { PageHead, Panel, Stepper, Field } from "../ui.jsx";
+import { EmailsEtConservation, SauvegardesAuto } from "./ReglagesServeur.jsx";
 
 /* Réglages (responsables) : tout ce qui se règle une fois et sert partout.
    Les prochains lots y ajouteront les limites d'heures, les types d'absence, les durées de conservation,
    l'adresse d'envoi des e-mails et les dates limites des demandes. */
-export default function Reglages({ season, setSeason, months, exportJSON, importJSON, setPage, nouvelleSaison, plans, archives, monthTeams, publishedAll }) {
+export default function Reglages({ season, setSeason, months, exportJSON, importJSON, setPage, nouvelleSaison, plans, archives, monthTeams, publishedAll, restaurerDonnees, say }) {
   // Dates de saison : saisies librement, appliquées seulement quand elles sont complètes et valides
   const [draft, setDraft] = useState({ open: season.open, close: season.close });
   useEffect(() => setDraft({ open: season.open, close: season.close }), [season.open, season.close]);
@@ -56,7 +57,10 @@ export default function Reglages({ season, setSeason, months, exportJSON, import
               <label className="btn btn-ghost btn-sm" style={{ marginTop: 8 }}><Upload size={15} />Restaurer depuis un fichier…<input type="file" accept="application/json" hidden onChange={importJSON} /></label>
             </span>
           </div>
+          <SauvegardesAuto say={say} restaurerDonnees={restaurerDonnees} />
         </Panel>
+
+        <EmailsEtConservation say={say} />
 
         <Panel title={<><Sparkles size={16} style={{ verticalAlign: -3 }} /> Nouvelle saison</>}>
           <p className="hint" style={{ marginTop: 0 }}>Quand la saison {season.open.slice(0, 4)} est finie : elle est rangée dans l’Historique (consultable, plus modifiable) et la nouvelle saison démarre avec une équipe vide, à remplir par le recrutement et le vivier des anciens.</p>

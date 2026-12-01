@@ -488,27 +488,32 @@ export default function App() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `planning-saison_${todayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     say("Sauvegarde téléchargée.");
   };
+  // Restaurer une sauvegarde (fichier .json ou sauvegarde automatique de la base) : remplace toute la saison,
+  // après confirmation et après avoir téléchargé une copie de l'état actuel. Un mois clôturé n'est jamais perdu.
+  const restaurerDonnees = (raw, origine) => {
+    // Seuls deux formats sont reconnus : les sauvegardes de ce site (version 2) et celles de l'ancien site
+    const isV2 = raw?.version === DATA_VERSION && raw.monthTeams && raw.season;
+    const isV1 = raw && !raw.version && raw.seasonOpen && raw.assignments && raw.monthTeams;
+    if (!isV2 && !isV1) { say("Sauvegarde refusée : ce n’est pas une sauvegarde du site Planning. Rien n’a été modifié."); return false; }
+    const next = loadState(raw);
+    const lost = db.archives.filter((a) => !next.archives.some((b) => b.mk === a.mk));
+    const ok = window.confirm(`Remplacer toutes les données du Planning par ${origine} ?\n\n` +
+      `Sauvegarde : saison ${next.season.open.slice(0, 4)}, ${Object.values(next.monthTeams).reduce((s, x) => s + x.length, 0)} fiches d’équipe, ${next.archives.length} mois clôturé(s).\n` +
+      `Une copie des données actuelles va d’abord être téléchargée.` + (lost.length ? `\nLes ${lost.length} mois clôturés absents de la sauvegarde seront conservés.` : ""));
+    if (!ok) return false;
+    exportJSON();
+    const before = db;
+    setDb({ ...next, archives: [...next.archives, ...lost] });
+    journal(mk, `Planning restauré depuis ${origine}`);
+    say("Sauvegarde restaurée. Une copie des données d’avant a été téléchargée.", () => setDb(before));
+    return true;
+  };
   const importJSON = (e) => {
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
     f.text().then((t) => {
-      try {
-        const raw = JSON.parse(t);
-        // Seuls deux formats sont reconnus : les sauvegardes de ce site (version 2) et celles de l'ancien site
-        const isV2 = raw?.version === DATA_VERSION && raw.monthTeams && raw.season;
-        const isV1 = raw && !raw.version && raw.seasonOpen && raw.assignments && raw.monthTeams;
-        if (!isV2 && !isV1) { say("Fichier refusé : ce n’est pas une sauvegarde du site Planning (un fichier du prototype, par exemple). Rien n’a été modifié."); return; }
-        const next = loadState(raw);
-        const lost = db.archives.filter((a) => !next.archives.some((b) => b.mk === a.mk));
-        const ok = window.confirm(`Remplacer toutes les données du site par ce fichier ?\n\n` +
-          `Fichier : saison ${next.season.open.slice(0, 4)}, ${Object.values(next.monthTeams).reduce((s, x) => s + x.length, 0)} fiches d’équipe, ${next.archives.length} mois validé(s).\n` +
-          `Les comptes du fichier sont ignorés : les connexions passent désormais par le site Réservation.\n` +
-          `Une copie des données actuelles va d’abord être téléchargée.` + (lost.length ? `\nLes ${lost.length} mois validés absents du fichier seront conservés.` : ""));
-        if (!ok) return;
-        exportJSON();
-        const before = db;
-        setDb({ ...next, archives: [...next.archives, ...lost] }); // un mois validé n'est jamais perdu par un import
-        say("Saison importée. Une copie des données d’avant a été téléchargée.", () => setDb(before));
-      } catch { say("Fichier illisible : ce n’est pas une sauvegarde de planning."); }
+      let raw;
+      try { raw = JSON.parse(t); } catch { say("Fichier illisible : ce n’est pas une sauvegarde de planning."); return; }
+      restaurerDonnees(raw, `le fichier « ${f.name} »`);
     });
   };
   // Mot de passe du compte Supabase (le même que pour le site Réservation)
@@ -539,7 +544,7 @@ export default function App() {
     generate, generateAll, archived, archives: db.archives, copyPrev,
     state, published, ended, askConfirm: setConfirm, journal: db.journal || [], publishedAll: db.published || {},
     comptes, chargerComptes,
-    nouvelleSaison,
+    nouvelleSaison, restaurerDonnees,
     conditions: db.conditions || [], setConditions, generations: db.generations || {},
     ouvrirCondition: (id) => { setCondAOuvrir(id); setPage("conditions"); }, condAOuvrir, setCondAOuvrir, deadlines: db.deadlines || {}, setDeadlines, souhaits, decideSouhait,
     allPeople, monthTeams: db.monthTeams, setMonthTeams, badges: db.badges, setBadges,

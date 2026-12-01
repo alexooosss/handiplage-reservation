@@ -457,3 +457,9 @@ label.nav-item { cursor: pointer; }
 .drawer.cond-form { width: min(520px, 100%); }
 .drawer.cond-form .panel-body { display: flex; flex-direction: column; gap: 12px; }
 .myreq-list { margin-top: 12px; border-top: 1px solid var(--line); }
+
+/* ── Lot 3 : sauvegardes automatiques ── */
+.sauv-auto { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.sauv-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sauv-liste li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.sauv-liste li:first-child { border-top: 0; }

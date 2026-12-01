@@ -31,6 +31,18 @@ export default function Vivier({ saison, say, inviter }) {
   const statutDe = (v) => (v.relance_saison === saison ? v.relance_statut : null);
 
   // « Souhaitez-vous revenir ? » : un lien personnel par personne, pour la saison à venir
+  // Envoi automatique par e-mail (fonction « courriel ») ; si l’envoi n’est pas encore configuré,
+  // les liens sont préparés et partent avec le bouton « Écrire » de chaque ligne
+  const [envoi, setEnvoi] = useState(false);
+  const envoyerEmails = async () => {
+    setEnvoi(true);
+    const { data, error } = await supabase.functions.invoke("courriel", { body: { action: "relancer_anciens", ids: choix, saison } });
+    setEnvoi(false);
+    const e = error ? (await error.context?.json?.().catch(() => null))?.error || error.message : data?.error;
+    if (e) { await demander(); say(`Envoi automatique impossible (${e}). Les liens sont préparés : utilisez « Écrire » sur chaque ligne.`); return; }
+    await charger(); setChoix([]);
+    say(`${data.envoyes} e-mail(s) envoyé(s)${data.ignores ? `, ${data.ignores} personne(s) ayant déjà répondu` : ""}${data.echecs?.length ? `. Échec pour : ${data.echecs.join(", ")}` : "."}`);
+  };
   const demander = async () => {
     const cibles = (liste || []).filter((v) => choix.includes(v.id));
     let echecs = 0;
@@ -66,7 +78,7 @@ export default function Vivier({ saison, say, inviter }) {
             <select className="select" value={filtre.saison} onChange={(e) => setFiltre({ ...filtre, saison: e.target.value })} aria-label="Saison travaillée"><option value="">Toutes les saisons</option>{saisons.map((s) => <option key={s} value={s}>Saison {s}</option>)}</select>
             <select className="select" value={filtre.poste} onChange={(e) => setFiltre({ ...filtre, poste: e.target.value })} aria-label="Poste"><option value="">Tous les postes</option>{Object.entries(POSTES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             <select className="select" value={filtre.statut} onChange={(e) => setFiltre({ ...filtre, statut: e.target.value })} aria-label={`Réponse pour ${saison}`}><option value="">Toutes les réponses</option><option value="aucune">Pas encore contacté·e</option>{Object.entries(STATUT).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
-            <button className="btn btn-primary btn-sm" disabled={!choix.length} onClick={demander}><Send size={14} />Demander s’ils souhaitent revenir ({choix.length})</button>
+            <button className="btn btn-primary btn-sm" disabled={!choix.length || envoi} onClick={envoyerEmails}>{envoi ? <Loader2 size={14} className="spin" /> : <Send size={14} />}Demander par e-mail s’ils souhaitent revenir ({choix.length})</button>
           </div>
         </div>
         <div style={{ overflowX: "auto" }}>
