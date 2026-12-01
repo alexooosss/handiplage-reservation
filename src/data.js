@@ -449,7 +449,7 @@ export const CONDITIONS = {
   affilee:   { label: "Jours d’affilée maximum", aide: "Nombre maximum de jours travaillés à la suite.", personne: true, max: true },
   ensemble:  { label: "Ensemble", aide: "Sur la même demi-journée quand les deux travaillent (binôme, tuteur…).", personne: true, autre: true },
   separes:   { label: "Jamais ensemble", aide: "Jamais sur la même demi-journée.", personne: true, autre: true },
-  tagMin:    { label: "Règle d’équipe", aide: "Au moins N personnes avec une étiquette (ex. PSC1) sur chaque demi-journée.", tag: true },
+  tagMin:    { label: "Règle d’équipe", aide: "Au moins N personnes avec une étiquette (ex. « ancien ») sur chaque demi-journée.", tag: true },
   effectif:  { label: "Effectif renforcé", aide: "Effectif minimum plus élevé certains jours (événement…).", dates: true, halfOpt: true, n: true },
   note:      { label: "Note libre", aide: "Affichée aux responsables, sans effet sur la génération.", personne: true, personneFacultative: true },
 };
@@ -1036,7 +1036,7 @@ const moitiesDe = (t) => (t === "CP" || t === "AD" ? ["M", "AM"] : t === "M" || 
  * Remplaçants possibles pour la demi-journée « demi » (M ou AM) du jour dk.
  * - écarté·es : déjà là, absent·es (maladie, congé…), administratif, ou qui dépasseraient 10 h dans la journée
  *   ou 48 h dans la semaine (plafonds légaux) ;
- * - en tête : qui apporte une compétence manquante (règle d'équipe, ex. PSC1), puis sans nouvelle alerte de
+ * - en tête : qui apporte une compétence manquante (règle d’équipe, ex. « ancien »), puis sans nouvelle alerte de
  *   temps de travail, puis le moins d'heures dans le mois.
  * Au repos : vient sur la demi-journée ; sur l'autre demi-journée : passe en coupé (+4h05, repéré « ajouté »).
  */

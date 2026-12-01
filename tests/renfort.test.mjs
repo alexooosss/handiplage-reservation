@@ -7,17 +7,17 @@ const juin = Array.from({ length: 30 }, (_, i) => parseDate(`2027-06-${String(i 
 const lundi = juin.find((d) => d.getDay() === 1 && d.getDate() > 7), J = (i) => keyOf(addDays(lundi, i));
 const dk = J(3); // jeudi
 const p = (id, extra = {}) => ({ id, first: id, last: "T", role: "agent", uid: "U" + id, ...extra });
-const team = [p("deja"), p("repos"), p("matin"), p("malade"), p("charge"), p("psc1", { tags: ["PSC1"] }), p("adm", { role: "adm" }), p("beaucoup")];
+const team = [p("deja"), p("repos"), p("matin"), p("malade"), p("charge"), p("ancien", { tags: ["ancien"] }), p("adm", { role: "adm" }), p("beaucoup")];
 const plan = Object.fromEntries(team.map((a) => [a.id, {}]));
 plan.deja[dk] = { type: "AM" };
 plan.repos[dk] = { type: "R" };
 plan.matin[dk] = { type: "M", ot: 0 };
 plan.malade[dk] = { type: "MAL" };
 plan.charge[dk] = { type: "R" }; [0, 1, 2, 4, 5].forEach((i) => { plan.charge[J(i)] = { type: "CP", ot: 0 }; }); // 5 coupés + 5h50 → plus de 48 h
-plan.psc1[dk] = { type: "R" };
+plan.ancien[dk] = { type: "R" };
 plan.adm[dk] = { type: "R" };
 plan.beaucoup[dk] = { type: "R" }; [-7, -6, -5, -4, -3].forEach((i) => { plan.beaucoup[J(i)] = { type: "M", ot: 0 }; });
-const conditions = [{ type: "tagMin", tag: "PSC1", n: 1 }];
+const conditions = [{ type: "tagMin", tag: "ancien", n: 1 }];
 const c = candidatsRenfort({ team, plan, dates: juin, dk, demi: "AM", R, conditions });
 const ids = c.map((x) => x.a.id);
 t("écarté·es : déjà là, absent·e, administratif", () => {
@@ -28,7 +28,7 @@ t("plus de 48 h dans la semaine : listé mais écarté, en dernier", () => {
   assert.match(ch.ecarte, /48 h/);
   assert.equal(ids[ids.length - 1], "charge");
 });
-t("compétence manquante (PSC1) en tête", () => { assert.equal(ids[0], "psc1"); });
+t("compétence manquante (« ancien ») en tête", () => { assert.equal(ids[0], "ancien"); });
 t("au repos : vient l'après-midi ; le matin : passe en coupé (+4h05)", () => {
   assert.deepEqual(c.find((x) => x.a.id === "repos").nouvelle.type, "AM");
   const m = c.find((x) => x.a.id === "matin").nouvelle;

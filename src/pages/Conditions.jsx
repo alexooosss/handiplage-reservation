@@ -216,7 +216,7 @@ function Formulaire({ form, setForm, team, tags, enregistrer, souhaitEnCours, mN
           {def.max && <Field label="Jours d’affilée maximum"><input className="input" type="number" min="1" max="12" value={form.max} onChange={(e) => set({ max: e.target.value })} /></Field>}
           {def.tag && (
             <div className="form-row">
-              <Field label="Étiquette" hint={tags.length ? `Étiquettes de l’équipe : ${tags.join(", ")}` : "Les étiquettes se mettent dans la page Équipe (ex. PSC1)."}><input className="input" list="cond-tags" value={form.tag} onChange={(e) => set({ tag: e.target.value })} /><datalist id="cond-tags">{tags.map((t) => <option key={t} value={t} />)}</datalist></Field>
+              <Field label="Étiquette" hint={tags.length ? `Étiquettes de l’équipe : ${tags.join(", ")}` : "Les étiquettes se mettent dans la page Équipe (ex. ancien, débutant)."}><input className="input" list="cond-tags" value={form.tag} onChange={(e) => set({ tag: e.target.value })} /><datalist id="cond-tags">{tags.map((t) => <option key={t} value={t} />)}</datalist></Field>
               <Field label="Au moins (personnes)"><input className="input" type="number" min="1" max="10" value={form.n} onChange={(e) => set({ n: e.target.value })} /></Field>
             </div>
           )}
