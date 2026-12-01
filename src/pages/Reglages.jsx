@@ -4,10 +4,12 @@ import { validDay, fixSeason, monthDates, monthName, monthState, STATE_LABEL, fr
 import { PageHead, Panel, Stepper, Field } from "../ui.jsx";
 import { EmailsEtConservation, SauvegardesAuto } from "./ReglagesServeur.jsx";
 import { TempsDeTravail, TypesAbsence } from "./ReglagesTemps.jsx";
+import EspaceTest from "./EspaceTest.jsx";
 
 /* Réglages (responsables) : tout ce qui se règle une fois et sert partout (saison, temps de travail,
    types d'absence, sauvegardes, e-mails, conservation, nouvelle saison). */
-export default function Reglages({ season, setSeason, months, exportJSON, importJSON, setPage, nouvelleSaison, plans, archives, monthTeams, publishedAll, restaurerDonnees, say, regles, setRegles }) {
+export default function Reglages(props) {
+  const { season, setSeason, months, exportJSON, importJSON, setPage, nouvelleSaison, plans, archives, monthTeams, publishedAll, restaurerDonnees, say, regles, setRegles } = props;
   // Dates de saison : saisies librement, appliquées seulement quand elles sont complètes et valides
   const [draft, setDraft] = useState({ open: season.open, close: season.close });
   useEffect(() => setDraft({ open: season.open, close: season.close }), [season.open, season.close]);
@@ -32,6 +34,7 @@ export default function Reglages({ season, setSeason, months, exportJSON, import
     <>
       <PageHead title="Réglages" sub="Ce qui se règle une fois pour toute la saison. Les changements sont enregistrés automatiquement." />
       <div className="reglages">
+        {props.espaceTest && <EspaceTest {...props} />}
         <Panel title={<><CalendarRange size={16} style={{ verticalAlign: -3 }} /> Saison</>}>
           <div className="form-row">
             <Field label="Ouverture"><input className="input" type="date" value={draft.open} onChange={(e) => editDate("open", e.target.value)} onBlur={() => setDraft({ open: season.open, close: season.close })} /></Field>
@@ -78,6 +81,8 @@ export default function Reglages({ season, setSeason, months, exportJSON, import
             : <div className="note warn"><AlertTriangle size={16} /><span>Ranger la saison {season.open.slice(0, 4)} et ouvrir la saison {ns.open.slice(0, 4)} (du {frDate(ns.open)} au {frDate(ns.close)}) ? Une sauvegarde est conseillée avant.
                 <span style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="btn btn-primary btn-sm" onClick={() => { exportJSON(); nouvelleSaison(ns.open, ns.close); }}><Check size={15} />Sauvegarder puis ouvrir</button><button className="btn btn-ghost btn-sm" onClick={() => setNs({ ...ns, confirmer: false })}><X size={15} />Annuler</button></span></span></div>}
         </Panel>
+
+        {!props.espaceTest && <EspaceTest {...props} />}
 
         <Panel title={<><UserPlus size={16} style={{ verticalAlign: -3 }} /> Recrutement</>}>
           <p className="hint" style={{ marginTop: 0 }}>Dates limites des dossiers, coordonnées du service et dates des formations.</p>

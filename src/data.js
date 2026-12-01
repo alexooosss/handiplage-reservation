@@ -1030,6 +1030,40 @@ export function fromPublic(raw) {
   return st;
 }
 
+/* ---------- Espace de test : équipe fictive de 11 personnes, saison qui commence aujourd'hui ---------- */
+export const EQUIPE_TEST = [
+  { first: "Julie", last: "Martin", role: "chef", restDay: 2 },
+  { first: "Karim", last: "Benali", role: "chef", restDay: 4 },
+  { first: "Sophie", last: "Leroy", role: "adm" },
+  { first: "Lucas", last: "Bernard", role: "agent", tags: ["ancien"] },
+  { first: "Emma", last: "Petit", role: "agent", tags: ["ancien"] },
+  { first: "Hugo", last: "Roux", role: "agent" },
+  { first: "Chloé", last: "Faure", role: "agent", tags: ["débutant"] },
+  { first: "Nathan", last: "Girard", role: "agent" },
+  { first: "Léa", last: "Morel", role: "agent", tags: ["débutant"] },
+  { first: "Yanis", last: "Fournier", role: "agent" },
+  { first: "Inès", last: "Lambert", role: "agent" },
+];
+/** État complet d'une simulation : saison de 2 mois à partir d'aujourd'hui, mois générés et publiés. */
+export function simulationTest(today = todayKey()) {
+  const open = today, close = keyOf(addDays(parseDate(today), 60));
+  const st = emptyState();
+  delete st.accounts;
+  st.season = { ...DEFAULT_SEASON, open, close };
+  const team = EQUIPE_TEST.map((p, i) => ({ id: `test${i + 1}`, first: p.first, last: p.last, role: p.role, restDay: p.restDay ?? 2, ...(p.tags ? { tags: p.tags } : {}) }));
+  const prior = Object.fromEntries(team.map((a) => [a.id, 0]));
+  monthsInSeason(open, close).forEach((m) => {
+    const ds = monthDates(m, open, close);
+    if (!ds.length) return;
+    st.monthTeams[m] = team.map((a) => ({ ...a }));
+    st.plans[m] = buildPlanning(team, ds, st.season.minHalf, null, { ...prior }, resoudreConditions([], team, ds, m));
+    team.forEach((a) => { prior[a.id] += totalsFor(a, ds, st.plans[m]).total; });
+    st.published[m] = { at: frDate(today), by: "Simulation" };
+  });
+  st.journal = [{ id: uid(), at: Date.now(), by: "Simulation", mk: open.slice(0, 7), text: "Simulation créée : 11 personnes, mois générés et publiés" }];
+  return st;
+}
+
 /* ---------- Appel à renfort : remplaçants classés pour une demi-journée ---------- */
 const moitiesDe = (t) => (t === "CP" || t === "AD" ? ["M", "AM"] : t === "M" || t === "AM" ? [t] : []);
 /**

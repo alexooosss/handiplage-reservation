@@ -7,7 +7,26 @@ export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_ANON_KEY
 );
 
-export const PLANNING_ID = import.meta.env.VITE_PLANNING_ID || "handiplage-antibes";
+// Espace de test : un second planning, à part (ligne « handiplage-test »). Choisi par les responsables
+// (Réglages › Espace de test, ou lien « ?test=1 »), imposé aux comptes de test, interdit aux vrais agents.
+const CLE_ESPACE = "planning-espace";
+const lireEspace = () => {
+  try {
+    const q = new URLSearchParams(window.location.search).get("test");
+    if (q === "1") localStorage.setItem(CLE_ESPACE, "test");
+    if (q === "0") localStorage.removeItem(CLE_ESPACE);
+    return localStorage.getItem(CLE_ESPACE) === "test";
+  } catch { return false; }
+};
+export const ESPACE_TEST = lireEspace();
+export const ESPACE = ESPACE_TEST ? "test" : "reel";
+export const PLANNING_ID = ESPACE_TEST ? "handiplage-test" : import.meta.env.VITE_PLANNING_ID || "handiplage-antibes";
+/** Passe dans l'espace de test ou en sort (recharge la page). */
+export function changerEspace(test) {
+  try { if (test) localStorage.setItem(CLE_ESPACE, "test"); else localStorage.removeItem(CLE_ESPACE); } catch { /* stockage indisponible */ }
+  const u = new URL(window.location.href); u.searchParams.delete("test");
+  window.location.replace(u.toString());
+}
 
 // Site Réservation : connexion, écran de choix, espace usager
 export const RESERVATION_URL = import.meta.env.VITE_RESERVATION_URL || `${window.location.origin}/handiplage-reservation/`;

@@ -3,12 +3,12 @@ import {
   Users, LayoutGrid, Activity, Clock, Inbox, CalendarDays, FileDown, IdCard, Archive,
   Wand2, CheckCircle2, Check, LogOut, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight, UserPlus, Settings, Send, Lock, ListChecks, LifeBuoy,
 } from "lucide-react";
-import { supabase, PLANNING_ID, RESERVATION_URL, modeDepuisSession } from "./supabase.js";
+import { supabase, PLANNING_ID, RESERVATION_URL, modeDepuisSession, ESPACE, ESPACE_TEST, changerEspace } from "./supabase.js";
 import {
   monthsInSeason, monthDates, monthName, buildPlanning, keyOf, pkey, uid, todayKey, frDate, loadState, emptyState, DATA_VERSION, seasonHours, deM, parseDate, dayLabel, SHIFTS, fmtH,
   monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear,
   resoudreConditions, verifierConditions, conditionDepuisSouhait, conditionsDuMois, fixSeason,
-  regles, definirAbsences, cellulesParPersonne, changementsPublies, OT_ADD } from "./data.js";
+  regles, definirAbsences, cellulesParPersonne, changementsPublies, OT_ADD, simulationTest } from "./data.js";
 import { Avatar } from "./ui.jsx";
 import Planning from "./pages/Planning.jsx";
 import Equipe from "./pages/Equipe.jsx";
@@ -52,6 +52,8 @@ export default function App() {
       const m = modeDepuisSession(s);
       if (!s) { allerA("login.html"); return; }                                   // pas connecté : connexion commune
       if (!m) { allerA(s.user?.app_metadata?.role === "user" ? "usager.html" : "login.html"); return; } // usager : son espace
+      const doitEtreTest = m === "agent" ? !!s.user.app_metadata?.test : m === "lecture" ? false : ESPACE_TEST;
+      if (doitEtreTest !== ESPACE_TEST) { changerEspace(doitEtreTest); return; }
       const meta = s.user.user_metadata || {};
       const name = [meta.prenom || meta.first_name, meta.nom || meta.last_name].filter(Boolean).join(" ") || s.user.email;
       setSession((old) => (old && old.uid === s.user.id && old.mode === m ? old
@@ -136,7 +138,7 @@ export default function App() {
   const signalerChangements = (avant, apres) => {
     const ch = changementsPublies(avant, apres);
     if (!ch.length) return;
-    supabase.rpc("noter_changements", { p_changes: ch, p_par: session?.name || "" })
+    supabase.rpc("noter_changements", { p_changes: ch.map((c) => ({ ...c, espace: ESPACE })), p_par: session?.name || "" })
       .then(({ error }) => { if (error) console.warn("Changements non signalés :", error.message); });
   };
   const enregistrer = async (sent) => {
@@ -211,7 +213,7 @@ export default function App() {
   /* ---------- Changements signalés aux handiplagistes : table planning_notifs ---------- */
   // L'agent ne reçoit que les siens (règles de la base) ; les responsables voient tout, avec « vu / pas vu »
   const [notifs, setNotifs] = useState([]);
-  const fetchNotifs = useCallback(() => supabase.from("planning_notifs").select("*").order("created_at", { ascending: false }).limit(300)
+  const fetchNotifs = useCallback(() => supabase.from("planning_notifs").select("*").eq("espace", ESPACE).order("created_at", { ascending: false }).limit(300)
     .then(({ data, error }) => { if (!error && data) setNotifs(data); }), []);
   useEffect(() => {
     if (!session || mode === "lecture") return;
@@ -233,10 +235,10 @@ export default function App() {
   const [signalements, setSignalements] = useState([]);
   const [renforts, setRenforts] = useState([]); // chaque appel avec ses réponses
   const [renfortAOuvrir, setRenfortAOuvrir] = useState(null); // { mk, dk, demi } : appel à composer depuis le Planning
-  const fetchSignalements = useCallback(() => supabase.from("planning_signalements").select("*").order("created_at", { ascending: false }).limit(200)
+  const fetchSignalements = useCallback(() => supabase.from("planning_signalements").select("*").eq("espace", ESPACE).order("created_at", { ascending: false }).limit(200)
     .then(({ data, error }) => { if (!error && data) setSignalements(data); }), []);
   const fetchRenforts = useCallback(() => Promise.all([
-    supabase.from("planning_renforts").select("*").order("created_at", { ascending: false }).limit(100),
+    supabase.from("planning_renforts").select("*").eq("espace", ESPACE).order("created_at", { ascending: false }).limit(100),
     supabase.from("planning_renfort_reponses").select("*").order("rang"),
   ]).then(([r, p]) => { if (!r.error && r.data) setRenforts(r.data.map((x) => ({ ...x, reponses: (p.data || []).filter((y) => y.renfort_id === x.id) }))); }), []);
   useEffect(() => {
@@ -252,7 +254,7 @@ export default function App() {
 
   /* ---------- Demandes des agents : table planning_demandes (hors du bloc JSON) ---------- */
   const [requests, setRequestsList] = useState([]);
-  const fetchRequests = useCallback(() => supabase.from("planning_demandes").select("*").order("created_at", { ascending: false })
+  const fetchRequests = useCallback(() => supabase.from("planning_demandes").select("*").eq("espace", ESPACE).order("created_at", { ascending: false })
     .then(({ data, error }) => { if (!error && data) setRequestsList(data.map(demandeDepuisLigne)); }), []);
   useEffect(() => {
     if (!session) return;
@@ -481,7 +483,7 @@ export default function App() {
     say(`Demande ${ok ? "acceptée et appliquée au planning" : "refusée"}. L’agent voit la réponse dans son espace.`);
   };
   const submit = (req) => {
-    supabase.from("planning_demandes").insert({ de_pkey: req.from, type: req.type, cible_pkey: req.target || null, cible_uid: req.targetUid || null, date: req.date, motif: req.reason || "" })
+    supabase.from("planning_demandes").insert({ espace: ESPACE, de_pkey: req.from, type: req.type, cible_pkey: req.target || null, cible_uid: req.targetUid || null, date: req.date, motif: req.reason || "" })
       .then(({ error }) => {
         if (error) { say("La demande n’a pas pu être envoyée. Vérifiez la connexion internet, puis réessayez."); return; }
         fetchRequests();
@@ -490,7 +492,7 @@ export default function App() {
   };
   /* ---------- Absence imprévue : signalée par l'agent, confirmée par un responsable ---------- */
   const signalerAbsence = async (s) => {
-    const { error } = await supabase.from("planning_signalements").insert({ de_nom: s.nom || "", du: s.du, au: s.au || s.du, type: s.type, mot: s.mot || "" });
+    const { error } = await supabase.from("planning_signalements").insert({ espace: ESPACE, de_nom: s.nom || "", du: s.du, au: s.au || s.du, type: s.type, mot: s.mot || "" });
     if (error) { say("Le signalement n’a pas pu être envoyé. Vérifiez la connexion internet et appelez votre responsable."); return false; }
     fetchSignalements();
     say("Absence signalée : les responsables sont prévenus par e-mail.");
@@ -541,7 +543,7 @@ export default function App() {
     say(e ? `Remplaçants enregistrés : ils voient la demande dans leur espace, mais l’e-mail n’est pas parti (${e}).` : `${data?.envoyes ?? 0} remplaçant(s) prévenu(s) par e-mail et dans leur espace.`);
   };
   const lancerRenfort = async ({ mk: m, dk, demi, motif, candidats }) => {
-    const { data: r, error } = await supabase.from("planning_renforts").insert({ mk: m, dk, demi, motif: motif || "", cree_par: nomAffiche }).select().single();
+    const { data: r, error } = await supabase.from("planning_renforts").insert({ espace: ESPACE, mk: m, dk, demi, motif: motif || "", cree_par: nomAffiche }).select().single();
     if (error || !r) { say("L’appel à renfort n’a pas pu être créé. Vérifiez la connexion internet (et que la migration du lot 4 a été lancée)."); return null; }
     journal(m, `Appel à renfort lancé : ${dayLabel(parseDate(dk))}, ${demi === "M" ? "matin" : "après-midi"}`);
     await ajouterRemplacants(r.id, candidats, 0);
@@ -574,6 +576,37 @@ export default function App() {
     const { data, error } = await supabase.rpc("repondre_renfort", { p_id: repId, p_dispo: dispo });
     fetchRenforts();
     say(error ? "Réponse non envoyée : vérifiez la connexion internet." : data === "clos" ? "Cet appel est déjà clos. Merci quand même !" : dispo ? "Merci ! Un responsable choisit parmi les personnes disponibles ; vous serez prévenu·e." : "Réponse envoyée. Merci.");
+  };
+
+  /* ---------- Espace de test ---------- */
+  const creerSimulation = () => {
+    if (!ESPACE_TEST) return;
+    const avant = db;
+    const st = simulationTest(todayKey());
+    // Les comptes de test déjà reliés le restent (même personne, même identifiant)
+    const uids = Object.fromEntries(Object.values(db.monthTeams || {}).flat().filter((a) => a.uid).map((a) => [a.id, a.uid]));
+    Object.values(st.monthTeams).forEach((t) => t.forEach((a) => { if (uids[a.id]) a.uid = uids[a.id]; }));
+    setDb({ ...st, accounts: db.accounts });
+    setMonth(st.season.open.slice(0, 7));
+    say("Simulation créée : 11 personnes, 2 mois générés et publiés à partir d’aujourd’hui.", () => setDb(avant));
+  };
+  const creerComptesTest = async (base) => {
+    const agents = Object.values(db.monthTeams || {}).flat().filter((a, i, all) => a.role === "agent" && all.findIndex((b) => b.id === a.id) === i).slice(0, 3);
+    if (!agents.length) { say("Créez d’abord la simulation."); return null; }
+    const { data, error } = await supabase.functions.invoke("courriel", { body: { action: "comptes_test", base, personnes: agents.map((a) => ({ prenom: a.first, nom: a.last, pkey: pkey(a) })) } });
+    const e = error ? (await error.context?.json?.().catch(() => null))?.error || error.message : data?.error;
+    if (e) { say(`Comptes de test non créés : ${e}`); return null; }
+    const parCle = Object.fromEntries((data.comptes || []).filter((c) => c.uid).map((c) => [c.pkey, c.uid]));
+    setMonthTeams((mt) => Object.fromEntries(Object.entries(mt).map(([m, t]) => [m, (t || []).map((a) => (parCle[pkey(a)] ? { ...a, uid: parCle[pkey(a)] } : a))])));
+    return data.comptes || [];
+  };
+  const nettoyerTest = async (comptes) => {
+    const { data, error } = await supabase.functions.invoke("courriel", { body: { action: "nettoyer_test", comptes } });
+    const e = error ? (await error.context?.json?.().catch(() => null))?.error || error.message : data?.error;
+    if (e) { say(`Nettoyage incomplet : ${e}`); return; }
+    if (comptes) setMonthTeams((mt) => Object.fromEntries(Object.entries(mt).map(([m, t]) => [m, (t || []).map(({ uid: _u, ...a }) => a)])));
+    fetchNotifs(); fetchSignalements(); fetchRenforts(); fetchRequests();
+    say(comptes ? `Échanges de test effacés, ${data?.comptes_supprimes ?? 0} compte(s) de test supprimé(s).` : "Échanges de test effacés (changements, absences, renforts, demandes).");
   };
 
   const submitSouhait = async (s) => {
@@ -702,6 +735,7 @@ export default function App() {
     ouvrirCondition: (id) => { setCondAOuvrir(id); setPage("conditions"); }, condAOuvrir, setCondAOuvrir, deadlines: db.deadlines || {}, setDeadlines, souhaits, decideSouhait,
     allPeople, monthTeams: db.monthTeams, setMonthTeams, badges: db.badges, setBadges,
     regles: R, setRegles, cells, notifs,
+    espaceTest: ESPACE_TEST, changerEspace, creerSimulation, creerComptesTest, nettoyerTest,
     ouvrirRenfort: (c) => { setRenfortAOuvrir(c); setPage("renforts"); setSel(null); }, renfortAOuvrir, setRenfortAOuvrir,
     signalements, renforts, confirmerSignalement, refuserSignalement, lancerRenfort, ajouterRemplacants, choisirRenfort, annulerRenfort, nouvelleCaseRenfort,
     covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
@@ -716,7 +750,7 @@ export default function App() {
         : <><CheckCircle2 size={15} className="i" />{save.at ? `Enregistré à ${save.at.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : "Tout est enregistré"}</>;
 
   return (
-    <div className={`shell${isAdmin ? "" : " agent-shell"}`}>
+    <div className={`shell${isAdmin ? "" : " agent-shell"}${ESPACE_TEST ? " espace-test" : ""}`}>
       {isAdmin && (
         <aside className="side" aria-label="Navigation">
           <div className="side-brand">
@@ -868,6 +902,7 @@ export default function App() {
         );
       })()}
       {profileOpen && <Profile session={{ ...session, name: nomAffiche }} profile={profile} setProfile={(p) => setProfiles({ ...profiles, [session.id]: p })} changePassword={changePassword} onClose={() => setProfileOpen(false)} />}
+      {ESPACE_TEST && <div className="bandeau-test" role="note"><b>ESPACE DE TEST</b><span>rien ici ne touche le vrai planning</span>{isAdmin && <button onClick={() => changerEspace(false)}>Quitter</button>}</div>}
       {toast && <div className="toast" role="status"><Check size={17} />{toast.msg}{toast.undo && <button onClick={() => { toast.undo(); setToast(null); }}>Annuler</button>}</div>}
     </div>
   );
