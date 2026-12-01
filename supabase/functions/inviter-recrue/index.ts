@@ -51,14 +51,15 @@ Deno.serve(async (req) => {
       confirme = !!(u?.user?.email_confirmed_at || u?.user?.last_sign_in_at)
     }
     if (!confirme) {
-      // Jamais ouvert : nouvelle invitation (Supabase renvoie l'e-mail pour un compte pas encore confirmé)
+      // Jamais ouvert : on tente une nouvelle invitation. Supabase la refuse souvent pour un compte
+      // déjà créé (« already been registered ») : on passe alors à l'e-mail « choisir son mot de passe ».
       const { error } = await adminR.auth.admin.inviteUserByEmail(r.email, { data: { prenom: r.prenom, nom: r.nom }, redirectTo: siteUrl + '/login.html' })
-      if (error) return json({ error: 'Renvoi impossible : ' + error.message }, 400)
-      return json({ success: true, envoi: 'invitation' })
+      if (!error) return json({ success: true, envoi: 'invitation' })
+      if (!/already/i.test(error.message)) return json({ error: error.message }, 400)
     }
-    // Lien déjà ouvert : e-mail « choisir un mot de passe »
+    // Lien déjà ouvert, ou invitation refusée : e-mail « choisir un mot de passe » (même écran, puis le dossier)
     const { error } = await createClient(supabaseUrl, anonKey).auth.resetPasswordForEmail(r.email, { redirectTo: siteUrl + '/login.html' })
-    if (error) return json({ error: 'Renvoi impossible : ' + error.message }, 400)
+    if (error) return json({ error: error.message }, 400)
     return json({ success: true, envoi: 'mot_de_passe' })
   }
   const prenom = (corps.prenom ?? '').trim()
