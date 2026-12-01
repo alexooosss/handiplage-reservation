@@ -3,8 +3,20 @@ import { Archive, ArrowLeft, CheckCircle2, Download, History } from "lucide-reac
 import { WD, ROLES, parseDate, monthName, fmtH, totalsFor, monthDates, downloadHoursCsv } from "../data.js";
 import { PageHead, Panel, Shift, PersonName, RoleDot, Legend } from "../ui.jsx";
 
-export default function Historique({ archives, months, plans, monthTeams, season, openMonth, say }) {
+// Une ligne du journal : date, heure, auteur, texte
+const quand = (at) => `${new Date(at).toLocaleDateString("fr-FR")} à ${new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+function Journal({ entries }) {
+  return (
+    <ol className="arc-log">
+      {entries.map((l, i) => <li key={l.id || i}><History size={14} /><span className="when">{quand(l.at)}{l.by ? ` · ${l.by}` : ""}</span><span>{l.text}</span></li>)}
+    </ol>
+  );
+}
+
+export default function Historique({ archives, months, plans, monthTeams, season, openMonth, say, journal = [], publishedAll = {} }) {
   const [viewing, setViewing] = useState(null);
+  const [filtre, setFiltre] = useState("");
+  const journalDe = (mk, arcLog = []) => [...journal.filter((l) => l.mk === mk), ...arcLog].sort((a, b) => b.at - a.at);
   // Jours d'un planning enregistré (sert aussi pour les mois d'une saison précédente)
   const daysOf = (snap) => [...new Set(Object.values(snap || {}).flatMap((byDay) => Object.keys(byDay || {})))].sort();
   const found = archives.find((a) => a.mk === viewing);
@@ -56,10 +68,10 @@ export default function Historique({ archives, months, plans, monthTeams, season
           </Panel>
 
           {!arc.draft && (
-            <Panel title="Modifications après validation">
-              {(arc.log || []).length === 0
-                ? <p className="muted">Aucune modification depuis la validation du {arc.validatedAt}.</p>
-                : <ol className="arc-log">{[...arc.log].reverse().map((l, i) => <li key={i}><History size={14} /><span className="when">{new Date(l.at).toLocaleDateString("fr-FR")} à {new Date(l.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span><span>{l.text}</span></li>)}</ol>}
+            <Panel title="Journal du mois">
+              {journalDe(arc.mk, arc.log || []).length === 0
+                ? <p className="muted">Aucune modification notée pour ce mois.</p>
+                : <Journal entries={journalDe(arc.mk, arc.log || [])} />}
             </Panel>
           )}
         </div>
@@ -72,7 +84,7 @@ export default function Historique({ archives, months, plans, monthTeams, season
     .sort((x, y) => (x.slice(0, 4) === y.slice(0, 4) ? x.localeCompare(y) : y.localeCompare(x)));
   return (
     <>
-      <PageHead title="Historique" sub="Un mois validé est figé et archivé : c’est la version publiée aux agents et utilisée pour la paie. Un congé ou un échange accepté ensuite met aussi l’archive à jour." />
+      <PageHead title="Historique" sub="Chaque mois passe par trois étapes : brouillon (préparé par les responsables), publié (visible par l’équipe, modifiable, chaque changement est noté au journal), puis clôturé une fois terminé (figé, envoyé à la paie)." />
       <Panel flush>
         <table className="data m-hist">
           <thead><tr><th>Mois</th><th>État</th><th className="r">Personnes</th><th className="r">Heures</th><th className="r">Heures sup</th><th className="r"><span className="sr">Actions</span></th></tr></thead>
@@ -89,7 +101,7 @@ export default function Historique({ archives, months, plans, monthTeams, season
                 {newYear && <tr className="year-row"><th colSpan={6}>Saison {year}{year === season.open.slice(0, 4) ? " · en cours" : ""}</th></tr>}
                 <tr>
                   <td><b>{monthName(mk)} {mk.slice(0, 4)}</b></td>
-                  <td>{a ? <span className="chip ok"><CheckCircle2 size={12} />validé le {a.validatedAt}</span> : plan ? <span className="chip warn">brouillon</span> : <span className="chip neutral">à générer</span>}</td>
+                  <td>{a ? <span className="chip ok"><CheckCircle2 size={12} />clôturé le {a.validatedAt}</span> : publishedAll[mk] && plan ? <span className="chip brand">publié le {publishedAll[mk].at}</span> : plan ? <span className="chip warn">brouillon</span> : <span className="chip neutral">à générer</span>}</td>
                   <td className="r num" data-label="Personnes">{team.length}</td>
                   <td className="r num" data-label="Heures">{plan ? fmtH(tot.reduce((s, t) => s + t.total, 0)) : "·"}</td>
                   <td className="r num" data-label="Sup">{plan ? fmtH(tot.reduce((s, t) => s + t.ot, 0)) : "·"}</td>
@@ -100,6 +112,16 @@ export default function Historique({ archives, months, plans, monthTeams, season
             })}
           </tbody>
         </table>
+      </Panel>
+
+      <Panel title="Journal des modifications" right={
+        <select className="select" style={{ width: "auto" }} value={filtre} onChange={(e) => setFiltre(e.target.value)} aria-label="Filtrer le journal par mois">
+          <option value="">Tous les mois</option>
+          {[...new Set(journal.map((l) => l.mk))].sort().reverse().map((mk) => <option key={mk} value={mk}>{monthName(mk)} {mk.slice(0, 4)}</option>)}
+        </select>}>
+        {journal.length === 0
+          ? <p className="muted">Rien pour l’instant. Les publications, clôtures, demandes traitées et modifications des mois publiés s’afficheront ici, avec leur auteur.</p>
+          : <Journal entries={journal.filter((l) => !filtre || l.mk === filtre).sort((a, b) => b.at - a.at).slice(0, 200)} />}
       </Panel>
     </>
   );

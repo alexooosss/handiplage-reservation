@@ -256,6 +256,8 @@ export function emptyState() {
     version: DATA_VERSION, season: { ...DEFAULT_SEASON }, monthTeams: {}, plans: {}, archives: [],
     requests: [], happenings: [], dayNotes: {}, accounts: [{ id: "admin", password: "admin", role: "admin", name: "Administrateur", pkey: null }],
     badges: { styles: null, prefs: {}, log: {}, print: null },
+    published: {},   // mois publiés à l'équipe : { "2027-06": { at, by } }
+    journal: [],     // qui a changé quoi et quand : [{ id, at, by, mk, text }]
   };
 }
 
@@ -384,4 +386,92 @@ export function since(ts) {
   if (h < 24) return `il y a ${h} h`;
   const j = Math.round(h / 24);
   return j === 1 ? "hier" : `il y a ${j} j`;
+}
+
+/* ---------- Étapes d'un mois : brouillon → publié → clôturé ---------- */
+// « vide » (rien de généré), « brouillon » (préparé par les responsables, invisible pour l'équipe),
+// « publie » (visible par l'équipe, modifiable, changements notés au journal),
+// « cloture » (mois terminé et figé, part à la paie)
+export function monthState(st, mk) {
+  if ((st.archives || []).some((a) => a.mk === mk)) return "cloture";
+  if (st.published?.[mk]) return "publie";
+  const plan = st.plans?.[mk];
+  return plan && (st.monthTeams?.[mk] || []).some((a) => plan[a.id]) ? "brouillon" : "vide";
+}
+export const STATE_LABEL = { vide: "à générer", brouillon: "brouillon", publie: "publié", cloture: "clôturé" };
+// Un mois se clôture une fois son dernier jour d'ouverture passé
+export function monthEnded(mk, season, today = todayKey()) {
+  const d = monthDates(mk, season.open, season.close);
+  return d.length > 0 && keyOf(d[d.length - 1]) < today;
+}
+export const seasonYear = (season) => season.open.slice(0, 4);
+
+/* ---------- Personne ↔ compte : identifiant fixe (uid du compte), le nom ne sert plus qu'en secours ---------- */
+export const samePerson = (a, uid, key) => (a.uid ? a.uid === uid : !!key && pkey(a) === key);
+export const findPerson = (team, uid, key) => (team || []).find((a) => uid && a.uid === uid) || (team || []).find((a) => !a.uid && key && pkey(a) === key);
+
+/* ---------- Version publiée : ce que voient les handiplagistes et l'administratif plage ---------- */
+// Seulement les mois publiés ou clôturés ; ni journal, ni motifs, ni badges, ni brouillons.
+const pubPerson = (a) => ({ id: a.id, uid: a.uid || null, first: a.first, last: a.last, role: a.role, restDay: a.restDay });
+const pubPlan = (plan) => Object.fromEntries(Object.entries(plan || {}).map(([id, days]) => [id, Object.fromEntries(Object.entries(days || {}).map(([dk, c]) => [dk,
+  { type: c.type, ot: c.ot || 0, ...(c.tag ? { tag: c.tag } : {}), ...(c.comp ? { comp: true, compHalf: c.compHalf } : {}) }]))]));
+export function publicFrom(st) {
+  const months = {};
+  (st.archives || []).forEach((a) => {
+    const team = (a.team || st.monthTeams[a.mk] || []).filter((p) => a.snapshot?.[p.id]);
+    months[a.mk] = { status: "cloture", at: a.validatedAt, team: team.map(pubPerson), plan: pubPlan(a.snapshot) };
+  });
+  Object.entries(st.published || {}).forEach(([mk, p]) => {
+    if (months[mk] || !st.plans[mk]) return;
+    months[mk] = { status: "publie", at: p.at, team: (st.monthTeams[mk] || []).map(pubPerson), plan: pubPlan(st.plans[mk]) };
+  });
+  return { version: DATA_VERSION, season: st.season, months, happenings: st.happenings || [], dayNotes: st.dayNotes || {} };
+}
+// Version publiée → même forme que l'état complet (les écrans agent et lecture s'en servent tels quels)
+export function fromPublic(raw) {
+  const st = emptyState();
+  delete st.accounts;
+  if (!raw) return st;
+  st.season = fixSeason(raw.season || {});
+  st.happenings = raw.happenings || [];
+  st.dayNotes = raw.dayNotes || {};
+  Object.entries(raw.months || {}).forEach(([mk, m]) => {
+    st.monthTeams[mk] = m.team || [];
+    if (m.status === "cloture") st.archives.push({ mk, validatedAt: m.at, snapshot: m.plan || {}, team: m.team || [], log: [] });
+    else { st.plans[mk] = m.plan || {}; st.published[mk] = { at: m.at }; }
+  });
+  return st;
+}
+
+/* ---------- Fusion de deux versions (plusieurs responsables en même temps) ---------- */
+// base = version commune de départ ; local = mes modifications ; remote = ce qu'un autre responsable a enregistré.
+// Chaque case, personne, événement… est fusionné séparément : deux responsables qui modifient des choses
+// différentes ne s'écrasent plus. Sur exactement la même chose, la modification la plus récente (la mienne) l'emporte.
+const isObj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+const itemKey = (x) => (isObj(x) ? (x.id ?? x.mk ?? null) : null);
+const keyed = (...arrs) => arrs.every((a) => Array.isArray(a) && a.every((x) => itemKey(x) != null));
+const toMap = (arr) => Object.fromEntries(arr.map((x) => [String(itemKey(x)), x]));
+export function merge3(base, local, remote) {
+  if (same(local, base)) return remote;
+  if (same(remote, base) || same(remote, local)) return local;
+  if (isObj(local) && isObj(remote)) {
+    const b = isObj(base) ? base : {};
+    const out = {};
+    new Set([...Object.keys(b), ...Object.keys(local), ...Object.keys(remote)]).forEach((k) => {
+      const inL = k in local, inR = k in remote, inB = k in b;
+      if (!inL && !inR) return;
+      if (!inL) { if (!(inB && same(b[k], remote[k]))) out[k] = remote[k]; return; } // supprimé ici, sauf si modifié là-bas
+      if (!inR) { if (!(inB && same(b[k], local[k]))) out[k] = local[k]; return; }   // supprimé là-bas, sauf si modifié ici
+      out[k] = merge3(inB ? b[k] : undefined, local[k], remote[k]);
+    });
+    return out;
+  }
+  const bArr = Array.isArray(base) ? base : [];
+  if (Array.isArray(local) && Array.isArray(remote) && keyed(local, remote, bArr)) {
+    const m = merge3(toMap(bArr), toMap(local), toMap(remote));
+    const order = [...remote.map((x) => String(itemKey(x))), ...local.map((x) => String(itemKey(x)))];
+    return [...new Set(order)].filter((k) => k in m).map((k) => m[k]);
+  }
+  return local;
 }

@@ -34,7 +34,7 @@ export default function Lecture({ team, plan, dates, mk, mName, season, dayNotes
     });
   }, []);
 
-  const statut = monthStatus === "ok" ? "publié" : monthStatus === "draft" ? "provisoire" : "pas encore prêt";
+  const statut = monthStatus === "cloture" ? "clôturé" : monthStatus === "publie" ? "publié" : "en préparation";
   const head = (
     <PageHead title={`Planning ${deM(mName)}`} sub={`Consultation seule · ${statut}${plan ? ` · ${team.length} personnes` : ""}`}>
       <span className="chip"><Eye size={15} />Lecture seule</span>
@@ -46,8 +46,8 @@ export default function Lecture({ team, plan, dates, mk, mName, season, dayNotes
         {head}
         <div className="panel empty-state">
           <Clock size={28} />
-          <h2>Le planning {deM(mName)} n’est pas encore prêt</h2>
-          <p className="muted">Il apparaîtra ici dès que le responsable administratif l’aura préparé.</p>
+          <h2>Le planning {deM(mName)} est en préparation</h2>
+          <p className="muted">Il apparaîtra ici dès que les responsables l’auront publié.</p>
         </div>
       </>
     );

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Printer, Download, Upload, Info, AlertTriangle, LayoutGrid, CalendarRange, Database } from "lucide-react";
+import { Printer, Info, AlertTriangle, LayoutGrid, CalendarRange } from "lucide-react";
 import { SHIFTS, WORK, OFF, HOURS, WD, WD_FULL, keyOf, fmtH, totalsFor } from "../data.js";
 import { PageHead, Panel, NoPlan, Shift, RoleDot, Legend } from "../ui.jsx";
 import { halfCounts } from "./Planning.jsx";
@@ -12,9 +12,10 @@ function weeksOf(dates) {
 }
 
 export function MonthSheet({ team, plan, dates, mName, dayNotes, season, draft }) {
+  const year = dates.length ? dates[0].getFullYear() : "";
   return (
     <div className="sheet-doc">
-      <div className="sheet-title"><b>Planning Handiplage · {mName} 2026</b><span>{dates.length} jours · {team.length} personnes{draft ? " · PROVISOIRE" : ""}</span></div>
+      <div className="sheet-title"><b>Planning Handiplage · {mName} {year}</b><span>{dates.length} jours · {team.length} personnes{draft ? " · PROVISOIRE" : ""}</span></div>
       <table className="sheet">
         {/* Largeurs fixes : la grille tient exactement sur une feuille A4 paysage */}
         <colgroup><col className="c-n" />{dates.map((_, i) => <col key={i} />)}<col className="c-t" /></colgroup>
@@ -43,9 +44,10 @@ export function MonthSheet({ team, plan, dates, mName, dayNotes, season, draft }
 }
 
 function WeekPoster({ team, plan, dates, mName, dayNotes }) {
+  const year = dates.length ? dates[0].getFullYear() : "";
   return (
     <div className="poster-doc">
-      <div className="poster-title">PLANNING HANDIPLAGE · {mName.toUpperCase()} 2026</div>
+      <div className="poster-title">PLANNING HANDIPLAGE · {mName.toUpperCase()} {year}</div>
       <div className="poster-legend">{[...WORK, ...OFF].map((k) => <span key={k}><Shift t={k} size="xs" />{SHIFTS[k].label}{SHIFTS[k].time ? ` ${SHIFTS[k].time}` : ""}</span>)}<span><span className="pc hs" data-t="CP">CP</span>heures sup</span><span><b>Prés.</b> personnes présentes à l’heure</span></div>
       {weeksOf(dates).map((week, wi) => (
         <div className="poster-week" key={wi} style={{ "--n": team.length }}>
@@ -77,7 +79,8 @@ function WeekPoster({ team, plan, dates, mName, dayNotes }) {
   );
 }
 
-export default function Export({ team, plan, dates, mName, dayNotes, season, archived, generate, exportJSON, importJSON }) {
+export default function Export({ team, plan, dates, mName, dayNotes, season, archived, state, generate, setPage }) {
+  const provisoire = state === "brouillon";
   const [doc, setDoc] = useState("month");
   if (!plan) return <><PageHead title={`Exporter ${mName.toLowerCase()}`} /><NoPlan month={mName} onGenerate={generate} /></>;
   const DOCS = [
@@ -96,20 +99,14 @@ export default function Export({ team, plan, dates, mName, dayNotes, season, arc
             </button>
           ))}
           <Panel title="Imprimer">
-            {!archived && <div className="note warn"><AlertTriangle size={16} /><span>{mName} n’est pas encore validé : le document portera la mention « provisoire ».</span></div>}
+            {provisoire && <div className="note warn"><AlertTriangle size={16} /><span>{mName} n’est pas encore publié : le document portera la mention « provisoire ».</span></div>}
             <div className="note"><Info size={16} /><span>Dans la fenêtre d’impression : <b>Enregistrer au format PDF</b>, orientation <b>Paysage</b>, marges par défaut. Les couleurs sont conservées.</span></div>
             <button className="btn btn-primary" onClick={print}><Printer size={17} />Imprimer ou enregistrer en PDF</button>
           </Panel>
-          <Panel title="Sauvegarde de la saison" right={<Database size={15} className="muted" />}>
-            <p className="hint" style={{ marginTop: 0 }}>Le site enregistre tout seul en ligne. Ce fichier sert de copie de sécurité ou à transférer la saison.</p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button className="btn btn-ghost btn-sm" onClick={exportJSON}><Download size={15} />Télécharger (.json)</button>
-              <label className="btn btn-ghost btn-sm"><Upload size={15} />Importer…<input type="file" accept="application/json" hidden onChange={importJSON} /></label>
-            </div>
-          </Panel>
+          <p className="hint">Les sauvegardes de la saison (télécharger, importer) sont dans <button className="btn btn-quiet btn-sm" style={{ padding: 0 }} onClick={() => setPage("reglages")}>Réglages</button>.</p>
         </div>
         <div className="preview" aria-label="Aperçu du document">
-          <div className={`print-doc${doc === "month" ? " active" : ""}`} data-doc="month" hidden={doc !== "month"}><MonthSheet {...{ team, plan, dates, mName, dayNotes, season }} draft={!archived} /></div>
+          <div className={`print-doc${doc === "month" ? " active" : ""}`} data-doc="month" hidden={doc !== "month"}><MonthSheet {...{ team, plan, dates, mName, dayNotes, season }} draft={provisoire} /></div>
           <div className={`print-doc${doc === "poster" ? " active" : ""}`} data-doc="poster" hidden={doc !== "poster"}><WeekPoster {...{ team, plan, dates, mName, dayNotes }} /></div>
         </div>
       </div>

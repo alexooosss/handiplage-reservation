@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { UserPlus, Mail, Phone, FileText, Check, X, Printer, Settings, Shirt, ClipboardList, AlertTriangle, CheckCircle2, ExternalLink, Loader2, ChevronRight } from "lucide-react";
 import { supabase, RESERVATION_URL } from "../supabase.js";
-import { monthName, pkey, uid } from "../data.js";
+import { monthName, pkey, uid, findPerson } from "../data.js";
 import { PageHead, Panel } from "../ui.jsx";
 import VisionneuseDoc, { genreFichier } from "./VisionneuseDoc.jsx";
 
@@ -26,9 +26,10 @@ const formationPsc1 = (r) => {
 };
 
 // Mois de la saison où la personne figure dans l'équipe du planning
+// La personne est retrouvée par son compte (identifiant fixe) ; le nom ne sert que pour une fiche pas encore reliée
+const fichePersonne = (equipe, r) => findPerson(equipe, r.user_id, pkey({ first: r.prenom.trim(), last: r.nom.trim() }));
 const moisDansEquipe = (r, months, monthTeams) => {
-  const cle = pkey({ first: r.prenom.trim(), last: r.nom.trim() });
-  return months.filter((m) => (monthTeams[m] || []).some((p) => pkey(p) === cle));
+  return months.filter((m) => !!fichePersonne(monthTeams[m], r));
 };
 
 // Avancement d'un dossier, d'après son statut et ses documents
@@ -58,7 +59,7 @@ async function renvoyerInvitation(r, say) {
     : `Nouvelle invitation envoyée à ${r.email}.`);
 }
 
-export default function Recrutement({ months, monthTeams, setMonthTeams, archives = [], say }) {
+export default function Recrutement({ months, monthTeams, setMonthTeams, archives = [], say, chargerComptes }) {
   const [recrues, setRecrues] = useState(null);
   const [docs, setDocs] = useState([]);
   const [config, setConfig] = useState(null);
@@ -99,7 +100,7 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
 
       {ouvert && recrues && (
         <Fiche key={ouvert} r={recrues.find((x) => x.id === ouvert)} docs={docs.filter((d) => d.recrue_id === ouvert)} config={config || {}}
-          months={months} archives={archives} monthTeams={monthTeams} setMonthTeams={setMonthTeams} say={say} recharger={charger} fermer={() => setOuvert(null)} />
+          months={months} archives={archives} monthTeams={monthTeams} setMonthTeams={setMonthTeams} say={say} recharger={charger} chargerComptes={chargerComptes} fermer={() => setOuvert(null)} />
       )}
     </>
   );
@@ -201,7 +202,7 @@ function Inviter({ months, say, apres }) {
 }
 
 /* ---------- Fiche d'une recrue ---------- */
-function Fiche({ r, docs, config, months = [], archives = [], monthTeams, setMonthTeams, say, recharger, fermer }) {
+function Fiche({ r, docs, config, months = [], archives = [], monthTeams, setMonthTeams, say, recharger, chargerComptes, fermer }) {
   const [motifs, setMotifs] = useState({});
   const [admin, setAdmin] = useState({ visite_medicale: r?.visite_medicale || "", formation_handiplagiste: !!r?.formation_handiplagiste, formation_psc1: !!r?.formation_psc1, note_interne: r?.note_interne || "" });
   const [occupe, setOccupe] = useState(false);
@@ -246,25 +247,28 @@ function Fiche({ r, docs, config, months = [], archives = [], monthTeams, setMon
     if (error) { setOccupe(false); say(`Validation impossible : ${error.message}`); return; }
     setMonthTeams((mt) => {
       const next = { ...mt };
-      r.mois.forEach((m) => {
+      r.mois.filter((m) => !archives.some((x) => x.mk === m)).forEach((m) => {
         const equipe = next[m] || [];
-        if (!equipe.some((p) => pkey(p) === cle)) next[m] = [...equipe, { id: uid(), ...personne, role: r.fonction, restDay: 2 }];
+        const deja = fichePersonne(equipe, r);
+        next[m] = deja ? equipe.map((p) => (p === deja ? { ...p, uid: r.user_id || p.uid } : p))
+          : [...equipe, { id: uid(), uid: r.user_id || null, ...personne, role: r.fonction, restDay: 2 }];
       });
       return next;
     });
     setOccupe(false);
     await recharger();
+    chargerComptes?.();
     say(`${r.prenom} rejoint l’équipe (${r.mois.map(monthName).join(", ")}) et peut se connecter à son planning.`);
   };
 
   // Ajouter / retirer la personne de l'équipe d'un mois (même fiche que la page Équipe)
   const basculerEquipe = (m, ajouter) => {
     const personne = { first: r.prenom.trim(), last: r.nom.trim() };
-    const cle = pkey(personne);
     setMonthTeams((mt) => {
       const equipe = mt[m] || [];
-      if (ajouter) return equipe.some((p) => pkey(p) === cle) ? mt : { ...mt, [m]: [...equipe, { id: uid(), ...personne, role: r.fonction, restDay: 2 }] };
-      return { ...mt, [m]: equipe.filter((p) => pkey(p) !== cle) };
+      const fiche = fichePersonne(equipe, r);
+      if (ajouter) return fiche ? mt : { ...mt, [m]: [...equipe, { id: uid(), uid: r.user_id || null, ...personne, role: r.fonction, restDay: 2 }] };
+      return { ...mt, [m]: equipe.filter((p) => p !== fiche) };
     });
     say(ajouter ? `${r.prenom} ajouté·e à l’équipe de ${monthName(m).toLowerCase()}. Pensez à générer ou ajuster le planning du mois.`
                 : `${r.prenom} retiré·e de l’équipe de ${monthName(m).toLowerCase()}.`);
@@ -355,7 +359,7 @@ function Fiche({ r, docs, config, months = [], archives = [], monthTeams, setMon
               <p className="hint" style={{ marginBottom: 8 }}>Cochez les mois où {r.prenom} doit apparaître dans le planning ({FONCTIONS[r.fonction].toLowerCase()}). Le jour de repos se règle ensuite dans la page Équipe.</p>
               <div className="rec-equipes">
                 {months.map((m) => {
-                  const dedans = (monthTeams[m] || []).some((p) => pkey(p) === pkey({ first: r.prenom.trim(), last: r.nom.trim() }));
+                  const dedans = !!fichePersonne(monthTeams[m], r);
                   const fige = archives.some((x) => x.mk === m);
                   return (
                     <label key={m} className={`rec-equipe${dedans ? " on" : ""}${fige ? " fige" : ""}`}>

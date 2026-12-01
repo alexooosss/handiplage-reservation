@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { AlertTriangle, ArrowRight, ArrowLeftRight, CalendarDays, CheckCircle2, Inbox, Lock, Plus, Wand2, X, Archive, Flag } from "lucide-react";
+import { AlertTriangle, ArrowRight, ArrowLeftRight, CalendarDays, CheckCircle2, Inbox, Lock, Plus, Wand2, X, Archive, Flag, Send, Undo2, History } from "lucide-react";
 import { SHIFTS, WORK, OFF, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM } from "../data.js";
 import { Shift, Avatar, PersonName, RoleDot, PageHead, Legend, NoPlan, Stepper, Cov } from "../ui.jsx";
 
@@ -18,7 +18,7 @@ export function swapInfo(plan, id, d) {
 }
 
 export default function Planning(p) {
-  const { team, plan, dates, mk, mName, season, sel, setSel, dayNotes, setDayNotes, happenings, pending, setPage, generate, archived, validate, today } = p;
+  const { team, plan, dates, mk, mName, season, sel, setSel, dayNotes, setDayNotes, happenings, pending, setPage, generate, archived, today, state, published, ended, askConfirm } = p;
   const [filter, setFilter] = useState("all");
   const [noteEdit, setNoteEdit] = useState(null);
   // Échap ferme le panneau de détail
@@ -37,11 +37,12 @@ export default function Planning(p) {
 
   return (
     <>
-      <PageHead title={`Planning ${deM(mName)}`} sub={`${dates[0].getDate()} → ${dates[dates.length - 1].getDate()} ${mName.toLowerCase()} · ${dates.length} jours d’ouverture · ${team.length} personnes · ${archived ? `validé le ${archived.validatedAt}` : "brouillon, non validé"}`}>
+      <PageHead title={`Planning ${deM(mName)}`} sub={`${dates[0].getDate()} → ${dates[dates.length - 1].getDate()} ${mName.toLowerCase()} · ${dates.length} jours d’ouverture · ${team.length} ${team.length > 1 ? "personnes" : "personne"} · ${archived ? `clôturé le ${archived.validatedAt}` : state === "publie" ? `publié le ${published.at}` : "brouillon, invisible pour l’équipe"}`}>
         <div className="seg" role="group" aria-label="Filtrer l’équipe">
           {[["all", "Tous"], ["chef", "Chef·fes"], ["agent", "Handiplagistes"], ["adm", "Administratif"]].map(([k, l]) => <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}
         </div>
-        <button className="btn btn-ghost btn-sm" onClick={generate}><Wand2 size={15} />Régénérer</button>
+        {state === "brouillon" && <button className="btn btn-ghost btn-sm" onClick={generate}><Wand2 size={15} />Régénérer</button>}
+        {state === "publie" && <button className="btn btn-ghost btn-sm" onClick={() => askConfirm("unpublish")}><Undo2 size={15} />Repasser en brouillon</button>}
       </PageHead>
 
       <div className="todo" aria-label="À traiter">
@@ -50,7 +51,10 @@ export default function Planning(p) {
           : <span className="todo-item ok"><CheckCircle2 size={16} />Toutes les demi-journées ont au moins {season.minHalf} personnes</span>}
         {pending.length > 0 && <button className="todo-item magenta" onClick={() => setPage("demandes")}><Inbox size={16} />{pending.length} demande{pending.length > 1 ? "s" : ""} d’agents en attente<ArrowRight size={15} className="arrow" /></button>}
         <span className={`todo-item ${chefsAlone ? "warn" : "ok"}`}>{chefsAlone ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}{chefsAlone ? `${chefsAlone} jour(s) avec les 2 chef·fes sur la même demi-journée` : "Les 2 chef·fes ne sont jamais seul·es sur la même demi-journée"}</span>
-        {!archived && <button className="todo-item neutral" onClick={validate}><Archive size={16} />Valider {mName.toLowerCase()} pour l’archiver et le publier<ArrowRight size={15} className="arrow" /></button>}
+        {state === "brouillon" && !ended && <button className="todo-item neutral" onClick={() => askConfirm("publish")}><Send size={16} />Publier {mName.toLowerCase()} pour que l’équipe le voie<ArrowRight size={15} className="arrow" /></button>}
+        {state === "publie" && !ended && <button className="todo-item neutral" onClick={() => setPage("historique")}><History size={16} />Publié : chaque modification est notée au journal (qui, quand)<ArrowRight size={15} className="arrow" /></button>}
+        {state !== "cloture" && ended && <button className="todo-item neutral" onClick={() => askConfirm("close")}><Archive size={16} />{mName} est terminé : clôturez-le pour le figer et l’envoyer à la paie<ArrowRight size={15} className="arrow" /></button>}
+        {state === "cloture" && <span className="todo-item ok"><Lock size={16} />Clôturé le {archived.validatedAt} : lecture seule</span>}
       </div>
 
       <div className={`plan-wrap${sel ? " open" : ""}`}>

@@ -425,3 +425,13 @@ label.nav-item { cursor: pointer; }
 .rec-equipe small { font-weight: 600; font-size: 11.5px; color: var(--ink-3); }
 .rec-equipe input { width: 18px; height: 18px; accent-color: var(--brand); }
 .rec-equipe:focus-within { outline: 3px solid var(--brand); outline-offset: 2px; }
+
+/* ── Lot 1 : étapes des mois, présence, comptes reliés, Réglages ── */
+.mdot.pub { background: var(--brand); }
+.presence { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.presence-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); background: var(--sunk); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+.presence-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.compte-lie { display: inline-flex; align-items: center; gap: 4px; }
+.compte-select { min-height: 34px; padding: 4px 8px; font-size: 13px; max-width: 230px; }
+.reglages { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
+.chip.brand { background: var(--brand-soft); color: var(--brand); }

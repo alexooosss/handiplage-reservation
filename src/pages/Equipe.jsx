@@ -1,35 +1,18 @@
 import React, { useState, useEffect } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, Copy, KeyRound, Trash2, UserPlus, Wand2 } from "lucide-react";
-import { WD_FULL, monthDates, pkey, newAgent, deM, monthName, validDay, fixSeason } from "../data.js";
+import { AlertCircle, AlertTriangle, CheckCircle2, Copy, KeyRound, Trash2, Unlink, UserPlus, Wand2 } from "lucide-react";
+import { WD_FULL, pkey, newAgent, deM, monthName } from "../data.js";
 import { badgeStatus } from "./Badges.jsx";
-import { PageHead, Panel, Stepper, Field, RoleDot } from "../ui.jsx";
-import { supabase } from "../supabase.js";
+import { PageHead, Panel, RoleDot } from "../ui.jsx";
 
-export default function Equipe({ team, setTeam, mk, mName, months, season, setSeason, plan, generate, generateAll, copyPrev, badges, setPage, say }) {
-  // Comptes : depuis la fusion, un handiplagiste a un compte quand son dossier de recrutement est validé
-  const [accounts, setAccounts] = useState(null);
-  useEffect(() => {
-    let actif = true;
-    supabase.from("recrues").select("prenom, nom, email").eq("statut", "valide").then(({ data, error }) => {
-      if (actif) setAccounts(error ? null : (data || []).map((r) => ({ pkey: pkey({ first: r.prenom.trim(), last: r.nom.trim() }), id: r.email })));
-    });
-    return () => { actif = false; };
-  }, []);
-  // Dates de saison : saisies librement, appliquées seulement quand elles sont complètes et valides
-  const [draft, setDraft] = useState({ open: season.open, close: season.close });
-  useEffect(() => setDraft({ open: season.open, close: season.close }), [season.open, season.close]);
-  const editDate = (k, v) => {
-    const next = { ...draft, [k]: v };
-    setDraft(next);
-    if (!validDay(next.open) || !validDay(next.close)) return;
-    if (k === "close" && next.close < next.open) return;
-    setSeason(fixSeason({ ...season, ...next }));
-  };
-  const draftBad = !validDay(draft.open) || !validDay(draft.close) || draft.close < draft.open;
+export default function Equipe({ team, setTeam, mk, mName, months, season, plan, generate, generateAll, copyPrev, badges, setPage, say, comptes, state }) {
+  // Comptes : une fiche est reliée à un compte (dossier de recrutement validé) par son identifiant fixe.
+  // Corriger l'orthographe d'un nom ne coupe donc plus l'accès de la personne à son planning.
+  const accounts = comptes;
+  const compteDe = (a) => (a.uid && accounts ? accounts.find((c) => c.uid === a.uid) : null);
+  const libres = accounts ? accounts.filter((c) => !team.some((a) => a.uid === c.uid)) : [];
   const upd = (id, patch) => setTeam((t) => t.map((a) => (a.id === id ? { ...a, ...patch } : a)));
   const chefs = team.filter((a) => a.role === "chef");
-  const dates = monthDates(mk, season.open, season.close);
-  const noAccount = accounts ? team.filter((a) => !accounts.some((c) => c.pkey === pkey(a))) : [];
+  const noAccount = accounts ? team.filter((a) => !a.uid) : [];
   const sameRest = chefs.length === 2 && chefs[0].restDay === chefs[1].restDay;
   const checks = [
     [chefs.length === 2 ? "ok" : "danger", chefs.length === 2 ? "2 chef·fes d’équipe" : `${chefs.length} chef·fe(s) d’équipe : il en faut 2`],
@@ -43,34 +26,22 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, setSe
 
   return (
     <>
-      <PageHead title={`Équipe ${deM(mName)}`} sub={`Chaque mois a sa propre équipe. Les noms saisis ici alimentent le planning, les comptes agents et les badges.`}>
+      <PageHead title={`Équipe ${deM(mName)}`} sub={`Chaque mois a sa propre équipe. Les noms saisis ici alimentent le planning et les badges ; chaque fiche est reliée au compte de la personne (colonne Compte).`}>
         {idx > 0 && <button className="btn btn-ghost btn-sm" onClick={copyPrev}><Copy size={15} />Copier l’équipe {months[idx - 1] && deM(monthName(months[idx - 1]))}</button>}
         <button className="btn btn-ghost btn-sm" onClick={() => setTeam((t) => [...t, newAgent()])}><UserPlus size={15} />Ajouter une personne</button>
       </PageHead>
 
       <div className="split">
         <div className="stack">
-          <Panel title="Saison">
-            <div className="form-row">
-              <Field label="Ouverture"><input className="input" type="date" value={draft.open} onChange={(e) => editDate("open", e.target.value)} onBlur={() => setDraft({ open: season.open, close: season.close })} /></Field>
-              <Field label="Fermeture"><input className="input" type="date" value={draft.close} onChange={(e) => editDate("close", e.target.value)} onBlur={() => setDraft({ open: season.open, close: season.close })} /></Field>
-            </div>
-            {draftBad && <p className="hint" style={{ color: "var(--danger)" }}>Date incomplète ou fermeture avant l’ouverture : la saison reste du {season.open.split("-").reverse().join("/")} au {season.close.split("-").reverse().join("/")}.</p>}
-            <p className="hint">Un mois est créé pour chaque mois de la saison : {months.length} mois, {dates.length} jours d’ouverture en {mName.toLowerCase()}.</p>
-            <div className="stack" style={{ gap: 12 }}>
-              <Field label="Minimum par demi-journée" hint="Planning, alertes rouges"><Stepper value={season.minHalf} min={1} max={12} onChange={(v) => setSeason({ ...season, minHalf: v })} format={(v) => `${v} pers.`} label="Minimum par demi-journée" /></Field>
-              <Field label="Seuil horaire" hint="Écran Couverture"><Stepper value={season.minEffectif} min={1} max={12} onChange={(v) => setSeason({ ...season, minEffectif: v })} format={(v) => `${v} pers.`} label="Seuil horaire" /></Field>
-            </div>
-          </Panel>
-
           <Panel title="Avant de générer" flush>
             <div className="panel-body" style={{ paddingTop: 10, paddingBottom: 10, gap: 0 }}>
               {checks.map(([k, t], i) => { const I = Ico[k]; return <div key={i} className={`check ${k}`}><I size={17} />{t}</div>; })}
             </div>
             <div className="panel-body" style={{ borderTop: "1px solid var(--line)", gap: 8 }}>
-              <button className="btn btn-primary" onClick={generate}><Wand2 size={17} />{plan ? "Régénérer" : "Générer"} {mName.toLowerCase()}</button>
-              <button className="btn btn-ghost" onClick={generateAll}>Générer toute la saison</button>
-              {plan && <p className="hint">Régénérer remplace les modifications manuelles {deM(mName)}. Les mois validés ne sont pas touchés.</p>}
+              {(state === "vide" || state === "brouillon") && <button className="btn btn-primary" onClick={generate}><Wand2 size={17} />{plan ? "Régénérer" : "Générer"} {mName.toLowerCase()}</button>}
+              {state === "publie" && <p className="hint" style={{ marginTop: 0 }}>{mName} est publié : il se modifie case par case dans Planning.</p>}
+              <button className="btn btn-ghost" onClick={generateAll}>Générer les brouillons de la saison</button>
+              <p className="hint">Régénérer un brouillon remplace ses modifications faites à la main (une confirmation est demandée). Les mois publiés et clôturés ne sont jamais régénérés. Dates de saison et minimums : <button className="btn btn-quiet btn-sm" style={{ padding: 0 }} onClick={() => setPage("reglages")}>Réglages</button>.</p>
             </div>
           </Panel>
 
@@ -86,13 +57,13 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, setSe
           </Panel>
         </div>
 
-        <Panel title={`${team.length} personnes`} right={<span className="muted small">Les modifications s’appliquent à {mName.toLowerCase()} uniquement</span>} flush>
+        <Panel title={`${team.length} ${team.length > 1 ? "personnes" : "personne"}`} right={<span className="muted small">Les modifications s’appliquent à {mName.toLowerCase()} uniquement</span>} flush>
           <div style={{ overflowX: "auto" }}>
             <table className="data m-team">
               <thead><tr><th>Prénom · Nom</th><th>Fonction</th><th>Repos</th><th>Compte</th><th>Badge</th><th className="r"><span className="sr">Actions</span></th></tr></thead>
               <tbody>
                 {team.map((a) => {
-                  const acc = accounts ? accounts.find((c) => c.pkey === pkey(a)) : undefined; const bs = badgeStatus(a, badges);
+                  const acc = compteDe(a); const bs = badgeStatus(a, badges);
                   return (
                     <tr key={a.id}>
                       <td>
@@ -114,7 +85,15 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, setSe
                           </select>
                         ) : <span className="muted small">{a.role === "adm" ? "mer. et jeu." : "tous les 6 j"}</span>}
                       </td>
-                      <td>{accounts === null ? <span className="muted small">…</span> : acc ? <span className="chip ok" title={`Se connecte avec : ${acc.id}`}><KeyRound size={12} />{acc.id}</span> : <button className="btn btn-quiet btn-sm" style={{ padding: 0 }} onClick={() => setPage("recrutement")} title="Inviter cette personne depuis la page Recrutement"><span className="chip warn">aucun</span></button>}</td>
+                      <td>{accounts === null ? <span className="muted small">…</span>
+                        : acc ? <span className="compte-lie"><span className="chip ok" title={`Se connecte avec : ${acc.email}`}><KeyRound size={12} />{acc.email}</span><button className="icon-btn" title="Délier ce compte" aria-label={`Délier le compte de ${a.first}`} onClick={() => upd(a.id, { uid: null })}><Unlink size={14} /></button></span>
+                        : a.uid ? <span className="chip neutral" title="Compte relié (dossier non visible)"><KeyRound size={12} />relié</span>
+                        : <select className="select compte-select" value="" aria-label={`Relier ${a.first || "cette personne"} à un compte`}
+                            onChange={(e) => { if (e.target.value === "__inviter") { setPage("recrutement"); return; } const c = accounts.find((x) => x.uid === e.target.value); if (c) { upd(a.id, { uid: c.uid }); say(`${a.first || "La fiche"} est reliée au compte ${c.email}.`); } }}>
+                            <option value="">Aucun compte : relier…</option>
+                            {libres.map((c) => <option key={c.uid} value={c.uid}>{c.name} · {c.email}</option>)}
+                            <option value="__inviter">Inviter depuis Recrutement…</option>
+                          </select>}</td>
                       <td><button className="btn btn-quiet btn-sm" style={{ padding: 0 }} onClick={() => setPage("badges")}>{bs === "ok" ? <span className="chip ok">à jour</span> : bs === "outdated" ? <span className="chip warn">à réimprimer</span> : <span className="chip magenta">à créer</span>}</button></td>
                       <td className="r"><button className="icon-btn" aria-label={`Retirer ${a.first}`} onClick={() => { const before = team; setTeam((t) => t.filter((x) => x.id !== a.id)); say(`${a.first} ${a.last.toUpperCase()} retiré·e de l’équipe ${deM(mName)}.`, () => setTeam(before)); }}><Trash2 size={16} /></button></td>
                     </tr>
