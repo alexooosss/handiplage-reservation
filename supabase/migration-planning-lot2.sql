@@ -125,13 +125,13 @@ BEGIN
     WHERE id = r.user_id;
   END IF;
   IF r.accord_vivier THEN
-    INSERT INTO public.vivier (prenom, nom, email, telephone, postes, saisons)
+    INSERT INTO public.vivier AS v (prenom, nom, email, telephone, postes, saisons)
     VALUES (r.prenom, r.nom, lower(r.email), COALESCE(r.telephone, ''), ARRAY[r.fonction], ARRAY[r.saison])
     ON CONFLICT ((lower(email))) DO UPDATE SET
       prenom = EXCLUDED.prenom, nom = EXCLUDED.nom,
-      telephone = CASE WHEN EXCLUDED.telephone <> '' THEN EXCLUDED.telephone ELSE public.vivier.telephone END,
-      postes = (SELECT array_agg(DISTINCT x) FROM unnest(public.vivier.postes || EXCLUDED.postes) x),
-      saisons = (SELECT array_agg(DISTINCT x ORDER BY x) FROM unnest(public.vivier.saisons || EXCLUDED.saisons) x),
+      telephone = CASE WHEN EXCLUDED.telephone <> '' THEN EXCLUDED.telephone ELSE v.telephone END,
+      postes = (SELECT array_agg(DISTINCT x) FROM unnest(v.postes || EXCLUDED.postes) x),
+      saisons = (SELECT array_agg(DISTINCT x ORDER BY x) FROM unnest(v.saisons || EXCLUDED.saisons) x),
       accord_at = now(),
       relance_statut = NULL, relance_saison = NULL, relance_jeton = NULL;
   END IF;
