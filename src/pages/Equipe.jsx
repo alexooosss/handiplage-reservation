@@ -3,8 +3,18 @@ import { AlertCircle, AlertTriangle, CheckCircle2, Copy, KeyRound, Trash2, UserP
 import { WD_FULL, monthDates, pkey, newAgent, deM, monthName, validDay, fixSeason } from "../data.js";
 import { badgeStatus } from "./Badges.jsx";
 import { PageHead, Panel, Stepper, Field, RoleDot } from "../ui.jsx";
+import { supabase } from "../supabase.js";
 
-export default function Equipe({ team, setTeam, mk, mName, months, season, setSeason, plan, generate, generateAll, copyPrev, accounts, badges, setPage, say }) {
+export default function Equipe({ team, setTeam, mk, mName, months, season, setSeason, plan, generate, generateAll, copyPrev, badges, setPage, say }) {
+  // Comptes : depuis la fusion, un handiplagiste a un compte quand son dossier de recrutement est validé
+  const [accounts, setAccounts] = useState(null);
+  useEffect(() => {
+    let actif = true;
+    supabase.from("recrues").select("prenom, nom, email").eq("statut", "valide").then(({ data, error }) => {
+      if (actif) setAccounts(error ? null : (data || []).map((r) => ({ pkey: pkey({ first: r.prenom.trim(), last: r.nom.trim() }), id: r.email })));
+    });
+    return () => { actif = false; };
+  }, []);
   // Dates de saison : saisies librement, appliquées seulement quand elles sont complètes et valides
   const [draft, setDraft] = useState({ open: season.open, close: season.close });
   useEffect(() => setDraft({ open: season.open, close: season.close }), [season.open, season.close]);
@@ -19,14 +29,14 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, setSe
   const upd = (id, patch) => setTeam((t) => t.map((a) => (a.id === id ? { ...a, ...patch } : a)));
   const chefs = team.filter((a) => a.role === "chef");
   const dates = monthDates(mk, season.open, season.close);
-  const noAccount = team.filter((a) => !accounts.some((c) => c.pkey === pkey(a)));
+  const noAccount = accounts ? team.filter((a) => !accounts.some((c) => c.pkey === pkey(a))) : [];
   const sameRest = chefs.length === 2 && chefs[0].restDay === chefs[1].restDay;
   const checks = [
     [chefs.length === 2 ? "ok" : "danger", chefs.length === 2 ? "2 chef·fes d’équipe" : `${chefs.length} chef·fe(s) d’équipe : il en faut 2`],
     [sameRest ? "warn" : "ok", sameRest ? "Les 2 chef·fes ont le même jour de repos" : `Repos des chef·fes : ${chefs.map((c) => `${c.first} le ${WD_FULL[c.restDay]}`).join(", ")}`],
     [team.filter((a) => a.role === "agent").length >= 6 ? "ok" : "warn", `${team.filter((a) => a.role === "agent").length} handiplagistes, ${team.filter((a) => a.role === "adm").length} administratif`],
     [team.some((a) => !a.first || !a.last) ? "danger" : "ok", team.some((a) => !a.first || !a.last) ? "Une personne n’a pas de prénom ou de nom" : "Tous les noms sont renseignés (planning, comptes et badges)"],
-    [noAccount.length ? "warn" : "ok", noAccount.length ? `${noAccount.length} personne(s) sans compte agent : ne verront pas leur planning` : "Chaque personne a son compte agent"],
+    ...(accounts ? [[noAccount.length ? "warn" : "ok", noAccount.length ? `${noAccount.length} personne(s) sans compte : ne verront pas leur planning (à inviter depuis Recrutement)` : "Chaque personne a son compte"]] : []),
   ];
   const Ico = { ok: CheckCircle2, warn: AlertTriangle, danger: AlertCircle };
   const idx = months.indexOf(mk);
@@ -82,7 +92,7 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, setSe
               <thead><tr><th>Prénom · Nom</th><th>Fonction</th><th>Repos</th><th>Compte</th><th>Badge</th><th className="r"><span className="sr">Actions</span></th></tr></thead>
               <tbody>
                 {team.map((a) => {
-                  const acc = accounts.find((c) => c.pkey === pkey(a)); const bs = badgeStatus(a, badges);
+                  const acc = accounts ? accounts.find((c) => c.pkey === pkey(a)) : undefined; const bs = badgeStatus(a, badges);
                   return (
                     <tr key={a.id}>
                       <td>
@@ -104,7 +114,7 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, setSe
                           </select>
                         ) : <span className="muted small">{a.role === "adm" ? "mer. et jeu." : "tous les 6 j"}</span>}
                       </td>
-                      <td>{acc ? <span className="chip ok" title={`Identifiant : ${acc.id}`}><KeyRound size={12} />{acc.id}</span> : <button className="btn btn-quiet btn-sm" style={{ padding: 0 }} onClick={() => setPage("comptes")}><span className="chip warn">aucun</span></button>}</td>
+                      <td>{accounts === null ? <span className="muted small">…</span> : acc ? <span className="chip ok" title={`Se connecte avec : ${acc.id}`}><KeyRound size={12} />{acc.id}</span> : <button className="btn btn-quiet btn-sm" style={{ padding: 0 }} onClick={() => setPage("recrutement")} title="Inviter cette personne depuis la page Recrutement"><span className="chip warn">aucun</span></button>}</td>
                       <td><button className="btn btn-quiet btn-sm" style={{ padding: 0 }} onClick={() => setPage("badges")}>{bs === "ok" ? <span className="chip ok">à jour</span> : bs === "outdated" ? <span className="chip warn">à réimprimer</span> : <span className="chip magenta">à créer</span>}</button></td>
                       <td className="r"><button className="icon-btn" aria-label={`Retirer ${a.first}`} onClick={() => { const before = team; setTeam((t) => t.filter((x) => x.id !== a.id)); say(`${a.first} ${a.last.toUpperCase()} retiré·e de l’équipe ${deM(mName)}.`, () => setTeam(before)); }}><Trash2 size={16} /></button></td>
                     </tr>
