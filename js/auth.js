@@ -17,6 +17,8 @@ function estResponsable(session) {
 // window.PLANNING_URL permet de la changer (tests en local).
 function urlPlanning() {
   if (typeof window !== 'undefined' && window.PLANNING_URL) return window.PLANNING_URL;
+  // Publié ailleurs que sur GitHub Pages (ex. Vercel) : le Planning reste sur GitHub Pages
+  if (typeof location !== 'undefined' && /\.vercel\.app$/i.test(location.hostname)) return 'https://alexooosss.github.io/Planning-Handiplage/';
   return (typeof location !== 'undefined' ? location.origin : '') + '/Planning-Handiplage/';
 }
 
