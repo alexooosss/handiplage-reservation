@@ -17,7 +17,8 @@ export default function AgentSouhaits({ me, myUid, months, deadlines, souhaits, 
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
   const mien = souhaits.filter((s) => s.de_uid === myUid).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const mois = ouverts.includes(f.mois) ? f.mois : ouverts[0];
-  const borne = mois ? { min: `${mois}-01`, max: `${mois}-31` } : {};
+  // Dates du mois choisi (dernier jour réel : 30 juin, 31 juillet…)
+  const borne = mois ? { min: `${mois}-01`, max: `${mois}-${String(new Date(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)), 0).getDate()).padStart(2, "0")}` } : {};
 
   const envoyer = async () => {
     const t = f.type;

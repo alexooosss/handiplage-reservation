@@ -33,12 +33,17 @@ export default function Vivier({ saison, say, inviter }) {
   // « Souhaitez-vous revenir ? » : un lien personnel par personne, pour la saison à venir
   const demander = async () => {
     const cibles = (liste || []).filter((v) => choix.includes(v.id));
+    let echecs = 0;
     for (const v of cibles) {
+      // Une personne qui a déjà répondu pour cette saison garde sa réponse
+      if (v.relance_saison === saison && v.relance_statut && v.relance_statut !== "en_attente") continue;
       const jeton = v.relance_saison === saison && v.relance_jeton ? v.relance_jeton : crypto.randomUUID();
-      await supabase.from("vivier").update({ relance_statut: "en_attente", relance_saison: saison, relance_jeton: jeton, relance_at: new Date().toISOString(), reponse_at: null }).eq("id", v.id);
+      const { error } = await supabase.from("vivier").update({ relance_statut: "en_attente", relance_saison: saison, relance_jeton: jeton, relance_at: new Date().toISOString(), reponse_at: null }).eq("id", v.id);
+      if (error) echecs++;
     }
     await charger(); setChoix([]);
-    say(`${cibles.length} demande(s) préparée(s). Envoyez-les avec le bouton « Écrire » de chaque ligne (l’envoi automatique arrivera avec les e-mails).`);
+    say(echecs ? `${echecs} demande(s) n’ont pas pu être préparées : vérifiez la connexion internet.`
+      : `Demande(s) préparée(s). Envoyez-les avec le bouton « Écrire » de chaque ligne (l’envoi automatique arrivera avec les e-mails).`);
   };
   const retirer = async (v) => {
     if (!window.confirm(`Retirer ${v.prenom} ${v.nom.toUpperCase()} du vivier ? Ses informations seront supprimées.`)) return;

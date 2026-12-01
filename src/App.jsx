@@ -155,6 +155,7 @@ export default function App() {
 
   // Autres responsables connectés en même temps (et le mois qu'ils regardent)
   const [presents, setPresents] = useState([]);
+  const [presenceOk, setPresenceOk] = useState(false);
   const presence = useRef(null);
   useEffect(() => {
     if (!isResp || !session) return;
@@ -162,8 +163,8 @@ export default function App() {
     ch.on("presence", { event: "sync" }, () => {
       const st = ch.presenceState();
       setPresents(Object.entries(st).filter(([k]) => k !== session.uid).map(([, v]) => v[v.length - 1]).filter(Boolean));
-    }).subscribe((s) => { if (s === "SUBSCRIBED") presence.current = ch; });
-    return () => { presence.current = null; supabase.removeChannel(ch); };
+    }).subscribe((s) => { if (s === "SUBSCRIBED") { presence.current = ch; setPresenceOk(true); } });
+    return () => { presence.current = null; setPresenceOk(false); supabase.removeChannel(ch); };
   }, [isResp, session?.uid]);
 
   // Comptes handiplagistes (dossiers de recrutement validés) : relient une fiche d'équipe à son compte
@@ -275,7 +276,7 @@ export default function App() {
   }, [db?.monthTeams, comptes, isResp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Présence : chacun signale le mois et la page qu'il regarde
-  useEffect(() => { presence.current?.track({ name: session?.name || "", month, page }); }, [month, page, session?.name, presents.length]);
+  useEffect(() => { if (presenceOk) presence.current?.track({ name: session?.name || "", month, page }); }, [month, page, session?.name, presenceOk]);
 
   // Profil : reprend aussi les champs de l'ancien site (photoUrl, darkMode)
   const rawProfile = (session && profiles[session.id]) || {};
@@ -303,7 +304,15 @@ export default function App() {
   const pending = requests.filter((r) => r.status === "pending");
   const say = (msg, undo) => setToast({ msg, undo });
 
-  const setTeam = (u) => setMonthTeams((p) => ({ ...p, [mk]: typeof u === "function" ? u(p[mk] || []) : u }));
+  const setTeam = (u) => {
+    if (state === "publie") {
+      const apres = typeof u === "function" ? u(team) : u;
+      const nom = (a) => `${a.first} ${(a.last || "").toUpperCase()}`.trim() || "Une personne";
+      apres.filter((a) => !team.some((b) => b.id === a.id)).forEach((a) => journal(mk, `${nom(a)} ajouté·e à l’équipe ${deM(mName)}`));
+      team.filter((a) => !apres.some((b) => b.id === a.id)).forEach((a) => journal(mk, `${nom(a)} retiré·e de l’équipe ${deM(mName)}`));
+    }
+    setMonthTeams((p) => ({ ...p, [mk]: typeof u === "function" ? u(p[mk] || []) : u }));
+  };
   const updPlan = (fn) => setPlans((p) => ({ ...p, [mk]: fn(p[mk] || {}) }));
   // Journal : qui a changé quoi et quand (mois publiés, publication, clôture, demandes)
   const journal = (m, text) => setDb((d) => ({ ...d, journal: [...(d.journal || []), { id: uid(), at: Date.now(), by: nomAffiche, mk: m, text }] }));
@@ -605,7 +614,11 @@ export default function App() {
             const CONF = {
               regen: [`Régénérer ${m} ? Les modifications faites à la main seront perdues.`, "Régénérer", () => generate(true)],
               regenAll: ["Régénérer tous les brouillons de la saison ? Les mois publiés et clôturés ne sont pas touchés.", "Régénérer", () => generateAll(true)],
-              publish: [`Publier ${m} ? L’équipe le verra dans son espace.`, "Publier", publish],
+              publish: [`Publier ${m} ? L’équipe le verra dans son espace.${(() => {
+                const ob = plan ? verifierConditions(db.conditions, team, dates, plan, season.minHalf, mk).filter((v) => v.force === "obligatoire").length : 0;
+                const t = [lowCount && `${lowCount} demi-journée(s) sous le minimum`, ob && `${ob} condition(s) obligatoire(s) non respectée(s)`].filter(Boolean);
+                return t.length ? ` Attention : ${t.join(" et ")}.` : "";
+              })()}`, "Publier", publish],
               unpublish: [`Repasser ${m} en brouillon ? L’équipe ne le verra plus.`, "Repasser en brouillon", unpublish],
               close: [`Clôturer ${m} ? Il sera figé pour la paie et ne pourra plus être modifié.`, "Clôturer", close],
             };

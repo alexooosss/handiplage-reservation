@@ -25,7 +25,9 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
   const t = myPlan ? totalsFor(me, dates, plan) : { total: 0, ot: 0 };
   const upcoming = happenings.filter((e) => e.date >= TODAY && e.title).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const other = (h) => (h === "M" ? "AM" : "M");
-  const swapDays = myPlan ? dates.filter((d) => { const c = myPlan[keyOf(d)]; return c && (c.type === "M" || c.type === "AM") && !c.tag; }) : [];
+  // Échanges et congés : seulement pour aujourd'hui et les jours à venir
+  const swapDays = myPlan ? dates.filter((d) => { const c = myPlan[keyOf(d)]; return keyOf(d) >= TODAY && c && (c.type === "M" || c.type === "AM") && !c.tag; }) : [];
+  const leaveDays = myDays.filter((d) => keyOf(d) >= TODAY);
   const partners = swap.date && myPlan ? team.filter((a) => { if (a.id === me.id || a.role !== me.role) return false; const c = plan[a.id]?.[swap.date], mine = myPlan[swap.date]; return c && c.type === other(mine.type) && !c.tag; }) : [];
   const mine = requests.filter((r) => (r.fromUid ? r.fromUid === myUid : !!myKey && r.from === myKey)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   // Les archives sont classées par fiche du mois : on y retrouve la personne par son identité
@@ -140,7 +142,7 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
               <button className="btn btn-primary" disabled={!swap.date || !swap.to} onClick={() => { const t = team.find((a) => a.id === swap.to); submit({ type: "swap", from: myKey, target: pkey(t), targetUid: t.uid || null, date: swap.date, reason: swap.reason }); setSwap({ date: "", to: "", reason: "" }); }}><Send size={15} />Envoyer la demande</button>
             </Panel>
             <Panel title={<><CalendarDays size={15} style={{ verticalAlign: -2 }} /> Demander un congé</>}>
-              <Field label="Jour"><select className="select" value={leave.date} onChange={(e) => setLeave({ ...leave, date: e.target.value })}><option value="">Choisir un jour…</option>{myDays.map((d) => <option key={keyOf(d)} value={keyOf(d)}>{shortDay(d)}</option>)}</select></Field>
+              <Field label="Jour"><select className="select" value={leave.date} onChange={(e) => setLeave({ ...leave, date: e.target.value })}><option value="">Choisir un jour…</option>{leaveDays.map((d) => <option key={keyOf(d)} value={keyOf(d)}>{shortDay(d)}</option>)}</select></Field>
               <Field label="Raison"><input className="input" value={leave.reason} placeholder="ex. rendez-vous médical" onChange={(e) => setLeave({ ...leave, reason: e.target.value })} /></Field>
               <button className="btn btn-primary" disabled={!leave.date || !leave.reason.trim()} onClick={() => { submit({ type: "leave", from: myKey, target: null, date: leave.date, reason: leave.reason }); setLeave({ date: "", reason: "" }); }}><Send size={15} />Envoyer la demande</button>
             </Panel>

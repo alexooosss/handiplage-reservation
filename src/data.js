@@ -211,7 +211,9 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
         const base = team.filter((a) => next[a.id][dk].type === oth);
         let pool = base.filter((a) => !next[a.id][dk].tag);
         if (!pool.length) pool = base;
-        if (R.any) { const strict = pool.filter((a) => peutCompleter(a.id, dk, true)); pool = strict.length ? strict : pool.filter((a) => peutCompleter(a.id, dk, false)); }
+        // Conditions : d'abord ceux qui ne gênent aucune condition, puis aucune obligatoire ; en dernier recours
+        // (personne d'autre), le minimum passe avant : la condition enfreinte est alors signalée
+        if (R.any) { const strict = pool.filter((a) => peutCompleter(a.id, dk, true)); const souple = pool.filter((a) => peutCompleter(a.id, dk, false)); pool = strict.length ? strict : souple.length ? souple : pool; }
         const pick = shuffle(pool).sort((x, y) => wkey(x.id) - wkey(y.id))[0];
         if (!pick) break;
         next[pick.id][dk] = { ...next[pick.id][dk], type: "CP", tag: null, comp: true, compHalf: short, ot: (next[pick.id][dk].ot || 0) + OT_ADD };
@@ -452,6 +454,9 @@ const RULES_VIDES = { days: {}, people: {}, pairs: [], tagRules: [], minDay: {},
 const joursDe = (c, mDates) => mDates.map(keyOf).filter((dk) => (!c.du || dk >= c.du) && (!c.au || dk <= c.au));
 // Conditions qui concernent un mois (celles du mois et celles de toute la saison)
 // (une condition datée concerne les mois que ses dates touchent, même si elle déborde sur le mois suivant)
+// Même contenu, quel que soit l'ordre des champs (après une fusion, l'ordre peut changer)
+const trie = (x) => (Array.isArray(x) ? x.map(trie) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, trie(x[k])])) : x);
+export const memeContenu = (a, b) => JSON.stringify(trie(a)) === JSON.stringify(trie(b));
 export const conditionsDuMois = (conditions, mk) => (conditions || []).filter((c) => (!c.mois || c.mois === mk)
   && (!c.du || (c.du.slice(0, 7) <= mk && (c.au || c.du).slice(0, 7) >= mk)));
 /** Traduit les conditions d'un mois en règles pour le moteur, pour les fiches de l'équipe de ce mois. */
@@ -525,12 +530,29 @@ export function resumeCondition(c) {
 }
 // Demande préalable d'un agent (table planning_souhaits) → condition proposée au responsable
 export const FORCE_PAR_DEFAUT = { absence: "obligatoire", repos: "obligatoire", demi: "obligatoire", pasCoupe: "obligatoire", recurrent: "obligatoire", prefere: "souhaitee", note: "souhaitee" };
+// Paramètres d'une demande préalable : seulement ceux attendus pour son type, vérifiés. La demande vient de
+// l'agent : elle ne doit jamais pouvoir viser une autre personne, changer sa force ou ajouter autre chose.
+const dateOk = (v) => typeof v === "string" && validDay(v);
+function paramsSouhait(s) {
+  const p = s.params && typeof s.params === "object" ? s.params : {};
+  const out = {};
+  if (["absence", "demi", "repos", "pasCoupe"].includes(s.type)) {
+    if (dateOk(p.du)) out.du = p.du;
+    if (dateOk(p.au) && (!out.du || p.au >= out.du)) out.au = p.au; else if (out.du) out.au = out.du;
+  }
+  if (["demi", "prefere"].includes(s.type)) out.half = p.half === "AM" ? "AM" : "M";
+  if (s.type === "recurrent") {
+    out.jours = Array.isArray(p.jours) ? [...new Set(p.jours.map(Number).filter((j) => Number.isInteger(j) && j >= 0 && j <= 6))] : [];
+    out.mode = ["absent", "M", "AM"].includes(p.mode) ? p.mode : "absent";
+  }
+  return out;
+}
 export function conditionDepuisSouhait(s, personne) {
   return {
     type: s.type, force: FORCE_PAR_DEFAUT[s.type] || "obligatoire", mois: s.mois, source: "demande", souhaitId: s.id,
     who: { uid: s.de_uid || personne?.uid || null, key: s.de_pkey || (personne ? pkey(personne) : ""), name: personne ? `${personne.first} ${(personne.last || "").toUpperCase()}` : s.de_nom },
     note: s.type === "note" ? s.motif : s.motif ? `Motif : ${s.motif}` : "",
-    ...(s.params || {}),
+    ...paramsSouhait(s),
   };
 }
 

@@ -81,3 +81,12 @@ t("coupés : au plus 1", [{ id: "c10", type: "coupes", force: "obligatoire", who
   n++; console.log("ok - heures maximum respectées");
 }
 console.log(`\n${n} tests réussis`);
+
+// Sécurité : une demande préalable ne peut pas viser une autre personne, changer sa force ni son type
+{
+  const c = D.conditionDepuisSouhait({ id: "x", type: "absence", mois: "2027-06", de_uid: "U1", de_pkey: "a|b", de_nom: "A B", motif: "",
+    params: { du: "2027-06-20", au: "2027-06-22", who: { uid: "AUTRE" }, force: "souhaitee", type: "effectif", n: 99, mois: null } }, null);
+  assert.equal(c.who.uid, "U1"); assert.equal(c.force, "obligatoire"); assert.equal(c.type, "absence"); assert.equal(c.n, undefined); assert.equal(c.mois, "2027-06");
+  assert.equal(c.du, "2027-06-20"); assert.equal(c.au, "2027-06-22");
+  console.log("ok - demande préalable : paramètres filtrés");
+}

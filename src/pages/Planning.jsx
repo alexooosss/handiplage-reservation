@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { AlertTriangle, ArrowRight, ArrowLeftRight, CalendarDays, CheckCircle2, Inbox, Lock, Plus, Wand2, X, Archive, Flag, Send, Undo2, History } from "lucide-react";
-import { SHIFTS, WORK, OFF, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM, verifierConditions, conditionsDuMois, resumeCondition } from "../data.js";
+import { SHIFTS, WORK, OFF, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM, verifierConditions, conditionsDuMois, resumeCondition, memeContenu } from "../data.js";
 import { Shift, Avatar, PersonName, RoleDot, PageHead, Legend, NoPlan, Stepper, Cov } from "../ui.jsx";
 
 export const halfCounts = (team, plan, d) => {
@@ -144,7 +144,7 @@ function RecapConditions({ conditions = [], generations = {}, mk, mName, ecarts,
   const gen = generations[mk];
   const avant = gen?.conditions || [];
   const parId = Object.fromEntries(avant.map((c) => [c.id, c]));
-  const etat = (c) => (!gen ? null : !parId[c.id] ? "ajoutée depuis la génération" : JSON.stringify(parId[c.id]) !== JSON.stringify(c) ? "modifiée depuis la génération" : null);
+  const etat = (c) => (!gen ? null : !parId[c.id] ? "ajoutée depuis la génération" : !memeContenu(parId[c.id], c) ? "modifiée depuis la génération" : null);
   const supprimees = avant.filter((c) => !actuelles.some((x) => x.id === c.id));
   const changements = actuelles.filter((c) => etat(c)).length + supprimees.length;
   if (!actuelles.length && !supprimees.length) return null;
