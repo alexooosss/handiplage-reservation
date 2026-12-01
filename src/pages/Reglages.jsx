@@ -3,11 +3,11 @@ import { CalendarRange, Database, Download, Upload, UserPlus, AlertTriangle, Spa
 import { validDay, fixSeason, monthDates, monthName, monthState, STATE_LABEL, frDate } from "../data.js";
 import { PageHead, Panel, Stepper, Field } from "../ui.jsx";
 import { EmailsEtConservation, SauvegardesAuto } from "./ReglagesServeur.jsx";
+import { TempsDeTravail, TypesAbsence } from "./ReglagesTemps.jsx";
 
-/* Réglages (responsables) : tout ce qui se règle une fois et sert partout.
-   Les prochains lots y ajouteront les limites d'heures, les types d'absence, les durées de conservation,
-   l'adresse d'envoi des e-mails et les dates limites des demandes. */
-export default function Reglages({ season, setSeason, months, exportJSON, importJSON, setPage, nouvelleSaison, plans, archives, monthTeams, publishedAll, restaurerDonnees, say }) {
+/* Réglages (responsables) : tout ce qui se règle une fois et sert partout (saison, temps de travail,
+   types d'absence, sauvegardes, e-mails, conservation, nouvelle saison). */
+export default function Reglages({ season, setSeason, months, exportJSON, importJSON, setPage, nouvelleSaison, plans, archives, monthTeams, publishedAll, restaurerDonnees, say, regles, setRegles }) {
   // Dates de saison : saisies librement, appliquées seulement quand elles sont complètes et valides
   const [draft, setDraft] = useState({ open: season.open, close: season.close });
   useEffect(() => setDraft({ open: season.open, close: season.close }), [season.open, season.close]);
@@ -44,6 +44,9 @@ export default function Reglages({ season, setSeason, months, exportJSON, import
             <Field label="Seuil horaire" hint="Écran Couverture"><Stepper value={season.minEffectif} min={1} max={12} onChange={(v) => setSeason({ ...season, minEffectif: v })} format={(v) => `${v} pers.`} label="Seuil horaire" /></Field>
           </div>
         </Panel>
+
+        {regles && <TempsDeTravail regles={regles} setRegles={setRegles} say={say} />}
+        {regles && <TypesAbsence regles={regles} setRegles={setRegles} say={say} />}
 
         <Panel title={<><Database size={16} style={{ verticalAlign: -3 }} /> Sauvegardes</>}>
           <p className="hint" style={{ marginTop: 0 }}>Le site enregistre tout seul en ligne. Une sauvegarde est une copie complète de la saison, à garder en lieu sûr ou à transférer.</p>

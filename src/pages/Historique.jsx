@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Archive, ArrowLeft, CheckCircle2, Download, History } from "lucide-react";
-import { WD, ROLES, parseDate, monthName, fmtH, totalsFor, monthDates, downloadHoursCsv } from "../data.js";
+import { WD, ROLES, parseDate, monthName, fmtH, totalsFor, monthDates, downloadHoursCsv, downloadDetailCsv } from "../data.js";
 import { PageHead, Panel, Shift, PersonName, RoleDot, Legend } from "../ui.jsx";
 
 // Une ligne du journal : date, heure, auteur, texte
@@ -13,7 +13,7 @@ function Journal({ entries }) {
   );
 }
 
-export default function Historique({ archives, months, plans, monthTeams, season, openMonth, say, journal = [], publishedAll = {} }) {
+export default function Historique({ archives, months, plans, monthTeams, season, openMonth, say, journal = [], publishedAll = {}, cells, regles }) {
   const [viewing, setViewing] = useState(null);
   const [filtre, setFiltre] = useState("");
   const journalDe = (mk, arcLog = []) => [...journal.filter((l) => l.mk === mk), ...arcLog].sort((a, b) => b.at - a.at);
@@ -29,7 +29,8 @@ export default function Historique({ archives, months, plans, monthTeams, season
     return (
       <>
         <PageHead title={`${monthName(arc.mk)} ${arc.mk.slice(0, 4)}`} sub={`${arc.draft ? "Brouillon, jamais validé" : `Version validée le ${arc.validatedAt}`} · ${team.length} personnes · lecture seule`}>
-          <button className="btn btn-ghost btn-sm" onClick={() => { downloadHoursCsv(team, dts, arc.snapshot, arc.mk); say("Décompte des heures téléchargé (.csv), à ouvrir dans Excel."); }}><Download size={15} />Exporter pour la paie (.csv)</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => { downloadHoursCsv(team, dts, arc.snapshot, arc.mk, cells, regles); say("Décompte des heures téléchargé (.csv), à ouvrir dans Excel."); }}><Download size={15} />Décompte pour la paie (.csv)</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => { downloadDetailCsv(team, dts, arc.snapshot, arc.mk, cells, regles); say("Détail par jour téléchargé (.csv), à ouvrir dans Excel."); }}><Download size={15} />Détail par jour (.csv)</button>
           <button className="btn btn-ghost btn-sm" onClick={() => setViewing(null)}><ArrowLeft size={15} />Tous les mois</button>
         </PageHead>
         <div className="grid-scroll" style={{ maxHeight: "none" }}>

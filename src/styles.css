@@ -230,6 +230,14 @@ h1, h2, h3, p { margin: 0; }
 .shift[data-t="R"] { background: var(--s-R); color: var(--s-R-ink); }
 .shift[data-t="RC"] { background: var(--s-RC); color: var(--s-RC-ink); }
 .shift[data-t="IN"] { background: var(--s-IN); color: var(--s-IN-ink); }
+/* Types d'absence réglables : couleur commune (type ajouté), et couleurs propres des types par défaut */
+.shift[data-abs] { background: oklch(90% 0.03 300); color: oklch(30% 0.08 300); box-shadow: inset 0 0 0 1.5px oklch(70% 0.06 300); }
+.shift[data-t="MAL"] { background: oklch(91% 0.05 20); color: oklch(36% 0.12 25); box-shadow: inset 0 0 0 1.5px oklch(75% 0.08 20); }
+.shift[data-t="ANJ"] { background: oklch(88% 0.08 30); color: oklch(32% 0.13 30); box-shadow: inset 0 0 0 1.5px oklch(62% 0.16 30); }
+.shift[data-t="FOR"] { background: oklch(91% 0.05 285); color: oklch(34% 0.13 285); box-shadow: inset 0 0 0 1.5px oklch(74% 0.08 285); }
+.shift[data-t="CG"] { background: oklch(92% 0.05 190); color: oklch(34% 0.08 200); box-shadow: inset 0 0 0 1.5px oklch(74% 0.07 195); }
+/* Case qui dépasse un seuil de temps de travail (avertissement) */
+td.cell.alerte-temps .cell-btn { box-shadow: inset 0 -3px 0 var(--warn); }
 
 .role-dot { width: 9px; height: 9px; border-radius: 3px; flex: none; display: inline-block; }
 .role-dot.chef { background: oklch(43% 0.2 274); }

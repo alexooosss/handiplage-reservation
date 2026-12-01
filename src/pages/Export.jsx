@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Printer, Info, AlertTriangle, LayoutGrid, CalendarRange } from "lucide-react";
-import { SHIFTS, WORK, OFF, HOURS, WD, WD_FULL, keyOf, fmtH, totalsFor } from "../data.js";
+import { SHIFTS, WORK, OFF, OFF_ACTIFS, HOURS, WD, WD_FULL, keyOf, fmtH, totalsFor } from "../data.js";
 import { PageHead, Panel, NoPlan, Shift, RoleDot, Legend } from "../ui.jsx";
 import { halfCounts } from "./Planning.jsx";
 
@@ -48,7 +48,7 @@ function WeekPoster({ team, plan, dates, mName, dayNotes }) {
   return (
     <div className="poster-doc">
       <div className="poster-title">PLANNING HANDIPLAGE · {mName.toUpperCase()} {year}</div>
-      <div className="poster-legend">{[...WORK, ...OFF].map((k) => <span key={k}><Shift t={k} size="xs" />{SHIFTS[k].label}{SHIFTS[k].time ? ` ${SHIFTS[k].time}` : ""}</span>)}<span><span className="pc hs" data-t="CP">CP</span>heures sup</span><span><b>Prés.</b> personnes présentes à l’heure</span></div>
+      <div className="poster-legend">{[...WORK, ...OFF_ACTIFS].map((k) => <span key={k}><Shift t={k} size="xs" />{SHIFTS[k].label}{SHIFTS[k].time ? ` ${SHIFTS[k].time}` : ""}</span>)}<span><span className="pc hs" data-t="CP">CP</span>heures sup</span><span><b>Prés.</b> personnes présentes à l’heure</span></div>
       {weeksOf(dates).map((week, wi) => (
         <div className="poster-week" key={wi} style={{ "--n": team.length }}>
           {/* Semaine calée du lundi au dimanche : cases vides avant le 1er et après le dernier jour */}

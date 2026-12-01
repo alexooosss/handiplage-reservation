@@ -12,7 +12,8 @@ function Etiquettes({ a, upd }) {
   return <input className="inline-input" style={{ width: 120 }} value={txt} placeholder="ex. PSC1" aria-label={`Étiquettes de ${a.first || "cette personne"}`} title="Séparées par des virgules (ex. PSC1, débutant)" onChange={(e) => setTxt(e.target.value)} onBlur={valider} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />;
 }
 
-export default function Equipe({ team, setTeam, mk, mName, months, season, plan, generate, generateAll, copyPrev, badges, setPage, say, comptes, state }) {
+export default function Equipe({ team, setTeam, mk, mName, months, season, plan, generate, generateAll, copyPrev, badges, setPage, say, comptes, state, regles }) {
+  const contratCommun = regles?.contrat ?? 35;
   // Comptes : une fiche est reliée à un compte (dossier de recrutement validé) par son identifiant fixe.
   // Corriger l'orthographe d'un nom ne coupe donc plus l'accès de la personne à son planning.
   const accounts = comptes;
@@ -68,7 +69,7 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, plan,
         <Panel title={`${team.length} ${team.length > 1 ? "personnes" : "personne"}`} right={<span className="muted small">Les modifications s’appliquent à {mName.toLowerCase()} uniquement</span>} flush>
           <div style={{ overflowX: "auto" }}>
             <table className="data m-team">
-              <thead><tr><th>Prénom · Nom</th><th>Étiquettes</th><th>Fonction</th><th>Repos</th><th>Compte</th><th>Badge</th><th className="r"><span className="sr">Actions</span></th></tr></thead>
+              <thead><tr><th>Prénom · Nom</th><th>Étiquettes</th><th>Fonction</th><th>Repos</th><th title="Heures par semaine prévues au contrat (heures sup au-delà)">Contrat</th><th>Compte</th><th>Badge</th><th className="r"><span className="sr">Actions</span></th></tr></thead>
               <tbody>
                 {team.map((a) => {
                   const acc = compteDe(a); const bs = badgeStatus(a, badges);
@@ -93,6 +94,10 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, plan,
                             {[1, 2, 3, 4, 5, 6, 0].map((d) => <option key={d} value={d}>{WD_FULL[d]}</option>)}
                           </select>
                         ) : <span className="muted small">{a.role === "adm" ? "mer. et jeu." : "tous les 6 j"}</span>}
+                      </td>
+                      <td>
+                        <span className="contrat-cell"><input className="inline-input num" type="number" min={10} max={48} step={0.5} key={a.contrat ?? "commun"} defaultValue={a.contrat ?? ""} placeholder={String(contratCommun)} aria-label={`Contrat de ${a.first || "cette personne"} (heures par semaine)`}
+                          onBlur={(e) => { const v = e.target.value === "" ? null : Number(e.target.value); const ok = v && v >= 10 && v <= 48 ? v : null; if (ok !== (a.contrat ?? null)) upd(a.id, { contrat: ok }); if (v && !ok) say("Contrat entre 10 h et 48 h par semaine : valeur commune gardée."); }} style={{ width: 58 }} /><span className="muted small">h</span></span>
                       </td>
                       <td>{accounts === null ? <span className="muted small">…</span>
                         : acc ? <span className="compte-lie"><span className="chip ok" title={`Se connecte avec : ${acc.email}`}><KeyRound size={12} />{acc.email}</span><button className="icon-btn" title="Délier ce compte" aria-label={`Délier le compte de ${a.first}`} onClick={() => upd(a.id, { uid: null })}><Unlink size={14} /></button></span>

@@ -7,7 +7,8 @@ import { supabase, PLANNING_ID, RESERVATION_URL, modeDepuisSession } from "./sup
 import {
   monthsInSeason, monthDates, monthName, buildPlanning, keyOf, pkey, uid, todayKey, frDate, loadState, emptyState, DATA_VERSION, seasonHours, deM, parseDate, dayLabel, SHIFTS, fmtH,
   monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear,
-  resoudreConditions, verifierConditions, conditionDepuisSouhait, conditionsDuMois, fixSeason } from "./data.js";
+  resoudreConditions, verifierConditions, conditionDepuisSouhait, conditionsDuMois, fixSeason,
+  regles, definirAbsences, cellulesParPersonne } from "./data.js";
 import { Avatar } from "./ui.jsx";
 import Planning from "./pages/Planning.jsx";
 import Equipe from "./pages/Equipe.jsx";
@@ -178,7 +179,7 @@ export default function App() {
   const upd = useCallback((key) => (v) => setDb((d) => ({ ...d, [key]: typeof v === "function" ? v(d[key]) : v })), []);
   const setSeason = upd("season"), setMonthTeams = upd("monthTeams"), setPlans = upd("plans"), setArchives = upd("archives");
   const setHappenings = upd("happenings"), setDayNotes = upd("dayNotes"), setBadges = upd("badges");
-  const setConditions = upd("conditions"), setDeadlines = upd("deadlines");
+  const setConditions = upd("conditions"), setDeadlines = upd("deadlines"), setRegles = upd("regles");
 
   /* ---------- Demandes préalables (indisponibilités, souhaits) : table planning_souhaits ---------- */
   const [souhaits, setSouhaits] = useState([]);
@@ -286,6 +287,11 @@ export default function App() {
   useEffect(() => { try { localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles)); } catch { /* stockage indisponible */ } }, [profiles]);
 
   if (!db) return <div className="loading"><Loader2 size={26} className="spin" /><p>Chargement du planning…</p></div>;
+
+  // Temps de travail : types d'absence (connus de tout le site), contrat, seuils ; cases de toute la saison
+  const R = regles(db);
+  definirAbsences(R.absences);
+  const cells = cellulesParPersonne(db);
 
   // Mois ouvert par défaut : le mois en cours ; hors saison, le dernier mois planifié (ou le premier avant la saison)
   const cur = todayKey().slice(0, 7);
@@ -548,6 +554,7 @@ export default function App() {
     conditions: db.conditions || [], setConditions, generations: db.generations || {},
     ouvrirCondition: (id) => { setCondAOuvrir(id); setPage("conditions"); }, condAOuvrir, setCondAOuvrir, deadlines: db.deadlines || {}, setDeadlines, souhaits, decideSouhait,
     allPeople, monthTeams: db.monthTeams, setMonthTeams, badges: db.badges, setBadges,
+    regles: R, setRegles, cells,
     covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
   };
   const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions }[page];

@@ -1,6 +1,6 @@
 import React from "react";
 import { Minus, Plus, Wand2 } from "lucide-react";
-import { SHIFTS, WORK, OFF, fmtH, deM } from "./data.js";
+import { SHIFTS, WORK, OFF, OFF_ACTIFS, fmtH, deM } from "./data.js";
 
 const AV = ["oklch(90% 0.06 262)", "oklch(91% 0.06 352)", "oklch(91% 0.07 158)", "oklch(92% 0.07 85)", "oklch(91% 0.05 30)"];
 export const avatarBg = (a) => AV[(a.id || a.name || "x").charCodeAt(1) % AV.length];
@@ -9,9 +9,12 @@ export const initials = (a) => ((a.first?.[0] || "") + (a.last?.[0] || "")).toUp
 /** Case horaire : code + repères (v/l veille/lendemain de repos, heures sup, compensation). */
 export function Shift({ c, t, size }) {
   const type = c ? c.type : t;
-  const title = c ? [SHIFTS[type].label, c.tag === "VR" && "veille de repos", c.tag === "LR" && "lendemain de repos", c.comp && "coupé de compensation", c.ot > 0 && `+${fmtH(c.ot)} sup`].filter(Boolean).join(" · ") : SHIFTS[type].label;
+  const s = SHIFTS[type] || { label: type };
+  const title = c ? [s.label, c.tag === "VR" && "veille de repos", c.tag === "LR" && "lendemain de repos", c.comp && "coupé de compensation", c.ot > 0 && `+${fmtH(c.ot)} sup`].filter(Boolean).join(" · ") : s.label;
+  // Types d'absence réglables (maladie, formation…) : couleur propre, ou couleur commune pour un type ajouté
+  const abs = !WORK.includes(type) && !["R", "RC", "IN"].includes(type) ? "" : undefined;
   return (
-    <span className={`shift${size ? " " + size : ""}${c?.comp ? " comp" : ""}`} data-t={type} title={title}>
+    <span className={`shift${size ? " " + size : ""}${c?.comp ? " comp" : ""}`} data-t={type} data-abs={abs} title={title}>
       {type}
       {c?.tag && <span className={`tag ${c.tag}`} aria-hidden="true">{c.tag === "VR" ? "v" : "l"}</span>}
       {c?.ot > 0 && <span className="ot" aria-hidden="true">HS</span>}
@@ -56,7 +59,7 @@ export function Field({ label, hint, children }) {
 export function Legend({ minHalf, extra = true }) {
   return (
     <div className="legend" aria-label="Légende">
-      {[...WORK, ...OFF].map((k) => <span key={k}><Shift t={k} size="sm" /><span>{SHIFTS[k].label}{SHIFTS[k].time && <span className="muted"> · {SHIFTS[k].time}</span>}</span></span>)}
+      {[...WORK, ...OFF_ACTIFS].map((k) => <span key={k}><Shift t={k} size="sm" /><span>{SHIFTS[k].label}{SHIFTS[k].time && <span className="muted"> · {SHIFTS[k].time}</span>}</span></span>)}
       {extra && <>
         <span><span className="mark v">v</span>veille de repos (matin)</span>
         <span><span className="mark l">l</span>lendemain de repos (après-midi)</span>

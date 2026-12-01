@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { AlertTriangle, ArrowRight, ArrowLeftRight, CalendarDays, CheckCircle2, Inbox, Lock, Plus, Wand2, X, Archive, Flag, Send, Undo2, History } from "lucide-react";
-import { SHIFTS, WORK, OFF, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM, verifierConditions, conditionsDuMois, resumeCondition, memeContenu } from "../data.js";
+import { SHIFTS, WORK, OFF, OFF_ACTIFS, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM, verifierConditions, conditionsDuMois, resumeCondition, memeContenu, alertesEquipe } from "../data.js";
 import { Shift, Avatar, PersonName, RoleDot, PageHead, Legend, NoPlan, Stepper, Cov } from "../ui.jsx";
 
 export const halfCounts = (team, plan, d) => {
@@ -34,6 +34,10 @@ export default function Planning(p) {
   const rows = team.filter((a) => filter === "all" || a.role === filter);
   const evByDay = Object.fromEntries(happenings.map((e) => [e.date, e]));
   const ecarts = verifierConditions(p.conditions || [], team, dates, plan, season.minHalf, mk);
+  // Seuils de temps de travail dépassés (avertissement seulement) ; repère sur les cases concernées
+  const alertes = p.regles ? alertesEquipe(team, dates, p.cells || {}, p.regles) : [];
+  const alerteCase = {};
+  alertes.forEach((x) => { if (x.dk) (alerteCase[`${x.a.id}|${x.dk}`] ||= []).push(x.texte); });
   const chefsAlone = counts.filter((c) => { const ch = team.filter((a) => a.role === "chef").map((a) => plan[a.id][keyOf(c.d)]?.type); return ch.length === 2 && ch[0] === ch[1] && (ch[0] === "M" || ch[0] === "AM"); }).length;
 
   return (
@@ -52,6 +56,7 @@ export default function Planning(p) {
           : <span className="todo-item ok"><CheckCircle2 size={16} />Toutes les demi-journées ont au moins {season.minHalf} personnes</span>}
         {pending.length > 0 && <button className="todo-item magenta" onClick={() => setPage("demandes")}><Inbox size={16} />{pending.length} demande{pending.length > 1 ? "s" : ""} d’agents en attente<ArrowRight size={15} className="arrow" /></button>}
         {ecarts.length > 0 && <button className={`todo-item ${ecarts.some((v) => v.force === "obligatoire") ? "danger" : "warn"}`} onClick={() => setPage("conditions")}><AlertTriangle size={16} />{ecarts.length} condition{ecarts.length > 1 ? "s" : ""} non respectée{ecarts.length > 1 ? "s" : ""} : {ecarts[0].texte}{ecarts.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
+        {alertes.length > 0 && <button className="todo-item warn" onClick={() => setPage("heures")}><AlertTriangle size={16} />{alertes.length} alerte{alertes.length > 1 ? "s" : ""} de temps de travail : {alertes[0].a.first}, {alertes[0].texte.charAt(0).toLowerCase() + alertes[0].texte.slice(1)}{alertes.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
         <span className={`todo-item ${chefsAlone ? "warn" : "ok"}`}>{chefsAlone ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}{chefsAlone ? `${chefsAlone} jour(s) avec les 2 chef·fes sur la même demi-journée` : "Les 2 chef·fes ne sont jamais seul·es sur la même demi-journée"}</span>
         {state === "brouillon" && !ended && <button className="todo-item neutral" onClick={() => askConfirm("publish")}><Send size={16} />Publier {mName.toLowerCase()} pour que l’équipe le voie<ArrowRight size={15} className="arrow" /></button>}
         {state === "publie" && !ended && <button className="todo-item neutral" onClick={() => setPage("historique")}><History size={16} />Publié : chaque modification est notée au journal (qui, quand)<ArrowRight size={15} className="arrow" /></button>}
@@ -108,10 +113,10 @@ export default function Planning(p) {
                     </th>
                     {dates.map((d, i) => {
                       const dk = keyOf(d), c = plan[a.id][dk] || { type: "R", ot: 0 };
-                      const we = d.getDay() === 0 || d.getDay() === 6, on = sel?.id === a.id && sel?.day === dk;
+                      const we = d.getDay() === 0 || d.getDay() === 6, on = sel?.id === a.id && sel?.day === dk, al = alerteCase[`${a.id}|${dk}`];
                       return (
-                        <td key={i} className={["cell", we && "we", d.getDay() === 1 && i > 0 && "wk", sel?.day === dk && "selcol"].filter(Boolean).join(" ")}>
-                          <button className="cell-btn" aria-pressed={on} aria-label={`${a.first} ${a.last}, ${dayLabel(d)} : ${SHIFTS[c.type].label}`} onClick={() => setSel(on ? null : { id: a.id, day: dk })}>
+                        <td key={i} className={["cell", we && "we", d.getDay() === 1 && i > 0 && "wk", sel?.day === dk && "selcol", al && "alerte-temps"].filter(Boolean).join(" ")} title={al ? al.join(" · ") : undefined}>
+                          <button className="cell-btn" aria-pressed={on} aria-label={`${a.first} ${a.last}, ${dayLabel(d)} : ${SHIFTS[c.type]?.label || c.type}${al ? `. Alerte : ${al.join(". ")}` : ""}`} onClick={() => setSel(on ? null : { id: a.id, day: dk })}>
                             <Shift c={c} />
                           </button>
                         </td>
@@ -275,7 +280,7 @@ function Inspector({ team, plan, dates, sel, setSel, setCell, swapCells, counts,
         <div>
           <span className="field-label">Horaire</span>
           <div className="shift-pick" role="group" aria-label="Horaire">
-            {[...WORK, ...OFF].map((k) => (
+            {[...WORK, ...OFF_ACTIFS].map((k) => (
               <button key={k} className="shift-opt" aria-pressed={c.type === k} onClick={() => k !== c.type && setCell(a.id, sel.day, { type: k, comp: false, compHalf: null, manual: false, tag: null, ot: OFF.includes(k) ? 0 : c.comp ? Math.max(0, +((c.ot || 0) - OT_ADD).toFixed(4)) : c.ot || 0 })}>
                 <Shift t={k} size="sm" /><span>{SHIFTS[k].label}</span>
               </button>

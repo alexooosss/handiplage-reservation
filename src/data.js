@@ -11,7 +11,10 @@ export const SHIFTS = {
   IN: { code: "IN", label: "Indisponible",   time: "",              hours: 0,      present: [] },
 };
 export const WORK = ["M", "AM", "CP", "AD"];
+// Codes d'absence : la liste se règle dans Réglages (definirAbsences). OFF = tous les codes connus,
+// OFF_ACTIFS = ceux proposés dans les menus (un type retiré reste lisible dans les anciens plannings).
 export const OFF = ["R", "RC", "IN"];
+export const OFF_ACTIFS = ["R", "RC", "IN"];
 export const HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 export const OT_ADD = SHIFTS.CP.hours - SHIFTS.M.hours; // ~4h05 : une demi-journée complétée en coupé
 
@@ -650,15 +653,138 @@ export function seasonHours(monthList, ctx) {
 }
 
 // Base / heures sup / total d'une personne sur un mois (même calcul que le site actuel)
+// autres = heures des absences qui comptent (formation…) ; parType = nombre de jours par type d'absence
 export function totalsFor(a, dates, plan) {
-  let base = 0, ot = 0, worked = 0, cp = 0;
+  let base = 0, ot = 0, worked = 0, cp = 0, autres = 0;
+  const parType = {};
   dates.forEach((d) => {
     const c = plan?.[a.id]?.[keyOf(d)]; if (!c) return;
-    if (WORK.includes(c.type)) { base += c.comp ? SHIFTS.M.hours : SHIFTS[c.type].hours; worked++; }
+    if (WORK.includes(c.type)) { base += c.comp ? SHIFTS.M.hours : SHIFTS[c.type].hours; worked++; ot += Number(c.ot) || 0; }
+    else { parType[c.type] = (parType[c.type] || 0) + 1; autres += SHIFTS[c.type]?.hours || 0; }
     if (c.type === "CP") cp++;
-    ot += Number(c.ot) || 0;
   });
-  return { base, ot, worked, cp, total: base + ot };
+  return { base, ot, worked, cp, autres, parType, total: base + ot + autres };
+}
+
+/* ---------- Types d'absence, contrat et seuils d'alerte (réglables dans Réglages) ---------- */
+// fixe : utilisé par la génération, ne peut pas être retiré ; compte : la journée compte comme travaillée (heures)
+export const ABSENCES_DEFAUT = [
+  { code: "R", label: "Repos hebdo", compte: false, heures: 7, actif: true, fixe: true },
+  { code: "RC", label: "Récup heures", compte: false, heures: 7, actif: true, fixe: true },
+  { code: "IN", label: "Indisponible", compte: false, heures: 7, actif: true, fixe: true },
+  { code: "MAL", label: "Maladie", compte: false, heures: 7, actif: true },
+  { code: "ANJ", label: "Absence non justifiée", compte: false, heures: 7, actif: true },
+  { code: "FOR", label: "Formation", compte: true, heures: 7, actif: true },
+  { code: "CG", label: "Congé", compte: false, heures: 7, actif: true },
+];
+export const SEUILS_DEFAUT = { jour: 10, semaine: 48, supSemaine: 8, supMois: 25, coupesMois: 6, affilee: 6 };
+export const SEUILS_INFO = {
+  jour: { label: "Heures par jour", unite: "h", aide: "Plafond légal : 10 h (un coupé fait 9 h 55)." },
+  semaine: { label: "Heures par semaine", unite: "h", aide: "Plafond légal absolu : 48 h (du lundi au dimanche)." },
+  supSemaine: { label: "Heures sup par semaine", unite: "h", aide: "Au-delà du contrat (35 h par défaut)." },
+  supMois: { label: "Heures sup par mois", unite: "h", aide: "Total des heures au-delà du contrat sur le mois." },
+  coupesMois: { label: "Coupés par mois", unite: "", aide: "Journées en coupé (7h20 – 19h00)." },
+  affilee: { label: "Jours travaillés d’affilée", unite: "j", aide: "Y compris les jours du mois précédent." },
+};
+export const CONTRAT_DEFAUT = 35;
+// Code d'un nouveau type : 2 à 4 lettres majuscules, sans reprendre un horaire ni un type existant
+export const codeAbsenceValide = (code, existants) => /^[A-Z]{2,4}$/.test(code) && !WORK.includes(code) && !existants.some((x) => x.code === code);
+
+/** Réglages du temps de travail de l'état (valeurs par défaut complétées). */
+export function regles(st) {
+  const r = st?.regles || {};
+  const enregistres = Array.isArray(r.absences) ? r.absences : [];
+  const parCode = Object.fromEntries(enregistres.map((x) => [x.code, x]));
+  const absences = [
+    ...ABSENCES_DEFAUT.map((d) => ({ ...d, ...(parCode[d.code] || {}), code: d.code, fixe: !!d.fixe, ...(d.fixe ? { actif: true } : {}) })),
+    ...enregistres.filter((x) => x && x.code && !ABSENCES_DEFAUT.some((d) => d.code === x.code)),
+  ];
+  return { absences, seuils: { ...SEUILS_DEFAUT, ...(r.seuils || {}) }, contrat: Number(r.contrat) > 0 ? Number(r.contrat) : CONTRAT_DEFAUT };
+}
+
+/** Rend les types d'absence connus de tout le site (libellés, heures, menus). */
+export function definirAbsences(absences) {
+  const codes = [];
+  (absences || []).forEach((x) => {
+    SHIFTS[x.code] = { code: x.code, label: x.label || x.code, time: "", hours: x.compte ? Number(x.heures) || 0 : 0, present: [], absence: true, compte: !!x.compte };
+    codes.push(x.code);
+  });
+  OFF.forEach((c) => { if (!codes.includes(c)) codes.push(c); });
+  OFF.splice(0, OFF.length, ...codes);
+  OFF_ACTIFS.splice(0, OFF_ACTIFS.length, ...(absences || []).filter((x) => x.actif !== false).map((x) => x.code));
+}
+definirAbsences(ABSENCES_DEFAUT);
+
+/** Heures d'une case : horaire (+ heures sup ajoutées), ou absence qui compte (formation…). */
+export function heuresCase(c) {
+  if (!c) return 0;
+  if (WORK.includes(c.type)) return (c.comp ? SHIFTS.M.hours : SHIFTS[c.type].hours) + (Number(c.ot) || 0);
+  return SHIFTS[c.type]?.hours || 0;
+}
+const travailleCase = (c) => !!c && (WORK.includes(c.type) || heuresCase(c) > 0);
+
+/** Toutes les cases de la saison, par personne : { id: { "AAAA-MM-JJ": case } } (mois clôturés en priorité). */
+export function cellulesParPersonne(st) {
+  const out = {};
+  const ajoute = (plan) => Object.entries(plan || {}).forEach(([id, jours]) => { out[id] = { ...(out[id] || {}), ...(jours || {}) }; });
+  Object.values(st?.plans || {}).forEach(ajoute);
+  (st?.archives || []).forEach((a) => ajoute(a.snapshot));
+  return out;
+}
+
+const minute = (x) => Math.round(x * 60) / 60;
+/**
+ * Temps de travail d'une personne pour les jours d'un mois.
+ * - semaines du lundi au dimanche (les jours des mois voisins comptent) ;
+ * - heures sup = heures au-delà du contrat dans la semaine, attribuées au jour où le cumul dépasse ;
+ * - ajoutées = heures sup des demi-journées complétées en coupé (repère à part) ;
+ * - alertes = seuils dépassés (avertissement, jamais bloquant).
+ */
+export function bilanTemps(a, dates, cells, R) {
+  const contrat = Number(a?.contrat) > 0 ? Number(a.contrat) : R.contrat, S = R.seuils;
+  const cases = cells || {};
+  const dansMois = new Set(dates.map(keyOf));
+  const lundis = [...new Set(dates.map((d) => keyOf(addDays(d, -((d.getDay() + 6) % 7)))))];
+  const semaines = lundis.map((lk) => {
+    let cumul = 0, sup = 0;
+    const jours = [];
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(parseDate(lk), i), dk = keyOf(d), c = cases[dk], h = heuresCase(c);
+      const avant = Math.max(0, cumul - contrat);
+      cumul += h;
+      const s = minute(Math.max(0, Math.max(0, cumul - contrat) - avant));
+      sup += s;
+      jours.push({ d, dk, c, heures: h, cumul, sup: s, ajoutees: c && WORK.includes(c.type) ? Number(c.ot) || 0 : 0, dansMois: dansMois.has(dk) });
+    }
+    return { lundi: lk, heures: cumul, sup: minute(sup), jours };
+  });
+  const jours = semaines.flatMap((s) => s.jours).filter((j) => j.dansMois);
+  const supMois = minute(jours.reduce((t, j) => t + j.sup, 0));
+  const ajoutees = jours.reduce((t, j) => t + j.ajoutees, 0);
+  const coupes = jours.filter((j) => j.c?.type === "CP").length;
+
+  const alertes = [], eps = 0.01;
+  jours.forEach((j) => { if (j.heures > S.jour + eps) alertes.push({ type: "jour", dk: j.dk, texte: `${dayLabel(j.d)} : ${fmtH(j.heures)} dans la journée (seuil ${S.jour} h)` }); });
+  semaines.forEach((s) => {
+    const premier = s.jours.find((j) => j.dansMois), quand = `semaine du ${dayLabel(parseDate(s.lundi))}`;
+    if (s.heures > S.semaine + eps) alertes.push({ type: "semaine", dk: premier?.dk, texte: `${cap(quand)} : ${fmtH(s.heures)} (seuil ${S.semaine} h)` });
+    if (s.sup > S.supSemaine + eps) alertes.push({ type: "supSemaine", dk: premier?.dk, texte: `${cap(quand)} : ${fmtH(s.sup)} d’heures sup (seuil ${S.supSemaine} h)` });
+  });
+  if (supMois > S.supMois + eps) alertes.push({ type: "supMois", texte: `${fmtH(supMois)} d’heures sup dans le mois (seuil ${S.supMois} h)` });
+  if (coupes > S.coupesMois) alertes.push({ type: "coupesMois", texte: `${coupes} coupés dans le mois (seuil ${S.coupesMois})` });
+  // Jours travaillés d'affilée, en partant de deux semaines avant le mois
+  let serie = 0, signale = false;
+  for (let d = addDays(dates[0], -14); keyOf(d) <= keyOf(dates[dates.length - 1]); d = addDays(d, 1)) {
+    const dk = keyOf(d);
+    if (travailleCase(cases[dk])) serie++; else { serie = 0; signale = false; }
+    if (serie > S.affilee && !signale && dansMois.has(dk)) { alertes.push({ type: "affilee", dk, texte: `${serie} jours travaillés d’affilée au ${dayLabel(d)} (seuil ${S.affilee})` }); signale = true; }
+  }
+  return { contrat, semaines, jours, supMois, ajoutees, coupes, alertes };
+}
+
+/** Alertes de temps de travail de toute l'équipe d'un mois : [{ a, type, dk, texte }]. */
+export function alertesEquipe(team, dates, cellsById, R) {
+  return team.flatMap((a) => bilanTemps(a, dates, cellsById[a.id], R).alertes.map((x) => ({ a, ...x })));
 }
 
 /* ---------- Modèle de données (version 2) ---------- */
@@ -666,13 +792,42 @@ export const DATA_VERSION = 2;
 export const DEFAULT_SEASON = { open: "2026-06-12", close: "2026-09-15", minHalf: 4, minEffectif: 5 };
 export const todayKey = () => keyOf(new Date());
 /** Décompte des heures pour la paie, lisible directement dans Excel (séparateur « ; », virgule décimale). */
-export function downloadHoursCsv(team, dates, plan, mk) {
-  const num = (h) => (Math.round(h * 100) / 100).toString().replace(".", ",");
-  const head = ["Nom", "Prénom", "Fonction", "Jours travaillés", "Coupés", "Heures de base", "Heures sup", "Total", "Total (h:min)"];
-  const lines = team.map((a) => { const t = totalsFor(a, dates, plan); return [a.last.toUpperCase(), a.first, ROLES[a.role].label, t.worked, t.cp, num(t.base), num(t.ot), num(t.total), fmtH(t.total)]; });
-  const csv = "\ufeff" + [head, ...lines].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+const csvNum = (h) => (Math.round(h * 100) / 100).toString().replace(".", ",");
+const csvTexte = (lignes) => "﻿" + lignes.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+function telechargerCsv(csv, nom) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  a.download = `Heures-Handiplage_${mk}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+/**
+ * Décompte du mois pour la paie : total, dont heures sup au-delà du contrat (semaine du lundi au dimanche),
+ * heures ajoutées en coupé, et une colonne par type d'absence (nombre de jours).
+ * cells = cases de toute la saison par personne (semaines à cheval sur deux mois) ; R = regles(état).
+ */
+export function lignesDecompte(team, dates, plan, cells, R) {
+  const Rx = R || regles(null);
+  const head = ["Nom", "Prénom", "Fonction", "Contrat (h/semaine)", "Jours travaillés", "Coupés", "Heures de base", "Heures ajoutées en coupé", "Absences comptées (h)", "Total", "Total (h:min)",
+    "dont heures sup (au-delà du contrat)", "Heures sup (h:min)", ...Rx.absences.map((x) => `${x.label} (jours)`)];
+  const lines = team.map((a) => {
+    const t = totalsFor(a, dates, plan), b = bilanTemps(a, dates, cells?.[a.id] || plan?.[a.id], Rx);
+    return [a.last.toUpperCase(), a.first, ROLES[a.role]?.label || a.role, csvNum(b.contrat), t.worked, t.cp, csvNum(t.base), csvNum(t.ot), csvNum(t.autres), csvNum(t.total), fmtH(t.total),
+      csvNum(b.supMois), fmtH(b.supMois), ...Rx.absences.map((x) => t.parType[x.code] || 0)];
+  });
+  return [head, ...lines];
+}
+/** Détail jour par jour (deuxième fichier de l'export paie). */
+export function lignesDetail(team, dates, plan, cells, R) {
+  const Rx = R || regles(null);
+  const head = ["Nom", "Prénom", "Date", "Jour", "Horaire ou absence", "Heures", "Cumul de la semaine", "Heures sup du jour (au-delà du contrat)", "dont ajoutées en coupé"];
+  const lines = team.flatMap((a) => bilanTemps(a, dates, cells?.[a.id] || plan?.[a.id], Rx).jours.map((j) => [
+    a.last.toUpperCase(), a.first, frDate(j.dk), WD_FULL[j.d.getDay()], j.c ? SHIFTS[j.c.type]?.label || j.c.type : "", csvNum(j.heures), csvNum(j.cumul), csvNum(j.sup), csvNum(j.ajoutees),
+  ]));
+  return [head, ...lines];
+}
+export function downloadHoursCsv(team, dates, plan, mk, cells, R) {
+  telechargerCsv(csvTexte(lignesDecompte(team, dates, plan, cells, R)), `Heures-Handiplage_${mk}.csv`);
+}
+export function downloadDetailCsv(team, dates, plan, mk, cells, R) {
+  telechargerCsv(csvTexte(lignesDetail(team, dates, plan, cells, R)), `Heures-Handiplage_${mk}_detail-par-jour.csv`);
 }
 
 export const frDate = (k) => (k ? k.split("-").reverse().join("/") : "");
@@ -687,6 +842,7 @@ export function emptyState() {
     conditions: [],  // conditions de génération (voir CONDITIONS)
     generations: {}, // dernière génération de chaque mois : { at, by, conditions (copie de celles utilisées) }
     deadlines: {},   // date limite des demandes préalables, par mois : { "2027-06": "2027-05-20" }
+    regles: {},      // temps de travail : { absences: [...], seuils: {...}, contrat: 35 } (voir regles())
   };
 }
 
@@ -841,7 +997,7 @@ export const findPerson = (team, uid, key) => (team || []).find((a) => uid && a.
 
 /* ---------- Version publiée : ce que voient les handiplagistes et l'administratif plage ---------- */
 // Seulement les mois publiés ou clôturés ; ni journal, ni motifs, ni badges, ni brouillons.
-const pubPerson = (a) => ({ id: a.id, uid: a.uid || null, first: a.first, last: a.last, role: a.role, restDay: a.restDay });
+const pubPerson = (a) => ({ id: a.id, uid: a.uid || null, first: a.first, last: a.last, role: a.role, restDay: a.restDay, ...(a.contrat ? { contrat: a.contrat } : {}) });
 const pubPlan = (plan) => Object.fromEntries(Object.entries(plan || {}).map(([id, days]) => [id, Object.fromEntries(Object.entries(days || {}).map(([dk, c]) => [dk,
   { type: c.type, ot: c.ot || 0, ...(c.tag ? { tag: c.tag } : {}), ...(c.comp ? { comp: true, compHalf: c.compHalf } : {}) }]))]));
 export function publicFrom(st) {
@@ -854,7 +1010,7 @@ export function publicFrom(st) {
     if (months[mk] || !st.plans[mk]) return;
     months[mk] = { status: "publie", at: p.at, team: (st.monthTeams[mk] || []).map(pubPerson), plan: pubPlan(st.plans[mk]) };
   });
-  return { version: DATA_VERSION, season: st.season, months, happenings: st.happenings || [], dayNotes: st.dayNotes || {}, deadlines: st.deadlines || {} };
+  return { version: DATA_VERSION, season: st.season, months, happenings: st.happenings || [], dayNotes: st.dayNotes || {}, deadlines: st.deadlines || {}, absences: regles(st).absences };
 }
 // Version publiée → même forme que l'état complet (les écrans agent et lecture s'en servent tels quels)
 export function fromPublic(raw) {
@@ -865,6 +1021,7 @@ export function fromPublic(raw) {
   st.happenings = raw.happenings || [];
   st.dayNotes = raw.dayNotes || {};
   st.deadlines = raw.deadlines || {};
+  if (Array.isArray(raw.absences)) st.regles = { absences: raw.absences };
   Object.entries(raw.months || {}).forEach(([mk, m]) => {
     st.monthTeams[mk] = m.team || [];
     if (m.status === "cloture") st.archives.push({ mk, validatedAt: m.at, snapshot: m.plan || {}, team: m.team || [], log: [] });

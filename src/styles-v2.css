@@ -463,3 +463,12 @@ label.nav-item { cursor: pointer; }
 .sauv-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .sauv-liste li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
 .sauv-liste li:first-child { border-top: 0; }
+
+/* Réglages › Types d'absence */
+.abs-liste { display: grid; gap: 8px; }
+.abs-ligne { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.abs-ligne .input { flex: 1 1 160px; min-width: 140px; }
+.abs-ligne.inactif { opacity: .6; }
+.abs-case { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--ink-2); }
+.abs-ajout { display: grid; gap: 8px; margin-top: 6px; }
+table.data.compact td, table.data.compact th { padding: 6px 8px; }
