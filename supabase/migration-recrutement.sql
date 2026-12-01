@@ -172,6 +172,15 @@ CREATE POLICY "recrutement_fichiers_depot" ON storage.objects
   FOR INSERT TO authenticated
   WITH CHECK (bucket_id = 'recrutement' AND public.auth_user_role() = 'recrue'
               AND (storage.foldername(name))[1] = public.auth_recrue_id()::text);
+-- Le service de fichiers de Supabase traite un dépôt comme « créer ou remplacer » : il lui faut aussi
+-- une règle de modification (sinon : « new row violates row-level security policy »), limitée au même dossier
+DROP POLICY IF EXISTS "recrutement_fichiers_modif" ON storage.objects;
+CREATE POLICY "recrutement_fichiers_modif" ON storage.objects
+  FOR UPDATE TO authenticated
+  USING (bucket_id = 'recrutement' AND (public.auth_est_responsable()
+         OR (public.auth_user_role() = 'recrue' AND (storage.foldername(name))[1] = public.auth_recrue_id()::text)))
+  WITH CHECK (bucket_id = 'recrutement' AND (public.auth_est_responsable()
+         OR (public.auth_user_role() = 'recrue' AND (storage.foldername(name))[1] = public.auth_recrue_id()::text)));
 DROP POLICY IF EXISTS "recrutement_fichiers_retrait" ON storage.objects;
 CREATE POLICY "recrutement_fichiers_retrait" ON storage.objects
   FOR DELETE TO authenticated

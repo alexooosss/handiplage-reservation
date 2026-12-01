@@ -269,7 +269,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     var ext = (fichier.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
     var chemin = recrueId + '/' + type + '-' + Date.now() + '.' + ext;
     var up = await supabaseClient.storage.from('recrutement').upload(chemin, fichier, { contentType: fichier.type || undefined });
-    if (up.error) { etat.textContent = 'L\'envoi n\'a pas fonctionné (photo ou PDF uniquement, 10 Mo maximum). Réessayez.'; input.value = ''; return; }
+    if (up.error) {
+      console.error('Dépôt refusé par l\'espace de fichiers :', up.error);
+      var raison = String(up.error.message || '');
+      etat.textContent = /mime|type/i.test(raison) ? 'Ce type de fichier n\'est pas accepté : déposez une photo (JPG, PNG) ou un PDF.'
+        : /size|large|exceed/i.test(raison) ? 'Fichier trop lourd (10 Mo maximum).'
+        : 'L\'envoi n\'a pas fonctionné. Réessayez. (Détail : ' + raison + ')';
+      input.value = ''; return;
+    }
     var ins = await supabaseClient.from('recrue_documents').insert({ recrue_id: recrueId, type: type, chemin: chemin, nom_fichier: fichier.name }).select().single();
     if (ins.error) {
       await supabaseClient.storage.from('recrutement').remove([chemin]);
