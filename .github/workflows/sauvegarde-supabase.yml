@@ -1,0 +1,72 @@
+# Sauvegarde hebdomadaire de toute la base, HORS de Supabase (si le projet était perdu ou supprimé).
+# Le fichier est chiffré (AES-256) avant d'être rangé dans GitHub (onglet Actions › cette tâche › « Artifacts »),
+# gardé 90 jours. Sans la phrase secrète, il est illisible, même si le dépôt est public.
+#
+# À configurer une fois dans GitHub : Settings › Secrets and variables › Actions › New repository secret
+#   SUPABASE_SERVICE_ROLE_KEY : clé « service_role » (Supabase › Project Settings › API Keys)
+#   SAUVEGARDE_PHRASE         : une longue phrase secrète, à garder précieusement (sans elle, pas de restauration)
+# Tant que ces deux secrets n'existent pas, la tâche ne fait rien.
+#
+# Pour relire une sauvegarde : télécharger l'« artifact », puis
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in sauvegarde.json.gz.enc -out sauvegarde.json.gz && gunzip sauvegarde.json.gz
+# (les fichiers déposés — justificatifs, pièces de recrutement — ne sont pas dans cette sauvegarde)
+name: Sauvegarde chiffrée de la base
+
+on:
+  schedule:
+    - cron: '42 2 * * 0'   # chaque dimanche vers 3 h ou 4 h, heure d'Antibes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    env:
+      CLE: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+    steps:
+      - name: Secrets présents ?
+        id: verif
+        run: |
+          if [ -z "$CLE" ] || [ -z "$PHRASE" ]; then echo "Secrets absents : sauvegarde non configurée, rien à faire."; echo "ok=non" >> "$GITHUB_OUTPUT"; else echo "ok=oui" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.verif.outputs.ok == 'oui'
+      - name: Export de toutes les tables
+        if: steps.verif.outputs.ok == 'oui'
+        run: |
+          URL=$(grep -oE "https://[a-z0-9]+\.supabase\.co" js/env.js)
+          node - "$URL" <<'JS'
+          const url = process.argv[2], cle = process.env.CLE;
+          const h = { apikey: cle, Authorization: `Bearer ${cle}` };
+          (async () => {
+            // Liste des tables exposées (description OpenAPI de la base)
+            const api = await (await fetch(`${url}/rest/v1/`, { headers: h })).json();
+            const tables = Object.keys(api.definitions || {}).filter((t) => !t.endsWith('_fiche')).sort();
+            const out = { date: new Date().toISOString(), tables: {} };
+            for (const t of tables) {
+              const lignes = [];
+              for (let de = 0; ; de += 1000) {
+                const r = await fetch(`${url}/rest/v1/${t}?select=*`, { headers: { ...h, Range: `${de}-${de + 999}` } });
+                if (!r.ok) { console.log(`  ${t} : ignorée (${r.status})`); break; }
+                const page = await r.json();
+                lignes.push(...page);
+                if (page.length < 1000) break;
+              }
+              out.tables[t] = lignes;
+              console.log(`  ${t} : ${lignes.length} ligne(s)`);
+            }
+            require('fs').writeFileSync('sauvegarde.json', JSON.stringify(out));
+          })().catch((e) => { console.error(e); process.exit(1); });
+          JS
+          gzip -9 sauvegarde.json
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PHRASE -in sauvegarde.json.gz -out sauvegarde.json.gz.enc
+          rm sauvegarde.json.gz
+          ls -l sauvegarde.json.gz.enc
+      - uses: actions/upload-artifact@v4
+        if: steps.verif.outputs.ok == 'oui'
+        with:
+          name: sauvegarde-${{ github.run_number }}
+          path: sauvegarde.json.gz.enc
+          retention-days: 90

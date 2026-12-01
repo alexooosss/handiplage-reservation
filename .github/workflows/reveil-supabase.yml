@@ -1,0 +1,31 @@
+# Réveil quotidien de Supabase : l'offre gratuite met le projet en pause après une semaine sans activité
+# (hors saison, par exemple). Une petite lecture chaque matin suffit à l'éviter.
+# La clé utilisée est la clé publique du site (déjà visible dans js/env.js) : aucun secret n'est nécessaire.
+name: Réveil Supabase
+
+on:
+  schedule:
+    - cron: '17 5 * * *'   # chaque jour vers 6 h ou 7 h, heure d'Antibes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write           # pour garder cette tâche active (voir la dernière étape)
+
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lecture légère dans la base
+        run: |
+          URL=$(grep -oE "https://[a-z0-9]+\.supabase\.co" js/env.js)
+          CLE=$(grep -oE "eyJ[A-Za-z0-9._-]+" js/env.js)
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$URL/rest/v1/app_config?select=id&limit=1" -H "apikey: $CLE" -H "Authorization: Bearer $CLE")
+          echo "Réponse de Supabase : $code"
+          [ "$code" -lt 500 ]
+      # GitHub désactive les tâches programmées d'un dépôt sans activité depuis 60 jours : on la réactive à chaque passage
+      - name: Garder la tâche active
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/reveil-supabase.yml/enable" || true

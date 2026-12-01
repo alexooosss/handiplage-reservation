@@ -4742,3 +4742,10 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 .fw-valider.fw-depart { margin-left: auto; background: #fff; color: #c62828; border: 1.5px solid #c62828; box-shadow: none; flex: 0 1 auto; }
 .fw-valider.fw-depart:hover { background: #c62828; color: #fff; filter: none; }
 .fw-valider.fw-bleu { background: #05559b; color: #fff; box-shadow: 0 4px 12px rgba(5,85,155,.28); }
+
+/* Déplacement des justificatifs vers l'espace de fichiers (tableau de bord Inscriptions) */
+.idb-deplacer { margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: #eaf2fb; border: 1px solid #b9d3ee; color: #0f1b2e; font-size: 14px; }
+.idb-deplacer p { margin: 0 0 8px; line-height: 1.45; }
+.idb-deplacer-btn { font: inherit; font-weight: 700; min-height: 40px; padding: 0 16px; border-radius: 8px; border: 0; background: #05559b; color: #fff; cursor: pointer; }
+.idb-deplacer-btn:disabled { opacity: .7; cursor: default; }
+.idb-deplacer-err { color: #b71c1c; }

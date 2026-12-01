@@ -18,6 +18,54 @@ var _vueFicheDispo = null;   // vue « inscriptions_fiche » disponible ? (null 
 // Champs ajoutés à l'objet local pour l'affichage : jamais enregistrés en base
 var _CHAMPS_LOCAUX_FICHE = ['_docsNonCharges', 'justificatif1Entete', 'justificatif2Entete'];
 
+// ── Justificatifs dans l'espace de fichiers privé « justificatifs » ──
+// Dans l'inscription, le champ ne garde qu'une référence « stockage:<type>:<chemin> » (quelques octets au lieu de
+// plusieurs Mo). À l'affichage, le fichier est téléchargé et redevient une « data URL » : le reste du site
+// (aperçu, visionneuse) fonctionne sans changement. Les anciens justificatifs encore dans la base restent lisibles.
+var _refsDe = {};   // data URL téléchargée ou déposée → sa référence (pour ne pas redéposer un fichier inchangé)
+function estRefJustificatif(v) { return typeof v === 'string' && v.indexOf('stockage:') === 0; }
+function _refType(ref) { return ref.split(':')[1] || ''; }
+function _refChemin(ref) { return ref.split(':').slice(2).join(':'); }
+var _EXT_JUSTIF = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic', 'application/pdf': 'pdf' };
+
+async function _refVersDataUrl(ref) {
+  var r = await supabaseClient.storage.from('justificatifs').download(_refChemin(ref));
+  if (r.error) throw r.error;
+  var url = await new Promise(function(ok, ko) { var fr = new FileReader(); fr.onload = function() { ok(fr.result); }; fr.onerror = ko; fr.readAsDataURL(r.data); });
+  url = url.replace(/^data:[^;,]*;/, 'data:' + _refType(ref) + ';');   // le type déposé fait foi
+  _refsDe[url] = ref;
+  return url;
+}
+
+/** Dépose un justificatif (data URL) dans l'espace de fichiers ; renvoie sa référence. */
+async function deposerJustificatif(dataUrl) {
+  var m = /^data:([^;,]+);base64,(.*)$/.exec(dataUrl || '');
+  if (!m || !_EXT_JUSTIF[m[1]]) throw new Error('Format de justificatif non pris en charge');
+  var bin = atob(m[2]), octets = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) octets[i] = bin.charCodeAt(i);
+  var id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2);
+  var chemin = 'inscriptions/' + id + '/document.' + _EXT_JUSTIF[m[1]];
+  var r = await supabaseClient.storage.from('justificatifs').upload(chemin, new Blob([octets], { type: m[1] }), { contentType: m[1], upsert: false });
+  if (r.error) throw r.error;
+  var ref = 'stockage:' + m[1] + ':' + chemin;
+  _refsDe[dataUrl] = ref;
+  return ref;
+}
+
+// Avant d'écrire une inscription : chaque justificatif en data URL devient une référence (déposé s'il est nouveau).
+// Si l'espace de fichiers n'est pas disponible (migration pas encore faite), il reste dans la base comme avant.
+async function _justifsVersStockage(meta) {
+  if (!meta) return meta;
+  for (var k of ['justificatif1', 'justificatif2']) {
+    var v = meta[k];
+    if (typeof v !== 'string' || v.indexOf('data:') !== 0) continue;
+    if (_refsDe[v]) { meta[k] = _refsDe[v]; continue; }
+    try { meta[k] = await deposerJustificatif(v); }
+    catch (e) { console.warn('Justificatif gardé dans la base (espace de fichiers indisponible) :', e && e.message); }
+  }
+  return meta;
+}
+
 /**
  * Justificatifs d'une inscription, téléchargés à la demande (bouton « Voir le justificatif »).
  */
@@ -28,7 +76,45 @@ async function getJustificatifs(id) {
     .eq('id', id)
     .single();
   if (result.error) throw result.error;
-  return { justificatif1: result.data.justificatif1 || null, justificatif2: result.data.justificatif2 || null };
+  var out = { justificatif1: result.data.justificatif1 || null, justificatif2: result.data.justificatif2 || null };
+  for (var k of ['justificatif1', 'justificatif2']) {
+    if (!estRefJustificatif(out[k])) continue;
+    try { out[k] = await _refVersDataUrl(out[k]); }
+    catch (e) { console.error('Justificatif introuvable dans l\'espace de fichiers :', e && e.message); out[k] = null; }
+  }
+  return out;
+}
+
+/**
+ * Déplace dans l'espace de fichiers les justificatifs encore stockés dans la base (une fois, pour alléger
+ * la base). onAvance(fait, total) est appelé après chaque inscription. Renvoie le nombre d'inscriptions traitées.
+ */
+async function compterJustificatifsADeplacer() {
+  var r = await supabaseClient.rpc('justificatifs_a_deplacer');
+  return r.error ? null : (r.data || []).length;
+}
+async function deplacerJustificatifs(onAvance) {
+  var r = await supabaseClient.rpc('justificatifs_a_deplacer');
+  if (r.error) throw r.error;
+  var ids = (r.data || []).map(function(x) { return x.id; });
+  var fait = 0;
+  for (var id of ids) {
+    var ligne = await supabaseClient.from('inscriptions').select('metadata').eq('id', id).single();
+    if (ligne.error || !ligne.data) continue;
+    var meta = Object.assign({}, ligne.data.metadata);
+    var avant = JSON.stringify([meta.justificatif1, meta.justificatif2]);
+    for (var k of ['justificatif1', 'justificatif2']) {
+      if (typeof meta[k] === 'string' && meta[k].indexOf('data:') === 0) meta[k] = await deposerJustificatif(meta[k]);
+    }
+    if (JSON.stringify([meta.justificatif1, meta.justificatif2]) !== avant) {
+      var maj = await supabaseClient.from('inscriptions').update({ metadata: meta }).eq('id', id);
+      if (maj.error) throw maj.error;
+    }
+    fait++;
+    if (onAvance) onAvance(fait, ids.length);
+  }
+  _inscriptionsCache = null;
+  return fait;
 }
 
 // ── Transformations pures ──────────────────────────────────────────────────
@@ -193,6 +279,7 @@ async function getInscriptionById(id) {
  */
 async function createInscription(data) {
   var row = _inscriptionToRow(data);
+  if (row.metadata) row.metadata = await _justifsVersStockage(Object.assign({}, row.metadata));
 
   var result = await supabaseClient
     .from('inscriptions')
@@ -239,6 +326,7 @@ async function updateInscription(id, partial) {
       });
     }
   }
+  if (row.metadata) row.metadata = await _justifsVersStockage(row.metadata);
   row.updated_at = new Date().toISOString();
 
   var result = await supabaseClient

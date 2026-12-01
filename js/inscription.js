@@ -22,8 +22,10 @@ function _renderDocPreview(dataUrl, name, key, aVerifier, entete) {
   if (!name) return '';
   var charge = typeof dataUrl === 'string' && dataUrl.length > 0;
   // Pas encore téléchargé : le type vient du début du fichier (ou, à défaut, de son nom)
+  // Justificatif rangé dans l'espace de fichiers : son type est écrit dans la référence (« stockage:image/jpeg:… »)
+  var typeRef = typeof entete === 'string' && entete.indexOf('stockage:') === 0 ? (entete.indexOf('stockage:application/pdf') === 0 ? 'pdf' : 'image') : null;
   var kind  = charge ? _docKind(dataUrl)
-            : (_docKind(entete) || (/\.pdf$/i.test(name) ? 'pdf' : /\.(jpe?g|png|webp|gif|heic)$/i.test(name) ? 'image' : null));
+            : (_docKind(entete) || typeRef || (/\.pdf$/i.test(name) ? 'pdf' : /\.(jpe?g|png|webp|gif|heic)$/i.test(name) ? 'image' : null));
   var thumb = kind === 'image' && charge
     ? '<img src="' + dataUrl + '" alt="Aperçu : ' + _escI(name) + '" class="insc-doc-thumb">'
     : '<span class="insc-doc-thumb insc-doc-thumb-file">' + (kind === 'pdf' ? 'PDF' : kind === 'image' ? 'IMG' : '?') + '</span>';
@@ -472,6 +474,35 @@ async function _showInscDashboard(container, inscriptions, saison) {
   mainEl.querySelectorAll('.idb-act-msg').forEach(b => b.addEventListener('click', () => { if (typeof App !== 'undefined') App.showView('messages'); }));
   const mapBtn = document.getElementById('idb-map');
   if (mapBtn) mapBtn.addEventListener('click', () => { if (typeof App !== 'undefined') App.showView('stats'); });
+  _proposerDeplacementJustificatifs(mainEl);
+}
+
+// Justificatifs encore stockés dans la base (anciens dépôts) : bouton pour les déplacer d'un coup
+// dans l'espace de fichiers, ce qui allège fortement la base (quota Supabase).
+async function _proposerDeplacementJustificatifs(mainEl) {
+  if (typeof compterJustificatifsADeplacer !== 'function') return;
+  const n = await compterJustificatifsADeplacer();
+  if (!n) return;
+  const idb = mainEl.querySelector('.idb');
+  if (!idb) return;
+  const bloc = document.createElement('div');
+  bloc.className = 'idb-deplacer';
+  bloc.setAttribute('role', 'status');
+  bloc.innerHTML = '<p><b>' + n + ' inscription' + (n > 1 ? 's ont' : ' a') + ' encore des justificatifs rangés dans la base.</b> '
+    + 'Les déplacer dans l\'espace de fichiers allège fortement la base (quota Supabase). Rien ne change à l\'affichage.</p>'
+    + '<button type="button" class="idb-deplacer-btn">Déplacer maintenant</button>';
+  idb.insertBefore(bloc, idb.children[1] || null);
+  bloc.querySelector('button').addEventListener('click', async function() {
+    const btn = this;
+    btn.disabled = true;
+    try {
+      const fait = await deplacerJustificatifs((f, total) => { btn.textContent = 'Déplacement… ' + f + ' / ' + total; });
+      bloc.innerHTML = '<p><b>' + fait + ' inscription' + (fait > 1 ? 's' : '') + ' traitée' + (fait > 1 ? 's' : '') + '.</b> Les justificatifs sont maintenant dans l\'espace de fichiers.</p>';
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Réessayer';
+      bloc.querySelector('p').insertAdjacentHTML('beforeend', '<br><span class="idb-deplacer-err">Arrêt : ' + _escI(e.message || String(e)) + '. Ce qui a déjà été déplacé reste déplacé.</span>');
+    }
+  });
 }
 
 // Compte de démonstration : visible dans la liste (marqué « Démo »), exclu des chiffres du tableau de bord

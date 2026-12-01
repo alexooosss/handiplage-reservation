@@ -237,7 +237,11 @@ function initInscriptionPublique() {
     _readFiles(
       document.getElementById('f-doc1'),
       document.getElementById('f-doc2'),
-      function(b64a, nameA, b64b, nameB) {
+      async function(b64a, nameA, b64b, nameB) {
+        // Les justificatifs vont dans l'espace de fichiers privé ; l'inscription n'en garde qu'une référence.
+        // Si le dépôt échoue (espace pas encore créé), ils restent dans l'inscription comme avant.
+        b64a = await _deposerJustifPublic(b64a);
+        b64b = await _deposerJustifPublic(b64b);
         var inscData = {
           statut:            'en_attente',
           nom:               data.nom,
@@ -311,4 +315,25 @@ if (typeof getSaisonDates === 'function') {
 
 if (typeof module !== 'undefined') {
   module.exports = { validatePublicForm, validerChampsInscription };
+}
+
+// Dépôt d'un justificatif du formulaire public dans l'espace de fichiers « justificatifs » (sans connexion :
+// dépôt seulement, jamais de lecture). Renvoie la référence « stockage:<type>:<chemin> », ou la data URL
+// d'origine si le dépôt n'est pas possible.
+var _EXT_JUSTIF_PUB = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic', 'application/pdf': 'pdf' };
+async function _deposerJustifPublic(dataUrl) {
+  var m = /^data:([^;,]+);base64,(.*)$/.exec(dataUrl || '');
+  if (!m || !_EXT_JUSTIF_PUB[m[1]]) return dataUrl || null;
+  try {
+    var bin = atob(m[2]), octets = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) octets[i] = bin.charCodeAt(i);
+    var id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2);
+    var chemin = 'inscriptions/' + id + '/document.' + _EXT_JUSTIF_PUB[m[1]];
+    var r = await supabaseClient.storage.from('justificatifs').upload(chemin, new Blob([octets], { type: m[1] }), { contentType: m[1], upsert: false });
+    if (r.error) throw r.error;
+    return 'stockage:' + m[1] + ':' + chemin;
+  } catch (e) {
+    console.warn('Justificatif gardé dans l\'inscription (dépôt impossible) :', e && e.message);
+    return dataUrl;
+  }
 }
