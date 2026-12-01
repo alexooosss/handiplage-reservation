@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { AlertTriangle, ArrowRight, ArrowLeftRight, CalendarDays, CheckCircle2, Inbox, Lock, Plus, Wand2, X, Archive, Flag, Send, Undo2, History } from "lucide-react";
-import { SHIFTS, WORK, OFF, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM } from "../data.js";
+import { SHIFTS, WORK, OFF, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM, verifierConditions, conditionsDuMois, resumeCondition } from "../data.js";
 import { Shift, Avatar, PersonName, RoleDot, PageHead, Legend, NoPlan, Stepper, Cov } from "../ui.jsx";
 
 export const halfCounts = (team, plan, d) => {
@@ -33,6 +33,7 @@ export default function Planning(p) {
   const lows = counts.flatMap((c) => [c.m < season.minHalf && { ...c, half: "matin", n: c.m }, c.am < season.minHalf && { ...c, half: "après-midi", n: c.am }].filter(Boolean));
   const rows = team.filter((a) => filter === "all" || a.role === filter);
   const evByDay = Object.fromEntries(happenings.map((e) => [e.date, e]));
+  const ecarts = verifierConditions(p.conditions || [], team, dates, plan, season.minHalf, mk);
   const chefsAlone = counts.filter((c) => { const ch = team.filter((a) => a.role === "chef").map((a) => plan[a.id][keyOf(c.d)]?.type); return ch.length === 2 && ch[0] === ch[1] && (ch[0] === "M" || ch[0] === "AM"); }).length;
 
   return (
@@ -50,12 +51,15 @@ export default function Planning(p) {
           ? <button className="todo-item danger" onClick={() => setSel({ day: keyOf(lows[0].d) })}><AlertTriangle size={16} />Effectif insuffisant : {lows.length} demi-journée{lows.length > 1 ? "s" : ""} sous {season.minHalf} ({lows.slice(0, 3).map((l) => `${WD[l.d.getDay()]} ${l.d.getDate()} ${l.half}`).join(", ")}{lows.length > 3 ? "…" : ""})<ArrowRight size={15} className="arrow" /></button>
           : <span className="todo-item ok"><CheckCircle2 size={16} />Toutes les demi-journées ont au moins {season.minHalf} personnes</span>}
         {pending.length > 0 && <button className="todo-item magenta" onClick={() => setPage("demandes")}><Inbox size={16} />{pending.length} demande{pending.length > 1 ? "s" : ""} d’agents en attente<ArrowRight size={15} className="arrow" /></button>}
+        {ecarts.length > 0 && <button className={`todo-item ${ecarts.some((v) => v.force === "obligatoire") ? "danger" : "warn"}`} onClick={() => setPage("conditions")}><AlertTriangle size={16} />{ecarts.length} condition{ecarts.length > 1 ? "s" : ""} non respectée{ecarts.length > 1 ? "s" : ""} : {ecarts[0].texte}{ecarts.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
         <span className={`todo-item ${chefsAlone ? "warn" : "ok"}`}>{chefsAlone ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}{chefsAlone ? `${chefsAlone} jour(s) avec les 2 chef·fes sur la même demi-journée` : "Les 2 chef·fes ne sont jamais seul·es sur la même demi-journée"}</span>
         {state === "brouillon" && !ended && <button className="todo-item neutral" onClick={() => askConfirm("publish")}><Send size={16} />Publier {mName.toLowerCase()} pour que l’équipe le voie<ArrowRight size={15} className="arrow" /></button>}
         {state === "publie" && !ended && <button className="todo-item neutral" onClick={() => setPage("historique")}><History size={16} />Publié : chaque modification est notée au journal (qui, quand)<ArrowRight size={15} className="arrow" /></button>}
         {state !== "cloture" && ended && <button className="todo-item neutral" onClick={() => askConfirm("close")}><Archive size={16} />{mName} est terminé : clôturez-le pour le figer et l’envoyer à la paie<ArrowRight size={15} className="arrow" /></button>}
         {state === "cloture" && <span className="todo-item ok"><Lock size={16} />Clôturé le {archived.validatedAt} : lecture seule</span>}
       </div>
+
+      <RecapConditions {...p} ecarts={ecarts} />
 
       <div className={`plan-wrap${sel ? " open" : ""}`}>
         <div className="grid-scroll" role="region" aria-label="Grille du planning" tabIndex={0}>
@@ -131,6 +135,53 @@ export default function Planning(p) {
       </div>
       <Legend minHalf={season.minHalf} />
     </>
+  );
+}
+
+/* Toutes les conditions du mois, telles qu’elles étaient à la génération et telles qu’elles sont maintenant */
+function RecapConditions({ conditions = [], generations = {}, mk, mName, ecarts, ouvrirCondition, setPage, state }) {
+  const actuelles = conditionsDuMois(conditions, mk);
+  const gen = generations[mk];
+  const avant = gen?.conditions || [];
+  const parId = Object.fromEntries(avant.map((c) => [c.id, c]));
+  const etat = (c) => (!gen ? null : !parId[c.id] ? "ajoutée depuis la génération" : JSON.stringify(parId[c.id]) !== JSON.stringify(c) ? "modifiée depuis la génération" : null);
+  const supprimees = avant.filter((c) => !actuelles.some((x) => x.id === c.id));
+  const changements = actuelles.filter((c) => etat(c)).length + supprimees.length;
+  if (!actuelles.length && !supprimees.length) return null;
+  const quand = gen ? new Date(gen.at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) + " à " + new Date(gen.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : null;
+  return (
+    <details className="panel cond-recap">
+      <summary>
+        <b>{actuelles.length} condition{actuelles.length > 1 ? "s" : ""} pour {mName.toLowerCase()}</b>
+        <span className="muted small">{gen ? `· planning généré le ${quand}${gen.by ? ` par ${gen.by}` : ""} avec ${avant.length} condition(s)` : "· planning généré avant le suivi des conditions"}</span>
+        {changements > 0 && <span className="chip warn">{changements} changement(s) depuis la génération{state === "brouillon" ? " : régénérez pour en tenir compte" : " : à reporter à la main"}</span>}
+      </summary>
+      <div className="cond-list">
+        {actuelles.map((c) => {
+          const e = ecarts.filter((v) => v.id === c.id), et = etat(c);
+          return (
+            <article key={c.id} className={`cond-item${e.length ? " ecart" : ""}`}>
+              <div className="cond-txt">
+                <b>{resumeCondition(c)}</b>
+                <span className="cond-tags">
+                  {c.type !== "note" && <span className={`chip ${c.force === "obligatoire" ? "brand" : "neutral"}`}>{c.force === "obligatoire" ? "obligatoire" : "souhaitée"}</span>}
+                  {c.type !== "note" && (e.length ? <span className={`chip ${c.force === "obligatoire" ? "danger" : "warn"}`}><AlertTriangle size={11} /> non respectée</span> : <span className="chip ok"><CheckCircle2 size={11} /> respectée</span>)}
+                  {et && <span className="chip warn">{et}</span>}
+                </span>
+                {e.map((v, i) => <span key={i} className="small block cond-ecart">{v.texte}</span>)}
+              </div>
+              <div className="cond-acts"><button className="btn btn-ghost btn-sm" onClick={() => ouvrirCondition(c.id)}>Modifier</button></div>
+            </article>
+          );
+        })}
+        {supprimees.map((c) => (
+          <article key={c.id} className="cond-item supprimee">
+            <div className="cond-txt"><b>{resumeCondition(c)}</b><span className="cond-tags"><span className="chip neutral">supprimée depuis la génération</span></span></div>
+          </article>
+        ))}
+      </div>
+      <div className="panel-body" style={{ paddingTop: 8 }}><button className="btn btn-quiet btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setPage("conditions")}>Gérer les conditions et les demandes de l’équipe</button></div>
+    </details>
   );
 }
 

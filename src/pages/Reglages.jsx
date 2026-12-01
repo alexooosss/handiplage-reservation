@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { CalendarRange, Database, Download, Upload, UserPlus, AlertTriangle } from "lucide-react";
-import { validDay, fixSeason, monthDates, monthName } from "../data.js";
+import { CalendarRange, Database, Download, Upload, UserPlus, AlertTriangle, Sparkles, Check, X } from "lucide-react";
+import { validDay, fixSeason, monthDates, monthName, monthState, STATE_LABEL, frDate } from "../data.js";
 import { PageHead, Panel, Stepper, Field } from "../ui.jsx";
 
 /* Réglages (responsables) : tout ce qui se règle une fois et sert partout.
    Les prochains lots y ajouteront les limites d'heures, les types d'absence, les durées de conservation,
    l'adresse d'envoi des e-mails et les dates limites des demandes. */
-export default function Reglages({ season, setSeason, months, exportJSON, importJSON, setPage }) {
+export default function Reglages({ season, setSeason, months, exportJSON, importJSON, setPage, nouvelleSaison, plans, archives, monthTeams, publishedAll }) {
   // Dates de saison : saisies librement, appliquées seulement quand elles sont complètes et valides
   const [draft, setDraft] = useState({ open: season.open, close: season.close });
   useEffect(() => setDraft({ open: season.open, close: season.close }), [season.open, season.close]);
@@ -19,6 +19,13 @@ export default function Reglages({ season, setSeason, months, exportJSON, import
   };
   const draftBad = !validDay(draft.open) || !validDay(draft.close) || draft.close < draft.open;
   const jours = months.reduce((s, m) => s + monthDates(m, season.open, season.close).length, 0);
+  // Nouvelle saison : mêmes dates l'année suivante, modifiables
+  const plusUnAn = (k) => `${Number(k.slice(0, 4)) + 1}${k.slice(4)}`;
+  const [ns, setNs] = useState({ open: plusUnAn(season.open), close: plusUnAn(season.close), confirmer: false });
+  useEffect(() => setNs({ open: plusUnAn(season.open), close: plusUnAn(season.close), confirmer: false }), [season.open, season.close]);
+  const nsOk = validDay(ns.open) && validDay(ns.close) && ns.close >= ns.open && ns.open > season.close;
+  const etat = { plans, archives, monthTeams, published: publishedAll };
+  const nonClotures = months.filter((m) => monthState(etat, m) !== "cloture");
 
   return (
     <>
@@ -49,6 +56,20 @@ export default function Reglages({ season, setSeason, months, exportJSON, import
               <label className="btn btn-ghost btn-sm" style={{ marginTop: 8 }}><Upload size={15} />Restaurer depuis un fichier…<input type="file" accept="application/json" hidden onChange={importJSON} /></label>
             </span>
           </div>
+        </Panel>
+
+        <Panel title={<><Sparkles size={16} style={{ verticalAlign: -3 }} /> Nouvelle saison</>}>
+          <p className="hint" style={{ marginTop: 0 }}>Quand la saison {season.open.slice(0, 4)} est finie : elle est rangée dans l’Historique (consultable, plus modifiable) et la nouvelle saison démarre avec une équipe vide, à remplir par le recrutement et le vivier des anciens.</p>
+          <div className="form-row">
+            <Field label="Ouverture"><input className="input" type="date" value={ns.open} onChange={(e) => setNs({ ...ns, open: e.target.value, confirmer: false })} /></Field>
+            <Field label="Fermeture"><input className="input" type="date" value={ns.close} onChange={(e) => setNs({ ...ns, close: e.target.value, confirmer: false })} /></Field>
+          </div>
+          {!nsOk && <p className="hint" style={{ color: "var(--danger)" }}>La nouvelle saison doit commencer après la fermeture de la saison en cours ({frDate(season.close)}), et finir après son ouverture.</p>}
+          {nonClotures.length > 0 && <p className="hint">Mois pas encore clôturés : {nonClotures.map((m) => `${monthName(m).toLowerCase()} (${STATE_LABEL[monthState(etat, m)]})`).join(", ")}. Ceux qui ont un planning seront clôturés tels quels.</p>}
+          {!ns.confirmer
+            ? <button className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} disabled={!nsOk} onClick={() => setNs({ ...ns, confirmer: true })}><Sparkles size={15} />Ouvrir la saison {ns.open.slice(0, 4)}</button>
+            : <div className="note warn"><AlertTriangle size={16} /><span>Ranger la saison {season.open.slice(0, 4)} et ouvrir la saison {ns.open.slice(0, 4)} (du {frDate(ns.open)} au {frDate(ns.close)}) ? Une sauvegarde est conseillée avant.
+                <span style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="btn btn-primary btn-sm" onClick={() => { exportJSON(); nouvelleSaison(ns.open, ns.close); }}><Check size={15} />Sauvegarder puis ouvrir</button><button className="btn btn-ghost btn-sm" onClick={() => setNs({ ...ns, confirmer: false })}><X size={15} />Annuler</button></span></span></div>}
         </Panel>
 
         <Panel title={<><UserPlus size={16} style={{ verticalAlign: -3 }} /> Recrutement</>}>

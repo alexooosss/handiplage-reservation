@@ -4,6 +4,14 @@ import { WD_FULL, pkey, newAgent, deM, monthName } from "../data.js";
 import { badgeStatus } from "./Badges.jsx";
 import { PageHead, Panel, RoleDot } from "../ui.jsx";
 
+// Étiquettes d'une personne (PSC1, débutant…) : utilisées par les règles d'équipe des Conditions
+function Etiquettes({ a, upd }) {
+  const [txt, setTxt] = useState((a.tags || []).join(", "));
+  useEffect(() => setTxt((a.tags || []).join(", ")), [a.tags]);
+  const valider = () => { const tags = [...new Set(txt.split(",").map((t) => t.trim()).filter(Boolean))]; if (tags.join() !== (a.tags || []).join()) upd(a.id, { tags }); };
+  return <input className="inline-input" style={{ width: 120 }} value={txt} placeholder="ex. PSC1" aria-label={`Étiquettes de ${a.first || "cette personne"}`} title="Séparées par des virgules (ex. PSC1, débutant)" onChange={(e) => setTxt(e.target.value)} onBlur={valider} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />;
+}
+
 export default function Equipe({ team, setTeam, mk, mName, months, season, plan, generate, generateAll, copyPrev, badges, setPage, say, comptes, state }) {
   // Comptes : une fiche est reliée à un compte (dossier de recrutement validé) par son identifiant fixe.
   // Corriger l'orthographe d'un nom ne coupe donc plus l'accès de la personne à son planning.
@@ -60,7 +68,7 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, plan,
         <Panel title={`${team.length} ${team.length > 1 ? "personnes" : "personne"}`} right={<span className="muted small">Les modifications s’appliquent à {mName.toLowerCase()} uniquement</span>} flush>
           <div style={{ overflowX: "auto" }}>
             <table className="data m-team">
-              <thead><tr><th>Prénom · Nom</th><th>Fonction</th><th>Repos</th><th>Compte</th><th>Badge</th><th className="r"><span className="sr">Actions</span></th></tr></thead>
+              <thead><tr><th>Prénom · Nom</th><th>Étiquettes</th><th>Fonction</th><th>Repos</th><th>Compte</th><th>Badge</th><th className="r"><span className="sr">Actions</span></th></tr></thead>
               <tbody>
                 {team.map((a) => {
                   const acc = compteDe(a); const bs = badgeStatus(a, badges);
@@ -73,6 +81,7 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, plan,
                           <input className="inline-input" value={a.last.toUpperCase()} placeholder="NOM" aria-label="Nom" onChange={(e) => upd(a.id, { last: e.target.value })} style={{ width: 132, flex: "none" }} />
                         </div>
                       </td>
+                      <td><Etiquettes a={a} upd={upd} /></td>
                       <td>
                         <select className="select" value={a.role} onChange={(e) => upd(a.id, { role: e.target.value })} aria-label="Fonction">
                           <option value="agent">Handiplagiste</option><option value="chef">Chef·fe d’équipe</option><option value="adm">Administratif</option>

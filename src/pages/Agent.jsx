@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox } from "lucide-react";
 import { SHIFTS, OFF, WD, MONTHS_ABBR, keyOf, parseDate, fmtH, shortDay, dayLabel, monthName, totalsFor, pkey, deM, findPerson } from "../data.js";
 import { Panel, Shift, RoleDot, Field } from "../ui.jsx";
+import AgentSouhaits from "./AgentSouhaits.jsx";
 
 const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return keyOf(x); };
 
@@ -10,7 +11,7 @@ const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDa
  * (Planning, Événements, Demandes, Passés) n'affiche qu'une partie à la fois et le mois se choisit
  * dans la section Planning.
  */
-export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, happenings, requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus }) {
+export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, happenings, requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus, souhaits = [], submitSouhait, retirerSouhait, deadlines = {} }) {
   const [tab, setTab] = useState("planning");
   const [open, setOpen] = useState(null);
   const [swap, setSwap] = useState({ date: "", to: "", reason: "" });
@@ -129,6 +130,7 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
         </div>
 
         <div className="stack sec sec-requests">
+          <AgentSouhaits {...{ me, myUid, months, deadlines, souhaits, submitSouhait, retirerSouhait }} />
           {myPlan ? <>
             <Panel title={<><ArrowLeftRight size={15} style={{ verticalAlign: -2 }} /> Échanger une demi-journée</>}>
               <p className="hint" style={{ marginTop: 0 }}>Avec un·e collègue de même fonction présent·e sur l’autre demi-journée. Impossible la veille ou le lendemain d’un repos.</p>

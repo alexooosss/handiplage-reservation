@@ -1,12 +1,13 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import {
   Users, LayoutGrid, Activity, Clock, Inbox, CalendarDays, FileDown, IdCard, Archive,
-  Wand2, CheckCircle2, Check, LogOut, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight, UserPlus, Settings, Send, Lock,
+  Wand2, CheckCircle2, Check, LogOut, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight, UserPlus, Settings, Send, Lock, ListChecks,
 } from "lucide-react";
 import { supabase, PLANNING_ID, RESERVATION_URL, modeDepuisSession } from "./supabase.js";
 import {
   monthsInSeason, monthDates, monthName, buildPlanning, keyOf, pkey, uid, todayKey, frDate, loadState, emptyState, DATA_VERSION, seasonHours, deM, parseDate, dayLabel, SHIFTS, fmtH,
-  monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear } from "./data.js";
+  monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear,
+  resoudreConditions, verifierConditions, conditionDepuisSouhait, conditionsDuMois, fixSeason } from "./data.js";
 import { Avatar } from "./ui.jsx";
 import Planning from "./pages/Planning.jsx";
 import Equipe from "./pages/Equipe.jsx";
@@ -22,6 +23,7 @@ import Lecture from "./pages/Lecture.jsx";
 import Recrutement from "./pages/Recrutement.jsx";
 import Profile from "./pages/Profile.jsx";
 import Reglages from "./pages/Reglages.jsx";
+import Conditions from "./pages/Conditions.jsx";
 
 const BASE = import.meta.env.BASE_URL;
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -175,6 +177,20 @@ export default function App() {
   const upd = useCallback((key) => (v) => setDb((d) => ({ ...d, [key]: typeof v === "function" ? v(d[key]) : v })), []);
   const setSeason = upd("season"), setMonthTeams = upd("monthTeams"), setPlans = upd("plans"), setArchives = upd("archives");
   const setHappenings = upd("happenings"), setDayNotes = upd("dayNotes"), setBadges = upd("badges");
+  const setConditions = upd("conditions"), setDeadlines = upd("deadlines");
+
+  /* ---------- Demandes préalables (indisponibilités, souhaits) : table planning_souhaits ---------- */
+  const [souhaits, setSouhaits] = useState([]);
+  const fetchSouhaits = useCallback(() => supabase.from("planning_souhaits").select("*").order("created_at", { ascending: false })
+    .then(({ data, error }) => { if (!error && data) setSouhaits(data); }), []);
+  useEffect(() => {
+    if (!session || mode === "lecture") return;
+    fetchSouhaits();
+    const ch = supabase.channel("planning-souhaits")
+      .on("postgres_changes", { event: "*", schema: "public", table: "planning_souhaits" }, () => fetchSouhaits())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [session?.uid, mode, fetchSouhaits]);
 
   /* ---------- Demandes des agents : table planning_demandes (hors du bloc JSON) ---------- */
   const [requests, setRequestsList] = useState([]);
@@ -211,7 +227,7 @@ export default function App() {
   // Raccourci depuis l'écran de choix du site Réservation : ?page=demandes ouvre directement la page
   const [page, setPage] = useState(() => {
     const demandee = new URLSearchParams(window.location.search).get("page");
-    const pages = ["recrutement", "equipe", "planning", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique", "reglages"];
+    const pages = ["recrutement", "equipe", "conditions", "planning", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique", "reglages"];
     if (demandee) window.history.replaceState(null, "", window.location.pathname);
     return pages.includes(demandee) ? demandee : "planning";
   });
@@ -221,6 +237,7 @@ export default function App() {
   const [moreOpen, setMoreOpen] = useState(false); // téléphone : panneau « Plus »
   const [sel, setSel] = useState(null);
   const [covDay, setCovDay] = useState(0);
+  const [condAOuvrir, setCondAOuvrir] = useState(null); // condition à ouvrir en arrivant sur la page Conditions
   const [confirm, setConfirm] = useState(null); // action à confirmer dans la barre du haut : regen, regenAll, publish, unpublish, close
   const [toast, setToast] = useState(null);
 
@@ -323,18 +340,24 @@ export default function App() {
     if (!team.length) { say(`L’équipe ${deM(mName)} est vide : ajoutez des personnes dans Équipe.`); setPage("equipe"); return; }
     if (db.plans[mk] && ok !== true) { setConfirm("regen"); return; }
     const before = db.plans[mk];
-    setPlans((p) => ({ ...p, [mk]: buildPlanning(team, dates, season.minHalf, null, priorFor(mk, team, db.plans)) }));
+    const nouveau = buildPlanning(team, dates, season.minHalf, null, priorFor(mk, team, db.plans), resoudreConditions(db.conditions, team, dates, mk));
+    const ecarts = verifierConditions(db.conditions, team, dates, nouveau, season.minHalf, mk);
+    const oblig = ecarts.filter((v) => v.force === "obligatoire").length;
+    setPlans((p) => ({ ...p, [mk]: nouveau }));
+    noterGeneration([mk]);
     setSel(null); setPage("planning"); setConfirm(null);
-    say(`Planning ${deM(mName)} généré : ${dates.length} jours, ${team.length} personnes.`, before ? () => setPlans((p) => ({ ...p, [mk]: before })) : null);
+    say(`Planning ${deM(mName)} généré : ${dates.length} jours, ${team.length} personnes.${ecarts.length ? ` ${oblig ? `${oblig} condition(s) obligatoire(s)` : `${ecarts.length} souhait(s)`} non respecté(s) : détail dans « À traiter ».` : " Toutes les conditions sont respectées."}`, before ? () => setPlans((p) => ({ ...p, [mk]: before })) : null);
   };
+  // Copie des conditions utilisées à la génération (pour voir ensuite ce qui a changé depuis)
+  const noterGeneration = (ms) => setDb((d) => ({ ...d, generations: { ...(d.generations || {}), ...Object.fromEntries(ms.map((m) => [m, { at: Date.now(), by: nomAffiche, conditions: clone(conditionsDuMois(d.conditions, m)) }])) } }));
   const generateAll = (ok) => {
     const cibles = months.filter((m) => (db.monthTeams[m] || []).length && ["vide", "brouillon"].includes(monthState(db, m)));
     if (cibles.some((m) => db.plans[m]) && ok !== true) { setConfirm("regenAll"); return; }
     const before = db.plans;
     const next = { ...db.plans };
     // Mois après mois : chaque mois tient compte des heures des mois précédents tout juste générés
-    cibles.forEach((m) => { const t = db.monthTeams[m]; next[m] = buildPlanning(t, monthDates(m, season.open, season.close), season.minHalf, null, priorFor(m, t, next)); });
-    setPlans(next); setPage("planning"); setConfirm(null);
+    cibles.forEach((m) => { const t = db.monthTeams[m], ds = monthDates(m, season.open, season.close); next[m] = buildPlanning(t, ds, season.minHalf, null, priorFor(m, t, next), resoudreConditions(db.conditions, t, ds, m)); });
+    setPlans(next); noterGeneration(cibles); setPage("planning"); setConfirm(null);
     say("Les brouillons de la saison ont été générés. Les mois publiés et clôturés ne sont pas touchés.", () => setPlans(before));
   };
   const publish = () => {
@@ -376,6 +399,8 @@ export default function App() {
         ? `Congé accepté : ${who(r.from, r.fromUid)}, ${dayLabel(parseDate(r.date))}${A ? ` (${SHIFTS[A.type].label} → Indisponible)` : ""}${r.reason ? `. Motif : « ${r.reason} »` : ""}`
         : `Échange accepté : ${who(r.from, r.fromUid)}${A ? ` (${SHIFTS[A.type].label})` : ""} ↔ ${who(r.target, r.targetUid)}${B ? ` (${SHIFTS[B.type].label})` : ""}, ${dayLabel(parseDate(r.date))}${r.reason ? `. Motif : « ${r.reason} »` : ""}`;
       journal(r.monthKey, text + (reply ? `. Réponse : « ${reply} »` : ""));
+      if (r.type === "leave") setConditions((cs) => [...(cs || []), { id: uid(), type: "absence", force: "obligatoire", mois: r.monthKey, du: r.date, au: r.date, source: "conge",
+        who: { uid: r.fromUid || null, key: r.from, name: who(r.from, r.fromUid) }, note: r.reason ? `Congé accepté. Motif : ${r.reason}` : "Congé accepté" }]);
     } else {
       journal(r.monthKey, `Demande refusée : ${r.type === "leave" ? "congé" : "échange"} de ${findPerson(db.monthTeams[r.monthKey], r.fromUid, r.from)?.first || r.from}, ${dayLabel(parseDate(r.date))}${reply ? `. Réponse : « ${reply} »` : ""}`);
     }
@@ -392,6 +417,27 @@ export default function App() {
         say("Demande envoyée. La réponse apparaîtra dans « Mes demandes ».");
       });
   };
+  const submitSouhait = async (s) => {
+    const { error } = await supabase.from("planning_souhaits").insert(s);
+    if (error) { say(/row-level|policy/i.test(error.message) ? "La date limite est passée : la demande n’a pas été envoyée." : "La demande n’a pas pu être envoyée. Vérifiez la connexion internet."); return false; }
+    fetchSouhaits(); say("Demande envoyée. Les responsables la verront avant de préparer le planning.");
+    return true;
+  };
+  const retirerSouhait = async (s) => {
+    const { error } = await supabase.from("planning_souhaits").delete().eq("id", s.id);
+    if (error) { say("Retrait impossible (date limite passée ?)."); return; }
+    fetchSouhaits(); say("Demande retirée.");
+  };
+  // Accepter (éventuellement modifiée) : devient une condition de génération ; refuser : avec un motif
+  const decideSouhait = async (s, ok, reponse = "", condition = null) => {
+    const { error } = await supabase.from("planning_souhaits").update({ statut: ok ? "accepted" : "rejected", reponse, traite_at: new Date().toISOString() }).eq("id", s.id);
+    if (error) { say("La réponse n’a pas pu être enregistrée : vérifiez la connexion internet."); return; }
+    const p = findPerson(db.monthTeams[s.mois], s.de_uid, s.de_pkey);
+    if (ok) setConditions((cs) => [...(cs || []), { id: uid(), ...(condition || conditionDepuisSouhait(s, p)) }]);
+    journal(s.mois, `Demande préalable ${ok ? "acceptée" : "refusée"} : ${p ? `${p.first} ${p.last.toUpperCase()}` : s.de_nom}${reponse ? `. Réponse : « ${reponse} »` : ""}`);
+    fetchSouhaits();
+    say(ok ? "Demande acceptée : elle devient une condition de la génération." : "Demande refusée. L’agent voit votre réponse dans son espace.");
+  };
   const removeRequest = (r) => {
     setRequestsList((l) => l.filter((x) => x.id !== r.id));
     supabase.from("planning_demandes").delete().eq("id", r.id)
@@ -401,6 +447,25 @@ export default function App() {
     setRequestsList((l) => l.filter((x) => x.status === "pending"));
     supabase.from("planning_demandes").delete().neq("statut", "pending")
       .then(({ error }) => { if (error) { say("Suppression impossible : vérifiez la connexion internet."); fetchRequests(); } });
+  };
+  // Nouvelle saison : la saison en cours est rangée dans l'Historique (chaque mois préparé est clôturé tel quel),
+  // puis les nouvelles dates s'appliquent ; l'équipe repart de zéro (recrutement et vivier des anciens)
+  const nouvelleSaison = (open, close) => {
+    const anciens = months, an = seasonYear(season), nouvelle = open.slice(0, 4);
+    setDb((d) => {
+      const archives = [...d.archives];
+      anciens.forEach((m) => {
+        const pl = d.plans[m], t = d.monthTeams[m] || [];
+        if (archives.some((a) => a.mk === m) || !pl || !t.some((a) => pl[a.id])) return;
+        archives.push({ mk: m, validatedAt: frDate(todayKey()), snapshot: clone(pl), team: clone(t.filter((a) => pl[a.id])), log: [], finSaison: true });
+      });
+      // Les conditions propres à l'ancienne saison (un mois, des dates) ne servent plus ; celles de « toute la saison » restent
+      const conditions = (d.conditions || []).filter((c) => !(c.mois && anciens.includes(c.mois)) && !((c.au || c.du) && (c.au || c.du) < open));
+      return { ...d, archives, conditions, season: fixSeason({ ...d.season, open, close }) };
+    });
+    journal(open.slice(0, 7), `Saison ${nouvelle} ouverte ; la saison ${an} est rangée dans l’Historique`);
+    setMonth(open.slice(0, 7)); setPage("recrutement");
+    say(`Saison ${nouvelle} ouverte. La saison ${an} est dans l’Historique. Prochaine étape : Recrutement › Anciens, pour demander aux anciens s’ils souhaitent revenir.`);
   };
   const copyPrev = () => {
     const i = months.indexOf(mk);
@@ -449,11 +514,12 @@ export default function App() {
 
   const isAdmin = mode === "admin";
   const status = (m) => monthState(db, m);
+  const souhaitsAttente = souhaits.filter((s) => s.statut === "pending").length;
   const lowCount = plan ? dates.reduce((s, d) => { const k = keyOf(d); let m = 0, am = 0; team.forEach((a) => { const t = plan[a.id]?.[k]?.type; if (t === "M" || t === "CP") m++; if (t === "AM" || t === "CP") am++; }); return s + (m < season.minHalf) + (am < season.minHalf); }, 0) : 0;
   const badgeTodo = team.filter((a) => badgeStatus(a, db.badges) !== "ok").length;
 
   const NAV = [
-    ["Préparer", [["recrutement", "Recrutement", UserPlus], ["equipe", "Équipe", Users, team.length], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
+    ["Préparer", [["recrutement", "Recrutement", UserPlus], ["equipe", "Équipe", Users, team.length], ["conditions", "Conditions", ListChecks, souhaitsAttente ? { count: souhaitsAttente } : null], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
     ["Contrôler", [["couverture", "Couverture", Activity], ["heures", "Heures", Clock]]],
     ["Communiquer", [["demandes", "Demandes", Inbox, pending.length ? { count: pending.length } : null], ["evenements", "Événements", CalendarDays], ["export", "Export", FileDown], ["badges", "Badges", IdCard, badgeTodo ? `${badgeTodo} à faire` : null]]],
     ["Gérer", [["historique", "Historique", Archive], ["reglages", "Réglages", Settings]]],
@@ -464,10 +530,13 @@ export default function App() {
     generate, generateAll, archived, archives: db.archives, copyPrev,
     state, published, ended, askConfirm: setConfirm, journal: db.journal || [], publishedAll: db.published || {},
     comptes, chargerComptes,
+    nouvelleSaison,
+    conditions: db.conditions || [], setConditions, generations: db.generations || {},
+    ouvrirCondition: (id) => { setCondAOuvrir(id); setPage("conditions"); }, condAOuvrir, setCondAOuvrir, deadlines: db.deadlines || {}, setDeadlines, souhaits, decideSouhait,
     allPeople, monthTeams: db.monthTeams, setMonthTeams, badges: db.badges, setBadges,
     covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
   };
-  const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages }[page];
+  const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions }[page];
   const moi = mode === "agent" ? findPerson(team, session.uid, session.pkey) || findPerson(Object.values(db.monthTeams).flat(), session.uid, session.pkey) : null;
   const nomAffiche = moi ? `${moi.first} ${(moi.last || "").toUpperCase()}`.trim() : session.name;
   const me = { id: session.id, name: nomAffiche, first: nomAffiche.split(" ")[0], last: nomAffiche.split(" ").slice(1).join(" ") };
@@ -573,7 +642,7 @@ export default function App() {
         <main className="page">
           {isAdmin ? <Page {...ctx} />
             : mode === "lecture" ? <Lecture {...{ team, plan, dates, mk, mName, season, dayNotes: db.dayNotes, happenings: db.happenings, today: todayKey(), monthStatus: status(mk) }} />
-            : <Agent me={findPerson(team, session.uid, session.pkey)} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)] }} />}
+            : <Agent me={findPerson(team, session.uid, session.pkey)} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {} }} />}
         </main>
       </div>
 

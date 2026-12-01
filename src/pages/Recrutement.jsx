@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { UserPlus, Mail, Phone, FileText, Check, X, Printer, Settings, Shirt, ClipboardList, AlertTriangle, CheckCircle2, ExternalLink, Loader2, ChevronRight } from "lucide-react";
+import { UserPlus, Mail, Phone, FileText, Check, X, Printer, Settings, Shirt, ClipboardList, AlertTriangle, CheckCircle2, ExternalLink, Loader2, ChevronRight, History } from "lucide-react";
 import { supabase, RESERVATION_URL } from "../supabase.js";
 import { monthName, pkey, uid, findPerson } from "../data.js";
 import { PageHead, Panel } from "../ui.jsx";
+import Vivier from "./Vivier.jsx";
 import VisionneuseDoc, { genreFichier } from "./VisionneuseDoc.jsx";
 
 /* ---------- Libellés et règles (mêmes que js/recrutement.js côté recrue) ---------- */
@@ -59,13 +60,15 @@ async function renvoyerInvitation(r, say) {
     : `Nouvelle invitation envoyée à ${r.email}.`);
 }
 
-export default function Recrutement({ months, monthTeams, setMonthTeams, archives = [], say, chargerComptes }) {
+export default function Recrutement({ months, monthTeams, setMonthTeams, archives = [], say, chargerComptes, season }) {
   const [recrues, setRecrues] = useState(null);
   const [docs, setDocs] = useState([]);
   const [config, setConfig] = useState(null);
   const [erreur, setErreur] = useState(false);
   const [onglet, setOnglet] = useState("dossiers");
   const [ouvert, setOuvert] = useState(null);   // id de la recrue affichée dans la fiche
+  const [prefill, setPrefill] = useState(null); // ancien à réinviter (depuis le vivier)
+  const saison = Number((season?.open || "").slice(0, 4)) || new Date().getFullYear();
 
   const charger = useCallback(async () => {
     const [r, d, c] = await Promise.all([
@@ -84,8 +87,8 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
     <>
       <PageHead title="Recrutement" sub="Invitez les recrues, vérifiez leurs documents, puis validez leur dossier : la personne rejoint l’équipe et accède à son planning.">
         <div className="seg" role="group" aria-label="Sections du recrutement">
-          {[["dossiers", "Dossiers", ClipboardList], ["inviter", "Inviter", UserPlus], ["tenues", "Commande des tenues", Shirt], ["reglages", "Réglages", Settings]].map(([k, l, I]) => (
-            <button key={k} aria-pressed={onglet === k} onClick={() => setOnglet(k)}><I size={15} />{l}{k === "dossiers" && aVerifier ? ` · ${aVerifier} à vérifier` : ""}</button>
+          {[["dossiers", "Dossiers", ClipboardList], ["inviter", "Inviter", UserPlus], ["anciens", "Anciens", History], ["tenues", "Commande des tenues", Shirt], ["reglages", "Réglages", Settings]].map(([k, l, I]) => (
+            <button key={k} aria-pressed={onglet === k} onClick={() => { setOnglet(k); if (k !== "inviter") setPrefill(null); }}><I size={15} />{l}{k === "dossiers" && aVerifier ? ` · ${aVerifier} à vérifier` : ""}</button>
           ))}
         </div>
       </PageHead>
@@ -94,7 +97,8 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
       {recrues === null && <div className="panel empty-state"><Loader2 size={24} className="spin" /><p>Chargement des dossiers…</p></div>}
 
       {recrues && onglet === "dossiers" && <Dossiers recrues={recrues} docs={docs} months={months} monthTeams={monthTeams} ouvrir={setOuvert} inviter={() => setOnglet("inviter")} say={say} />}
-      {recrues && onglet === "inviter" && <Inviter months={months} say={say} apres={() => { charger(); setOnglet("dossiers"); }} />}
+      {recrues && onglet === "inviter" && <Inviter key={prefill?.id || "nouveau"} prefill={prefill} months={months} say={say} apres={() => { charger(); setPrefill(null); setOnglet("dossiers"); }} />}
+      {onglet === "anciens" && <Vivier saison={saison} say={say} inviter={(v) => { setPrefill(v); setOnglet("inviter"); }} />}
       {recrues && onglet === "tenues" && <Tenues recrues={recrues} />}
       {recrues && onglet === "reglages" && config && <Reglages config={config} say={say} apres={charger} />}
 
@@ -157,8 +161,10 @@ function Dossiers({ recrues, docs, months = [], monthTeams = {}, ouvrir, inviter
 }
 
 /* ---------- Invitation ---------- */
-function Inviter({ months, say, apres }) {
-  const [f, setF] = useState({ prenom: "", nom: "", email: "", fonction: "agent", mois: [] });
+function Inviter({ months, say, apres, prefill }) {
+  const [f, setF] = useState(prefill
+    ? { prenom: prefill.prenom, nom: prefill.nom, email: prefill.email, fonction: ["chef", "adm", "agent"].find((p) => (prefill.postes || []).includes(p)) || "agent", mois: [] }
+    : { prenom: "", nom: "", email: "", fonction: "agent", mois: [] });
   const [envoi, setEnvoi] = useState(false);
   const [msg, setMsg] = useState(null);
   const inviter = async (e) => {

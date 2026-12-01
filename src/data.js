@@ -65,21 +65,62 @@ function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; l
 /**
  * prior : heures déjà faites plus tôt dans la saison, par id de fiche du mois ({ id: heures }).
  * Sert à équilibrer : repos en plus, coupés et compensations vont en priorité là où il faut.
+ * rules : conditions du mois déjà résolues (resoudreConditions). Sans condition, le planning est
+ * exactement celui de l'ancien moteur (mêmes tirages au hasard).
  */
-export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}) {
+export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules = null) {
   if (!mDates.length || !team.length) return {};
+  const R = rules || RULES_VIDES;
   const rand = seed == null ? Math.random : rng(seed);
   const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const chefList = team.filter((a) => a.role === "chef"), agentList = team.filter((a) => a.role === "agent");
   const byId = Object.fromEntries(team.map((a) => [a.id, a]));
   const startDate = mDates[0], offset = {};
   const P = (id) => prior[id] || 0;
+  // Conditions : règle d'une personne un jour donné, et règles de la personne sur le mois
+  const dayRule = (id, dk) => R.days[id]?.[dk] || null;
+  const pr = (id) => R.people[id] || {};
+  const minFor = (dk, h) => Math.max(minHalf, R.minDay[dk]?.[h] || 0);
+  const noCP = (id, dk, strict) => (pr(id).noCP && (strict || !pr(id).noCPSoft)) || (dayRule(id, dk)?.noCP && (strict || !dayRule(id, dk).noCPSoft));
+  const onlyHalf = (id, dk, strict) => { const r = dayRule(id, dk); return r?.only && (strict || !r.onlySoft) ? r.only : null; };
+  const hMaxOk = (id, extra, strict) => { const p = pr(id); return p.hMax == null || (!strict && p.hSoft) || H[id] - P(id) + extra <= p.hMax + 0.001; }; // heures du mois
+  const H = {};
   // Repos tous les 6 jours. Sur un mois incomplet certains ont un repos de plus :
   // il revient à ceux qui ont le plus d'heures cumulées (décalage 0 = le plus de repos)
-  shuffle(agentList).sort((x, y) => P(y.id) - P(x.id)).forEach((a, i) => { offset[a.id] = i % 6; });
+  const ordre = shuffle(agentList).sort((x, y) => P(y.id) - P(x.id));
+  ordre.forEach((a, i) => { offset[a.id] = i % 6; });
   const dayIndex = (date) => Math.round((date - startDate) / 86400000);
+  // Personnes avec des conditions : le rythme de repos est décalé si cela évite un repos un jour de présence
+  // obligatoire (ou le place sur un repos demandé), en gardant les repos répartis entre les jours
+  if (Object.keys(R.days).length) {
+    const used = [0, 0, 0, 0, 0, 0]; ordre.forEach((a) => used[offset[a.id]]++);
+    const score = (a, o) => mDates.reduce((s, d) => {
+      if ((((dayIndex(d) - o) % 6) + 6) % 6 !== 0) return s;
+      const r = dayRule(a.id, keyOf(d));
+      return s + (r?.must ? (r.mustSoft ? 3 : 10) : 0) + (r?.off === "R" ? -2 : 0) + (r?.only ? 1 : 0);
+    }, 0);
+    ordre.forEach((a) => {
+      if (!R.days[a.id] || score(a, offset[a.id]) <= 0) return;
+      const u = (o) => used[o] - (o === offset[a.id] ? 1 : 0);
+      let best = offset[a.id], bestS = score(a, best) * 4 + u(best);
+      for (let o = 0; o < 6; o++) { const s = score(a, o) * 4 + u(o); if (s < bestS) { best = o; bestS = s; } }
+      used[offset[a.id]]--; offset[a.id] = best; used[best]++;
+    });
+  }
+  // Binômes : même rythme de repos (la coupure de 48 h les place alors sur la même demi-journée) ;
+  // personnes à séparer : rythmes différents (sinon la coupure de 48 h les mettrait ensemble)
+  R.pairs.forEach((p) => {
+    if (byId[p.a]?.role !== "agent" || byId[p.b]?.role !== "agent") return;
+    if (p.ensemble) offset[p.b] = offset[p.a];
+    else if (offset[p.a] === offset[p.b]) {
+      const pris = (o) => agentList.filter((x) => x.id !== p.b && offset[x.id] === o).length;
+      offset[p.b] = [0, 1, 2, 3, 4, 5].filter((o) => o !== offset[p.a]).sort((x, y) => pris(x) - pris(y) || Math.abs(((x - offset[p.a] + 9) % 6) - 3) - Math.abs(((y - offset[p.a] + 9) % 6) - 3))[0];
+    }
+  });
   const isRest = (a, date) => a.role === "chef" ? date.getDay() === a.restDay : a.role === "adm" ? date.getDay() === 3 || date.getDay() === 4 : (((dayIndex(date) - offset[a.id]) % 6) + 6) % 6 === 0;
   const prefAt = (a, date) => (isRest(a, addDays(date, 1)) ? "M" : isRest(a, addDays(date, -1)) ? "AM" : null);
+  // Demi-journée voulue : condition obligatoire, puis coupure de 48 h, puis souhait
+  const want = (a, date) => { const dk = keyOf(date), r = dayRule(a.id, dk); return onlyHalf(a.id, dk) || prefAt(a, date) || r?.only || r?.pref || null; };
   const other = (h) => (h === "M" ? "AM" : "M");
   const next = {}, morn = {};
   team.forEach((a) => { morn[a.id] = 0; next[a.id] = {}; });
@@ -88,30 +129,48 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}) {
     const dk = keyOf(d);
     const set = (id, type) => { next[id][dk] = { type, ot: 0 }; };
     const resting = new Set(team.filter((a) => isRest(a, d)).map((a) => a.id));
-    team.filter((a) => a.role === "adm").forEach((a) => set(a.id, resting.has(a.id) ? "R" : "AD"));
+    // Absences et repos imposés par une condition obligatoire
+    const forcedOff = new Map();
+    team.forEach((a) => { const r = dayRule(a.id, dk); if (r?.off && !r.offSoft && !resting.has(a.id)) forcedOff.set(a.id, r.off); });
+    // Absences souhaitées : accordées si l'effectif du jour le permet
+    const souhaits = team.filter((a) => a.role !== "adm" && dayRule(a.id, dk)?.offSoft && !resting.has(a.id) && !forcedOff.has(a.id));
+    if (souhaits.length) {
+      let dispo = team.filter((a) => a.role !== "adm" && !resting.has(a.id) && !forcedOff.has(a.id)).length;
+      shuffle(souhaits).forEach((a) => { if (dispo - 1 >= minFor(dk, "M") + minFor(dk, "AM")) { forcedOff.set(a.id, dayRule(a.id, dk).off); dispo--; } });
+    }
+    team.filter((a) => a.role === "adm").forEach((a) => set(a.id, resting.has(a.id) ? "R" : forcedOff.get(a.id) || "AD"));
     team.filter((a) => a.role !== "adm" && resting.has(a.id)).forEach((a) => set(a.id, "R"));
-    const chefsIn = chefList.filter((c) => !resting.has(c.id)).sort((x, y) => morn[x.id] - morn[y.id]);
-    const othersIn = agentList.filter((a) => !resting.has(a.id));
+    forcedOff.forEach((t, id) => { if (byId[id].role !== "adm") set(id, t); });
+    const out = (a) => resting.has(a.id) || forcedOff.has(a.id);
+    const chefsIn = chefList.filter((c) => !out(c)).sort((x, y) => morn[x.id] - morn[y.id]);
+    const othersIn = agentList.filter((a) => !out(a));
     const n = chefsIn.length + othersIn.length;
     const mSize = di % 2 === 0 ? Math.ceil(n / 2) : Math.floor(n / 2);
     let mLeft = mSize, amLeft = n - mSize;
     const toM = (id) => { set(id, "M"); morn[id]++; mLeft--; };
     const toAM = (id) => { set(id, "AM"); amLeft--; };
     if (chefsIn.length === 2) {
-      const [c0, c1] = chefsIn, p0 = prefAt(c0, d), p1 = prefAt(c1, d);
+      const [c0, c1] = chefsIn, p0 = want(c0, d), p1 = want(c1, d);
       let s0 = p0 || (p1 ? other(p1) : di % 2 === 0 ? "M" : "AM");
-      if (s0 === "M" && mLeft <= 0) s0 = "AM"; if (s0 === "AM" && amLeft <= 0) s0 = "M";
+      if (!onlyHalf(c0.id, dk)) { if (s0 === "M" && mLeft <= 0) s0 = "AM"; if (s0 === "AM" && amLeft <= 0) s0 = "M"; }
       if (s0 === "M") { toM(c0.id); toAM(c1.id); } else { toAM(c0.id); toM(c1.id); }
     } else if (chefsIn.length === 1) {
-      let s = prefAt(chefsIn[0], d) || (di % 2 === 0 ? "M" : "AM");
-      if (s === "M" && mLeft <= 0) s = "AM"; if (s === "AM" && amLeft <= 0) s = "M";
+      let s = want(chefsIn[0], d) || (di % 2 === 0 ? "M" : "AM");
+      if (!onlyHalf(chefsIn[0].id, dk)) { if (s === "M" && mLeft <= 0) s = "AM"; if (s === "AM" && amLeft <= 0) s = "M"; }
       if (s === "M") toM(chefsIn[0].id); else toAM(chefsIn[0].id);
     }
     const ord = (arr) => shuffle(arr).sort((x, y) => morn[x.id] - morn[y.id]);
+    // Demi-journée imposée par une condition obligatoire : placée d'abord, quoi qu'il arrive
+    const imposes = othersIn.filter((a) => onlyHalf(a.id, dk));
+    if (imposes.length) {
+      ord(imposes.filter((a) => onlyHalf(a.id, dk) === "M")).forEach((a) => toM(a.id));
+      ord(imposes.filter((a) => onlyHalf(a.id, dk) === "AM")).forEach((a) => toAM(a.id));
+    }
+    const libres = imposes.length ? othersIn.filter((a) => !onlyHalf(a.id, dk)) : othersIn;
     const leftover = [];
-    ord(othersIn.filter((a) => prefAt(a, d) === "M")).forEach((a) => { if (mLeft > 0) toM(a.id); else leftover.push(a); });
-    ord(othersIn.filter((a) => prefAt(a, d) === "AM")).forEach((a) => { if (amLeft > 0) toAM(a.id); else leftover.push(a); });
-    ord(othersIn.filter((a) => prefAt(a, d) == null).concat(leftover)).forEach((a) => { if (mLeft > 0) toM(a.id); else toAM(a.id); });
+    ord(libres.filter((a) => want(a, d) === "M")).forEach((a) => { if (mLeft > 0) toM(a.id); else leftover.push(a); });
+    ord(libres.filter((a) => want(a, d) === "AM")).forEach((a) => { if (amLeft > 0) toAM(a.id); else leftover.push(a); });
+    ord(libres.filter((a) => want(a, d) == null).concat(leftover)).forEach((a) => { if (mLeft > 0) toM(a.id); else toAM(a.id); });
     [...chefList, ...agentList].forEach((a) => {
       const c = next[a.id][dk]; if (!c) return;
       const p = prefAt(a, d);
@@ -119,32 +178,40 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}) {
     });
   });
   // Heures projetées de chacun : cumul de la saison + heures du mois après la répartition matin / après-midi
-  const H = {};
   team.forEach((a) => { H[a.id] = P(a.id) + mDates.reduce((s, d) => s + (SHIFTS[next[a.id][keyOf(d)]?.type]?.hours || 0), 0); });
   // Coupés prévus : 2 à 3 par mois complet comme avant, mais les coupés « en plus » vont aux moins chargés
   const N = mDates.length, group = [...agentList, ...chefList];
   const minC = Math.round((2 * N) / 28), maxC = Math.max(minC, Math.round((3 * N) / 28));
+  const maxCde = (id) => (pr(id).cpMax != null ? pr(id).cpMax : maxC);
   const extra = Math.round(((2.5 * N) / 28 - minC) * group.length);
   const target = Object.fromEntries(group.map((a) => [a.id, minC]));
   shuffle(group).sort((x, y) => H[x.id] - H[y.id]).slice(0, Math.max(0, extra)).forEach((a) => { target[a.id] = Math.min(maxC, target[a.id] + 1); });
   group.forEach((a) => {
-    const neutral = mDates.filter((d) => { const c = next[a.id][keyOf(d)]; return c && (c.type === "M" || c.type === "AM") && prefAt(a, d) == null; });
+    const p = pr(a.id);
+    if (p.cpMax != null) target[a.id] = Math.min(target[a.id], p.cpMax);
+    if (p.cpMin != null) target[a.id] = Math.max(target[a.id], p.cpMin);
+    if (p.hMax != null && !p.hSoft) target[a.id] = Math.min(target[a.id], Math.max(0, Math.floor((p.hMax - (H[a.id] - P(a.id)) + 0.001) / OT_ADD)));
+    const neutral = mDates.filter((d) => { const k = keyOf(d), c = next[a.id][k]; return c && (c.type === "M" || c.type === "AM") && prefAt(a, d) == null && !noCP(a.id, k) && !dayRule(a.id, k)?.only; });
     const picked = shuffle(neutral).slice(0, Math.min(neutral.length, target[a.id]));
     picked.forEach((d) => { const c = next[a.id][keyOf(d)]; c.half = c.type; c.type = "CP"; });
     H[a.id] += picked.length * (SHIFTS.CP.hours - SHIFTS.M.hours);
   });
   const coversH = (id, dk, h) => { const c = next[id][dk]; return c.type === h || c.type === "CP"; };
   // Compensation : à la personne la moins chargée ; les chef·fes comptent pour 95 % de leurs heures,
-  // ils en prennent donc un peu plus (règle conservée de l'ancien site)
+  // ils en prennent donc un peu plus (règle conservée de l'ancien site). Jamais à quelqu'un qui ne peut pas
+  // faire de coupé ce jour-là (condition), sauf s'il n'y a vraiment personne d'autre.
   const wkey = (id) => H[id] * (byId[id].role === "chef" ? 0.95 : 1);
+  const peutCompleter = (id, dk, strict) => !noCP(id, dk, strict) && !onlyHalf(id, dk, strict) && hMaxOk(id, OT_ADD, strict);
   mDates.forEach((d) => {
     const dk = keyOf(d);
     ["M", "AM"].forEach((short) => {
       let guard = 0;
-      while (team.filter((a) => coversH(a.id, dk, short)).length < minHalf && guard++ < 30) {
+      while (team.filter((a) => coversH(a.id, dk, short)).length < minFor(dk, short) && guard++ < 30) {
         const oth = other(short);
-        let pool = team.filter((a) => next[a.id][dk].type === oth && !next[a.id][dk].tag);
-        if (!pool.length) pool = team.filter((a) => next[a.id][dk].type === oth);
+        const base = team.filter((a) => next[a.id][dk].type === oth);
+        let pool = base.filter((a) => !next[a.id][dk].tag);
+        if (!pool.length) pool = base;
+        if (R.any) { const strict = pool.filter((a) => peutCompleter(a.id, dk, true)); pool = strict.length ? strict : pool.filter((a) => peutCompleter(a.id, dk, false)); }
         const pick = shuffle(pool).sort((x, y) => wkey(x.id) - wkey(y.id))[0];
         if (!pick) break;
         next[pick.id][dk] = { ...next[pick.id][dk], type: "CP", tag: null, comp: true, compHalf: short, ot: (next[pick.id][dk].ot || 0) + OT_ADD };
@@ -154,18 +221,21 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}) {
   });
   // Rééquilibrage : tant qu'un écart dépasse un coupé (4h05), on transfère un coupé, le même jour,
   // de la personne la plus chargée vers une moins chargée qui fait la même demi-journée.
-  // L'effectif matin / après-midi ne bouge pas ; coupure de 48 h et règle des chef·fes respectées.
+  // L'effectif matin / après-midi ne bouge pas ; coupure de 48 h, règle des chef·fes et conditions respectées.
   const K = (id) => H[id] * (byId[id].role === "chef" ? 0.95 : 1);
   const people = team.filter((a) => a.role !== "adm");
   const coupesPrevus = (id) => mDates.filter((d) => { const c = next[id][keyOf(d)]; return c.type === "CP" && !c.comp; }).length;
   const chefsOk = (dk) => { const t = chefList.map((c) => next[c.id][dk]?.type).filter((x) => x === "M" || x === "AM"); return !(chefList.length === 2 && t.length === 2 && t[0] === t[1]); };
+  const recoit = (id, dk) => !R.any || peutCompleter(id, dk, true);
+  const cede = (id) => !R.any || pr(id).cpMin == null || coupesPrevus(id) > pr(id).cpMin;
   const tryMove = (hi, lo) => {
     for (const d of shuffle(mDates)) {
       const dk = keyOf(d), ch = next[hi][dk], cl = next[lo][dk];
       if (ch.type !== "CP" || cl.tag || (cl.type !== "M" && cl.type !== "AM")) continue;
       const half = ch.comp ? other(ch.compHalf) : ch.half;
       if (half !== cl.type) continue;
-      if (!ch.comp && coupesPrevus(lo) >= maxC) continue; // jamais plus de 2 à 3 coupés prévus par mois
+      if (!ch.comp && coupesPrevus(lo) >= maxCde(lo)) continue; // jamais plus de 2 à 3 coupés prévus par mois
+      if (!recoit(lo, dk) || (!ch.comp && !cede(hi))) continue;
       const before = [{ ...ch }, { ...cl }];
       if (ch.comp) {
         next[lo][dk] = { ...cl, type: "CP", tag: null, comp: true, compHalf: ch.compHalf, ot: (cl.ot || 0) + OT_ADD };
@@ -179,10 +249,10 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}) {
       return true;
     }
     // Sinon, coupé prévu déplacé d'un jour à l'autre, si le jour d'origine garde au moins le minimum
-    if (coupesPrevus(lo) >= maxC) return false;
+    if (coupesPrevus(lo) >= maxCde(lo) || !cede(hi)) return false;
     const covers = (dk, h) => team.filter((a) => { const t = next[a.id][dk]?.type; return t === h || t === "CP"; }).length;
-    const fromDays = shuffle(mDates).filter((d) => { const c = next[hi][keyOf(d)]; return c.type === "CP" && !c.comp && covers(keyOf(d), other(c.half)) > minHalf; });
-    const toDays = shuffle(mDates).filter((d) => { const c = next[lo][keyOf(d)]; return (c.type === "M" || c.type === "AM") && !c.tag && prefAt(byId[lo], d) == null; });
+    const fromDays = shuffle(mDates).filter((d) => { const c = next[hi][keyOf(d)]; return c.type === "CP" && !c.comp && covers(keyOf(d), other(c.half)) > minFor(keyOf(d), other(c.half)); });
+    const toDays = shuffle(mDates).filter((d) => { const c = next[lo][keyOf(d)]; return (c.type === "M" || c.type === "AM") && !c.tag && prefAt(byId[lo], d) == null && recoit(lo, keyOf(d)); });
     for (const dh of fromDays) {
       for (const dl of toDays) {
         const kh = keyOf(dh), kl = keyOf(dl);
@@ -207,8 +277,342 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}) {
     }
     if (!moved) break;
   }
+  // Maximum d'heures obligatoire encore dépassé : repos en plus, les jours où l'effectif est le plus confortable
+  team.forEach((a) => {
+    const p = pr(a.id);
+    if (p.hMax == null || p.hSoft || a.role === "adm") return;
+    const heures = () => mDates.reduce((s, d) => { const c = next[a.id][keyOf(d)]; return s + (WORK.includes(c?.type) ? (c.comp ? SHIFTS.M.hours : SHIFTS[c.type].hours) + (c.ot || 0) : 0); }, 0);
+    const marge = (dk) => { const t = next[a.id][dk].type; return team.filter((x) => coversH(x.id, dk, t)).length - minFor(dk, t); };
+    let guard = 0;
+    while (heures() > p.hMax + 0.001 && guard++ < 31) {
+      const cand = mDates.map(keyOf).filter((dk) => { const c = next[a.id][dk]; return (c.type === "M" || c.type === "AM") && !c.tag && !dayRule(a.id, dk)?.must && marge(dk) > 0; })
+        .sort((x, y) => marge(y) - marge(x));
+      if (!cand.length) break;
+      next[a.id][cand[0]] = { type: "R", ot: 0 };
+      H[a.id] -= SHIFTS.M.hours;
+    }
+  });
+  // Conditions entre personnes et règles d'équipe (binômes, personnes à séparer, étiquettes par demi-journée,
+  // horaires préférés) : échanges matin ↔ après-midi entre deux personnes de même fonction, le même jour,
+  // tant que cela améliore la situation. L'effectif de chaque demi-journée ne change pas.
+  if (R.pairs.length || R.tagRules.length || R.prefs) {
+    const halves = (t) => (t === "CP" ? ["M", "AM"] : t === "M" || t === "AM" ? [t] : []);
+    const cote = (t1, t2) => halves(t1).some((h) => halves(t2).includes(h));
+    const scoreJour = (dk) => {
+      let s = 0;
+      R.tagRules.forEach((tr) => ["M", "AM"].forEach((h) => {
+        const c = team.filter((a) => (a.tags || []).includes(tr.tag) && halves(next[a.id][dk]?.type).includes(h)).length;
+        if (c < tr.n) s += (tr.n - c) * (tr.soft ? 2 : 6);
+      }));
+      R.pairs.forEach((p) => {
+        const A = next[p.a]?.[dk]?.type, B = next[p.b]?.[dk]?.type;
+        if (!halves(A).length || !halves(B).length) return;
+        // Jamais ensemble : chaque demi-journée partagée compte (deux coupés = 2) ; ensemble : 1 si aucune
+        const communs = halves(A).filter((h) => halves(B).includes(h)).length;
+        if (p.ensemble ? !communs : communs) s += (p.ensemble ? 1 : communs) * (p.soft ? 2 : 6);
+      });
+      team.forEach((a) => { const r = dayRule(a.id, dk), t = next[a.id][dk]?.type; const v = r?.pref || (r?.onlySoft && r.only); if (v && (t === "M" || t === "AM") && t !== v) s += 1; });
+      return s;
+    };
+    const echangeable = (a, dk) => { const c = next[a.id][dk]; return c && (c.type === "M" || c.type === "AM") && !c.tag && !onlyHalf(a.id, dk); };
+    // Transfert d'un coupé le même jour : x (en coupé) garde seulement la demi-journée g, y (qui faisait g)
+    // passe en coupé. Chaque demi-journée garde le même effectif ; les heures sup éventuelles suivent le coupé.
+    const transfert = (x, y, dk) => {
+      const cx = next[x][dk], cy = next[y][dk], g = cy.type;
+      const avant = [cx, cy];
+      if (cx.comp) {
+        next[y][dk] = { ...cy, type: "CP", tag: null, comp: true, compHalf: other(g), ot: (cy.ot || 0) + OT_ADD };
+        next[x][dk] = { ...cx, type: g, comp: false, compHalf: null, tag: null, half: undefined, ot: Math.max(0, (cx.ot || 0) - OT_ADD) };
+      } else {
+        next[y][dk] = { ...cy, type: "CP", half: g, tag: null };
+        next[x][dk] = { ...cx, type: g, half: undefined, tag: null };
+      }
+      return () => { next[x][dk] = avant[0]; next[y][dk] = avant[1]; };
+    };
+    const peutTransferer = (x, y, dk) => {
+      const cx = next[x.id][dk], cy = next[y.id][dk];
+      if (cx?.type !== "CP" || !cy || (cy.type !== "M" && cy.type !== "AM") || cy.tag || onlyHalf(y.id, dk)) return false;
+      if (R.any && !peutCompleter(y.id, dk, true)) return false;
+      // Pour respecter une condition, un coupé peut dépasser le nombre habituel (jamais un maximum fixé par condition)
+      if (!cx.comp && ((pr(y.id).cpMax != null && coupesPrevus(y.id) >= pr(y.id).cpMax) || !cede(x.id))) return false;
+      return true;
+    };
+    mDates.forEach((d) => {
+      const dk = keyOf(d);
+      for (let guard = 0; guard < 20; guard++) {
+        const s0 = scoreJour(dk);
+        if (!s0) break;
+        let best = null, bestS = s0;
+        for (const a of team) {
+          for (const b of team) {
+            if (b.id === a.id) continue;
+            // 1. Échange matin ↔ après-midi entre deux personnes de même fonction
+            if (b.id > a.id && b.role === a.role && echangeable(a, dk) && echangeable(b, dk) && next[a.id][dk].type !== next[b.id][dk].type) {
+              const ta = next[a.id][dk].type, tb = next[b.id][dk].type;
+              next[a.id][dk].type = tb; next[b.id][dk].type = ta;
+              const s = chefsOk(dk) ? scoreJour(dk) : Infinity;
+              next[a.id][dk].type = ta; next[b.id][dk].type = tb;
+              if (s < bestS) { best = { k: "swap", a: a.id, b: b.id }; bestS = s; }
+            }
+            // 3. (ci-dessous) Coupé prévu de a déplacé vers un autre jour
+            // 2. Transfert d'un coupé de a vers b
+            if (a.role !== "adm" && b.role !== "adm" && peutTransferer(a, b, dk)) {
+              const annuler = transfert(a.id, b.id, dk);
+              const s = chefsOk(dk) ? scoreJour(dk) : Infinity;
+              annuler();
+              if (s < bestS) { best = { k: "cp", a: a.id, b: b.id }; bestS = s; }
+            }
+          }
+        }
+        // 3. Coupé prévu (sans heures sup) ramené à une demi-journée ce jour-là, si l'effectif le permet,
+        //    et reporté sur un autre jour où il ne gêne rien
+        for (const a of team) {
+          const c = next[a.id][dk];
+          if (a.role === "adm" || c?.type !== "CP" || c.comp || !c.half) continue;
+          for (const garde of ["M", "AM"]) {
+            const lache = other(garde);
+            if (team.filter((x) => coversH(x.id, dk, lache)).length <= minFor(dk, lache)) continue;
+            next[a.id][dk] = { ...c, type: garde, half: undefined, tag: null };
+            const s = chefsOk(dk) ? scoreJour(dk) : Infinity;
+            next[a.id][dk] = c;
+            if (s < bestS) { best = { k: "report", a: a.id, garde }; bestS = s; }
+          }
+        }
+        // 4. Une personne change de demi-journée, si celle qu'elle quitte garde plus que le minimum
+        for (const a of team) {
+          if (a.role === "adm" || !echangeable(a, dk)) continue;
+          const t = next[a.id][dk].type;
+          if (team.filter((x) => coversH(x.id, dk, t)).length <= minFor(dk, t)) continue;
+          next[a.id][dk].type = other(t);
+          const s = chefsOk(dk) ? scoreJour(dk) : Infinity;
+          next[a.id][dk].type = t;
+          if (s < bestS) { best = { k: "bascule", a: a.id }; bestS = s; }
+        }
+        // 5. Dernier recours, seulement pour une règle obligatoire : un coupé de compensation (heures sup)
+        if (!best && R.tagRules.some((tr) => !tr.soft)) {
+          for (const a of team) {
+            if (a.role === "adm" || !echangeable(a, dk) || !(a.tags || []).length || (R.any && !peutCompleter(a.id, dk, true))) continue;
+            const c = next[a.id][dk];
+            next[a.id][dk] = { ...c, type: "CP", tag: null, comp: true, compHalf: other(c.type), ot: (c.ot || 0) + OT_ADD };
+            const s = chefsOk(dk) ? scoreJour(dk) : Infinity;
+            next[a.id][dk] = c;
+            if (s < bestS) { best = { k: "complement", a: a.id }; bestS = s; }
+          }
+        }
+        if (!best) break;
+        if (best.k === "complement") { const c = next[best.a][dk]; next[best.a][dk] = { ...c, type: "CP", tag: null, comp: true, compHalf: other(c.type), ot: (c.ot || 0) + OT_ADD }; H[best.a] += OT_ADD; continue; }
+        if (best.k === "bascule") { next[best.a][dk].type = other(next[best.a][dk].type); continue; }
+        if (best.k === "report") {
+          const c = next[best.a][dk];
+          next[best.a][dk] = { ...c, type: best.garde, half: undefined, tag: null };
+          H[best.a] -= OT_ADD;
+          const ailleurs = mDates.map(keyOf).find((k2) => {
+            if (k2 === dk) return false;
+            const c2 = next[best.a][k2];
+            if (!c2 || (c2.type !== "M" && c2.type !== "AM") || c2.tag || (R.any && !peutCompleter(best.a, k2, true))) return false;
+            const s2 = scoreJour(k2);
+            next[best.a][k2] = { ...c2, type: "CP", half: c2.type, tag: null };
+            const ok = chefsOk(k2) && scoreJour(k2) <= s2;
+            if (!ok) next[best.a][k2] = c2;
+            return ok;
+          });
+          if (ailleurs) H[best.a] += OT_ADD;
+          continue;
+        }
+        if (best.k === "swap") { const tx = next[best.a][dk].type; next[best.a][dk].type = next[best.b][dk].type; next[best.b][dk].type = tx; }
+        else { const ot = next[best.a][dk].comp ? OT_ADD : 0; transfert(best.a, best.b, dk); H[best.a] -= ot || OT_ADD; H[best.b] += ot || OT_ADD; }
+      }
+    });
+  }
   team.forEach((a) => mDates.forEach((d) => { const c = next[a.id][keyOf(d)]; if (c) delete c.half; }));
   return next;
+}
+
+/* ---------- Conditions de génération ---------- */
+// Une condition : { id, type, force: "obligatoire" | "souhaitee", who: { uid, key, name } | null,
+//   mois: "AAAA-MM" | null (null = toute la saison), note, source: "responsable" | "demande", ...paramètres }
+export const CONDITIONS = {
+  absence:   { label: "Absent·e", aide: "Ne travaille pas ces jours-là.", personne: true, dates: true },
+  repos:     { label: "Repos imposé", aide: "Repos ces jours-là (compte comme repos, pas comme absence).", personne: true, dates: true },
+  demi:      { label: "Seulement une demi-journée", aide: "Ces jours-là, seulement le matin ou seulement l’après-midi (pas de coupé).", personne: true, dates: true, half: true },
+  presence:  { label: "Présence obligatoire", aide: "Doit travailler ces jours-là (formation, événement…).", personne: true, dates: true },
+  pasCoupe:  { label: "Pas de coupé", aide: "Aucun coupé sur la période (dates facultatives : tout le mois sinon).", personne: true, dates: true, datesFacultatives: true },
+  recurrent: { label: "Disponibilité chaque semaine", aide: "Certains jours de la semaine : absent·e, ou seulement le matin, ou seulement l’après-midi.", personne: true, jours: true },
+  prefere:   { label: "Horaire préféré", aide: "De préférence le matin ou l’après-midi, quand c’est possible.", personne: true, half: true, toujoursSouhaitee: true },
+  heures:    { label: "Heures sur le mois", aide: "Minimum et/ou maximum d’heures sur le mois.", personne: true, minmax: "h" },
+  coupes:    { label: "Coupés sur le mois", aide: "Minimum et/ou maximum de coupés sur le mois.", personne: true, minmax: "" },
+  affilee:   { label: "Jours d’affilée maximum", aide: "Nombre maximum de jours travaillés à la suite.", personne: true, max: true },
+  ensemble:  { label: "Ensemble", aide: "Sur la même demi-journée quand les deux travaillent (binôme, tuteur…).", personne: true, autre: true },
+  separes:   { label: "Jamais ensemble", aide: "Jamais sur la même demi-journée.", personne: true, autre: true },
+  tagMin:    { label: "Règle d’équipe", aide: "Au moins N personnes avec une étiquette (ex. PSC1) sur chaque demi-journée.", tag: true },
+  effectif:  { label: "Effectif renforcé", aide: "Effectif minimum plus élevé certains jours (événement…).", dates: true, halfOpt: true, n: true },
+  note:      { label: "Note libre", aide: "Affichée aux responsables, sans effet sur la génération.", personne: true, personneFacultative: true },
+};
+const RULES_VIDES = { days: {}, people: {}, pairs: [], tagRules: [], minDay: {}, prefs: false, any: false };
+const joursDe = (c, mDates) => mDates.map(keyOf).filter((dk) => (!c.du || dk >= c.du) && (!c.au || dk <= c.au));
+// Conditions qui concernent un mois (celles du mois et celles de toute la saison)
+// (une condition datée concerne les mois que ses dates touchent, même si elle déborde sur le mois suivant)
+export const conditionsDuMois = (conditions, mk) => (conditions || []).filter((c) => (!c.mois || c.mois === mk)
+  && (!c.du || (c.du.slice(0, 7) <= mk && (c.au || c.du).slice(0, 7) >= mk)));
+/** Traduit les conditions d'un mois en règles pour le moteur, pour les fiches de l'équipe de ce mois. */
+export function resoudreConditions(conditions, team, mDates, mk) {
+  const R = { days: {}, people: {}, pairs: [], tagRules: [], minDay: {}, prefs: false, any: false };
+  const day = (id, dk) => ((R.days[id] ||= {})[dk] ||= {});
+  conditionsDuMois(conditions, mk).forEach((c) => {
+    const soft = c.force === "souhaitee";
+    const p = c.who ? findPerson(team, c.who.uid, c.who.key) : null;
+    if (CONDITIONS[c.type]?.personne && !CONDITIONS[c.type]?.personneFacultative && !p) return;
+    R.any = true;
+    switch (c.type) {
+      case "absence": joursDe(c, mDates).forEach((dk) => Object.assign(day(p.id, dk), { off: "IN", offSoft: soft })); break;
+      case "repos": joursDe(c, mDates).forEach((dk) => Object.assign(day(p.id, dk), { off: "R", offSoft: soft })); break;
+      case "demi": joursDe(c, mDates).forEach((dk) => Object.assign(day(p.id, dk), { only: c.half, onlySoft: soft, noCP: true, noCPSoft: soft })); if (soft) R.prefs = true; break;
+      case "presence": joursDe(c, mDates).forEach((dk) => Object.assign(day(p.id, dk), { must: true, mustSoft: soft })); break;
+      case "pasCoupe":
+        if (!c.du && !c.au) R.people[p.id] = { ...R.people[p.id], noCP: true, noCPSoft: soft };
+        else joursDe(c, mDates).forEach((dk) => Object.assign(day(p.id, dk), { noCP: true, noCPSoft: soft }));
+        break;
+      case "recurrent":
+        mDates.filter((d) => (c.jours || []).includes(d.getDay())).forEach((d) => {
+          const r = day(p.id, keyOf(d));
+          if (c.mode === "absent") Object.assign(r, { off: "IN", offSoft: soft });
+          else Object.assign(r, { only: c.mode, onlySoft: soft, noCP: true, noCPSoft: soft });
+        });
+        if (soft && c.mode !== "absent") R.prefs = true;
+        break;
+      case "prefere": mDates.forEach((d) => { day(p.id, keyOf(d)).pref = c.half; }); R.prefs = true; break;
+      case "heures": R.people[p.id] = { ...R.people[p.id], hMin: c.min ?? null, hMax: c.max ?? null, hSoft: soft }; break;
+      case "coupes": R.people[p.id] = { ...R.people[p.id], cpMin: c.min ?? null, cpMax: c.max ?? null }; break;
+      case "affilee": R.people[p.id] = { ...R.people[p.id], affMax: c.max }; break;
+      case "ensemble": case "separes": {
+        const q = c.autre ? findPerson(team, c.autre.uid, c.autre.key) : null;
+        if (q && q.id !== p.id) R.pairs.push({ a: p.id, b: q.id, ensemble: c.type === "ensemble", soft });
+        break;
+      }
+      case "tagMin": if (c.tag && c.n > 0) R.tagRules.push({ tag: c.tag, n: c.n, soft }); break;
+      case "effectif": joursDe(c, mDates).forEach((dk) => { const m = (R.minDay[dk] ||= {}); (c.half ? [c.half] : ["M", "AM"]).forEach((h) => { m[h] = Math.max(m[h] || 0, c.n || 0); }); }); break;
+      default: break;
+    }
+  });
+  return R;
+}
+
+const JOURS_SEMAINE = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const periode = (c) => (c.du && c.au && c.du !== c.au ? `du ${frDate(c.du)} au ${frDate(c.au)}` : c.du ? `le ${frDate(c.du)}` : c.au ? `jusqu’au ${frDate(c.au)}` : "tout le mois");
+const demiTxt = (h) => (h === "M" ? "le matin" : "l’après-midi");
+/** Phrase qui décrit une condition (« Léa ROUX : absente du 10/07 au 14/07 »). */
+export function resumeCondition(c) {
+  const qui = c.who?.name || "";
+  const p = (t) => (qui ? `${qui} : ${t}` : t);
+  switch (c.type) {
+    case "absence": return p(`absent·e ${periode(c)}`);
+    case "repos": return p(`repos ${periode(c)}`);
+    case "demi": return p(`seulement ${demiTxt(c.half)} ${periode(c)}`);
+    case "presence": return p(`présence obligatoire ${periode(c)}`);
+    case "pasCoupe": return p(`pas de coupé ${periode(c)}`);
+    case "recurrent": return p(`chaque ${(c.jours || []).map((j) => JOURS_SEMAINE[j]).join(", ") || "?"} : ${c.mode === "absent" ? "absent·e" : `seulement ${demiTxt(c.mode)}`}`);
+    case "prefere": return p(`préfère ${demiTxt(c.half)}`);
+    case "heures": return p([c.min != null && `au moins ${fmtH(c.min)}`, c.max != null && `au plus ${fmtH(c.max)}`].filter(Boolean).join(" et ") + " sur le mois");
+    case "coupes": return p([c.min != null && `au moins ${c.min}`, c.max != null && `au plus ${c.max}`].filter(Boolean).join(" et ") + " coupé(s) sur le mois");
+    case "affilee": return p(`au plus ${c.max} jours travaillés d’affilée`);
+    case "ensemble": return p(`ensemble avec ${c.autre?.name || "?"}`);
+    case "separes": return p(`jamais avec ${c.autre?.name || "?"}`);
+    case "tagMin": return `Au moins ${c.n} personne(s) « ${c.tag} » sur chaque demi-journée`;
+    case "effectif": return `Effectif minimum de ${c.n} ${c.half ? demiTxt(c.half) : "par demi-journée"} ${periode(c)}`;
+    case "note": return p(c.note || "note");
+    default: return c.type;
+  }
+}
+// Demande préalable d'un agent (table planning_souhaits) → condition proposée au responsable
+export const FORCE_PAR_DEFAUT = { absence: "obligatoire", repos: "obligatoire", demi: "obligatoire", pasCoupe: "obligatoire", recurrent: "obligatoire", prefere: "souhaitee", note: "souhaitee" };
+export function conditionDepuisSouhait(s, personne) {
+  return {
+    type: s.type, force: FORCE_PAR_DEFAUT[s.type] || "obligatoire", mois: s.mois, source: "demande", souhaitId: s.id,
+    who: { uid: s.de_uid || personne?.uid || null, key: s.de_pkey || (personne ? pkey(personne) : ""), name: personne ? `${personne.first} ${(personne.last || "").toUpperCase()}` : s.de_nom },
+    note: s.type === "note" ? s.motif : s.motif ? `Motif : ${s.motif}` : "",
+    ...(s.params || {}),
+  };
+}
+
+/** Conditions non respectées par un planning (après génération ou après des retouches à la main). */
+export function verifierConditions(conditions, team, mDates, plan, minHalf, mk) {
+  const out = [];
+  if (!plan) return out;
+  const nom = (a) => `${a.first} ${(a.last || "").toUpperCase()}`.trim();
+  const jour = (dk) => dayLabel(parseDate(dk));
+  const cell = (a, dk) => plan[a.id]?.[dk] || { type: "R" };
+  const travaille = (a, dk) => WORK.includes(cell(a, dk).type);
+  const halves = (t) => (t === "CP" ? ["M", "AM"] : t === "M" || t === "AM" ? [t] : t === "AD" ? ["M", "AM"] : []);
+  const liste = (dks) => (dks.length > 3 ? `${dks.slice(0, 3).map(jour).join(", ")} et ${dks.length - 3} autre(s)` : dks.map(jour).join(", "));
+  const ajoute = (c, texte, jours = []) => out.push({ id: c.id, force: c.force || "obligatoire", type: c.type, texte, jours });
+  conditionsDuMois(conditions, mk).forEach((c) => {
+    const p = c.who ? findPerson(team, c.who.uid, c.who.key) : null;
+    const def = CONDITIONS[c.type];
+    if (!def || c.type === "note") return;
+    if (def.personne && !p) { if (c.mois === mk) ajoute(c, `${c.who?.name || "Une personne"} n’est pas dans l’équipe ${deM(monthName(mk))} : condition sans effet.`); return; }
+    const dks = joursDe(c, mDates);
+    switch (c.type) {
+      case "absence": case "repos": { const k = dks.filter((dk) => travaille(p, dk)); if (k.length) ajoute(c, `${nom(p)} travaille alors que ${c.type === "absence" ? "absent·e" : "en repos"} : ${liste(k)}.`, k); break; }
+      case "presence": { const k = dks.filter((dk) => !travaille(p, dk)); if (k.length) ajoute(c, `${nom(p)} ne travaille pas alors que sa présence est demandée : ${liste(k)}.`, k); break; }
+      case "demi": { const k = dks.filter((dk) => travaille(p, dk) && cell(p, dk).type !== c.half); if (k.length) ajoute(c, `${nom(p)} n’est pas seulement ${c.half === "M" ? "le matin" : "l’après-midi"} : ${liste(k)}.`, k); break; }
+      case "pasCoupe": { const k = dks.filter((dk) => cell(p, dk).type === "CP"); if (k.length) ajoute(c, `${nom(p)} a un coupé alors qu’il n’en faut pas : ${liste(k)}.`, k); break; }
+      case "recurrent": {
+        const k = mDates.filter((d) => (c.jours || []).includes(d.getDay())).map(keyOf).filter((dk) => (c.mode === "absent" ? travaille(p, dk) : travaille(p, dk) && cell(p, dk).type !== c.mode));
+        if (k.length) ajoute(c, `${nom(p)} : disponibilité de la semaine non respectée (${liste(k)}).`, k);
+        break;
+      }
+      case "prefere": {
+        const tous = mDates.map(keyOf).filter((dk) => ["M", "AM"].includes(cell(p, dk).type));
+        const k = tous.filter((dk) => cell(p, dk).type !== c.half);
+        if (k.length > tous.length / 2) ajoute({ ...c, force: "souhaitee" }, `${nom(p)} préfère ${c.half === "M" ? "le matin" : "l’après-midi"} : respecté ${tous.length - k.length} jour(s) sur ${tous.length}.`, k);
+        break;
+      }
+      case "heures": {
+        const t = totalsFor(p, mDates, plan).total;
+        if (c.max != null && t > c.max + 0.01) ajoute(c, `${nom(p)} : ${fmtH(t)} sur le mois, au-dessus du maximum de ${fmtH(c.max)}.`);
+        if (c.min != null && t < c.min - 0.01) ajoute(c, `${nom(p)} : ${fmtH(t)} sur le mois, en dessous du minimum de ${fmtH(c.min)}.`);
+        break;
+      }
+      case "coupes": {
+        const n = mDates.filter((d) => cell(p, keyOf(d)).type === "CP").length;
+        if (c.max != null && n > c.max) ajoute(c, `${nom(p)} : ${n} coupés, au-dessus du maximum de ${c.max}.`);
+        if (c.min != null && n < c.min) ajoute(c, `${nom(p)} : ${n} coupés, en dessous du minimum de ${c.min}.`);
+        break;
+      }
+      case "affilee": {
+        let run = 0, pire = 0, fin = null;
+        mDates.forEach((d) => { const dk = keyOf(d); if (travaille(p, dk)) { run++; if (run > pire) { pire = run; fin = dk; } } else run = 0; });
+        if (c.max && pire > c.max) ajoute(c, `${nom(p)} travaille ${pire} jours d’affilée (maximum ${c.max}), jusqu’au ${jour(fin)}.`);
+        break;
+      }
+      case "ensemble": case "separes": {
+        const q = c.autre ? findPerson(team, c.autre.uid, c.autre.key) : null;
+        if (!q) { ajoute(c, `${c.autre?.name || "La deuxième personne"} n’est pas dans l’équipe ${deM(monthName(mk))}.`); break; }
+        const k = mDates.map(keyOf).filter((dk) => {
+          const A = halves(cell(p, dk).type), B = halves(cell(q, dk).type);
+          if (!A.length || !B.length) return false;
+          const ens = A.some((h) => B.includes(h));
+          return c.type === "ensemble" ? !ens : ens;
+        });
+        if (k.length) ajoute(c, `${nom(p)} et ${nom(q)} ${c.type === "ensemble" ? "ne sont pas ensemble" : "sont ensemble"} : ${liste(k)}.`, k);
+        break;
+      }
+      case "tagMin": {
+        const k = [];
+        mDates.forEach((d) => { const dk = keyOf(d); ["M", "AM"].forEach((h) => { const n = team.filter((a) => (a.tags || []).includes(c.tag) && halves(cell(a, dk).type).includes(h)).length; if (n < c.n) k.push(dk); }); });
+        const u = [...new Set(k)];
+        if (u.length) ajoute(c, `Moins de ${c.n} personne(s) « ${c.tag} » sur une demi-journée : ${liste(u)}.`, u);
+        break;
+      }
+      case "effectif": {
+        const k = dks.filter((dk) => (c.half ? [c.half] : ["M", "AM"]).some((h) => team.filter((a) => halves(cell(a, dk).type).includes(h) && cell(a, dk).type !== "AD").length < c.n));
+        if (k.length) ajoute(c, `Effectif renforcé (${c.n}) non atteint : ${liste(k)}.`, k);
+        break;
+      }
+      default: break;
+    }
+  });
+  return out.sort((a, b) => (a.force === b.force ? 0 : a.force === "obligatoire" ? -1 : 1));
 }
 
 /** Heures cumulées par personne (pkey) sur les mois donnés, versions validées en priorité. */
@@ -258,6 +662,9 @@ export function emptyState() {
     badges: { styles: null, prefs: {}, log: {}, print: null },
     published: {},   // mois publiés à l'équipe : { "2027-06": { at, by } }
     journal: [],     // qui a changé quoi et quand : [{ id, at, by, mk, text }]
+    conditions: [],  // conditions de génération (voir CONDITIONS)
+    generations: {}, // dernière génération de chaque mois : { at, by, conditions (copie de celles utilisées) }
+    deadlines: {},   // date limite des demandes préalables, par mois : { "2027-06": "2027-05-20" }
   };
 }
 
@@ -425,7 +832,7 @@ export function publicFrom(st) {
     if (months[mk] || !st.plans[mk]) return;
     months[mk] = { status: "publie", at: p.at, team: (st.monthTeams[mk] || []).map(pubPerson), plan: pubPlan(st.plans[mk]) };
   });
-  return { version: DATA_VERSION, season: st.season, months, happenings: st.happenings || [], dayNotes: st.dayNotes || {} };
+  return { version: DATA_VERSION, season: st.season, months, happenings: st.happenings || [], dayNotes: st.dayNotes || {}, deadlines: st.deadlines || {} };
 }
 // Version publiée → même forme que l'état complet (les écrans agent et lecture s'en servent tels quels)
 export function fromPublic(raw) {
@@ -435,6 +842,7 @@ export function fromPublic(raw) {
   st.season = fixSeason(raw.season || {});
   st.happenings = raw.happenings || [];
   st.dayNotes = raw.dayNotes || {};
+  st.deadlines = raw.deadlines || {};
   Object.entries(raw.months || {}).forEach(([mk, m]) => {
     st.monthTeams[mk] = m.team || [];
     if (m.status === "cloture") st.archives.push({ mk, validatedAt: m.at, snapshot: m.plan || {}, team: m.team || [], log: [] });
