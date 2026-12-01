@@ -4,6 +4,9 @@
 //   action « bilan »            : bilan du mois aux responsables (le 1er de chaque mois par pg_cron, ou à la demande).
 //                                 Envoyé par l'API Brevo ET, à l'adresse d'envoi, par SMTP : les deux clés Brevo
 //                                 servent chaque mois et ne sont jamais désactivées faute d'utilisation.
+//   action « renfort » / « renfort_clos » : remplaçants prévenus, puis retenu·e prévenu·e et les autres remerciés
+//   Appels automatiques (pg_cron, déclencheur), protégés par le secret des tâches :
+//   « changements » (e-mails regroupés des changements de planning), « signalement » (absence imprévue).
 // L'adresse et le nom d'envoi se règlent dans le Planning (Réglages › E-mails), table « reglages ».
 // Secrets à créer dans Supabase (Edge Functions › Secrets) : BREVO_API_KEY (clé API Brevo),
 // BREVO_SMTP_LOGIN et BREVO_SMTP_KEY (identifiant et clé SMTP Brevo, les mêmes que dans Authentication › SMTP).
@@ -148,6 +151,120 @@ export async function bilan(admin: any) {
   return { success: true, smtp, envoyes: destinataires.length - echecs.length, echecs }
 }
 
+/* ───────── Lot 4 : changements, absences imprévues, renforts ───────── */
+// Adresse du Planning (à côté du site Réservations, même origine)
+const lienPlanning = () => {
+  try { return new URL(Deno.env.get('SITE_URL') ?? '').origin + '/Planning-Handiplage/' } catch { return 'https://alexooosss.github.io/Planning-Handiplage/' }
+}
+const jourFr = (dk: string) => new Date(`${dk}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })
+const DEMI: Record<string, string> = { M: 'matin (7h20 – 13h10)', AM: 'après-midi (13h10 – 19h00)' }
+// deno-lint-ignore no-explicit-any
+async function emailsResponsables(admin: any): Promise<string[]> {
+  const { data: users } = await admin.auth.admin.listUsers({ perPage: 1000 })
+  return (users?.users ?? []).filter((u: { app_metadata?: Record<string, unknown>; email?: string }) => u.app_metadata?.role === 'staff' && u.app_metadata?.responsable && u.email).map((u: { email: string }) => u.email.toLowerCase())
+}
+// deno-lint-ignore no-explicit-any
+async function emailDe(admin: any, uid: string): Promise<string | null> {
+  const { data } = await admin.auth.admin.getUserById(uid)
+  return data?.user?.email ?? null
+}
+
+// Changements de planning : un e-mail par personne, 10 minutes après sa dernière modification
+// deno-lint-ignore no-explicit-any
+async function envoyerChangements(admin: any) {
+  const debut = new Date().toISOString(), limite = new Date(Date.now() - 10 * 60000).toISOString()
+  const { data: rows } = await admin.from('planning_notifs').select('*').eq('email', 'a_envoyer').order('dk')
+  // deno-lint-ignore no-explicit-any
+  const parUid = new Map<string, any[]>()
+  for (const r of rows ?? []) { if (!parUid.has(r.uid)) parUid.set(r.uid, []); parUid.get(r.uid)!.push(r) }
+  const lien = lienPlanning()
+  let envoyes = 0
+  const echecs: string[] = []
+  for (const [uid, liste] of parUid) {
+    if (liste.some((r) => r.updated_at > limite)) continue // modification encore en cours : on attend
+    const ids = liste.map((r) => r.id)
+    const email = await emailDe(admin, uid)
+    const prenom = String(liste[0].nom || '').split(' ')[0]
+    const lignes = liste.map((r) => `${r.jour} : ${r.avant} → ${r.apres}`)
+    try {
+      if (!email) throw new Error('compte sans adresse')
+      await envoyer(admin, { email, name: liste[0].nom }, 'Handiplage : votre planning a changé',
+        [`Bonjour ${prenom},`, 'Votre planning a été modifié par les responsables :', ...lignes, `Votre planning à jour : ${lien}`].join('\n\n'),
+        gabarit('Votre planning a changé', [`Bonjour ${prenom},`, 'Votre planning a été modifié par les responsables :', ...lignes, 'Ouvrez votre espace et appuyez sur « J’ai vu » pour le signaler aux responsables.'], { texte: 'Voir mon planning', url: lien }))
+      await admin.from('planning_notifs').update({ email: 'envoye', email_at: new Date().toISOString() }).in('id', ids).lte('updated_at', debut)
+      envoyes++
+    } catch (e) {
+      await admin.from('planning_notifs').update({ email: 'echec' }).in('id', ids).lte('updated_at', debut)
+      echecs.push(`${prenom} (${(e as Error).message})`)
+    }
+  }
+  return { success: true, envoyes, echecs }
+}
+
+// Absence imprévue signalée par un·e handiplagiste : e-mail immédiat aux responsables
+// deno-lint-ignore no-explicit-any
+async function prevenirSignalement(admin: any, id: string) {
+  const { data: s } = await admin.from('planning_signalements').select('*').eq('id', id).single()
+  if (!s) return { error: 'Signalement introuvable' }
+  const quoi = s.type === 'MAL' ? 'un arrêt maladie' : 'une absence'
+  const periode = s.du === s.au ? `le ${jourFr(s.du)}` : `du ${jourFr(s.du)} au ${jourFr(s.au)}`
+  const auj = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })
+  const paragraphes = [`${s.de_nom || 'Un·e handiplagiste'} signale ${quoi} ${periode}${s.du === auj ? ' (aujourd’hui)' : ''}.`,
+    ...(s.mot ? [`Son message : « ${s.mot} »`] : []), 'Ouvrez le Planning pour confirmer l’absence ; le site proposera ensuite un appel à renfort si une demi-journée passe sous le minimum.']
+  const lien = lienPlanning() + '?page=planning'
+  let envoyes = 0
+  for (const m of await emailsResponsables(admin)) {
+    try { await envoyer(admin, { email: m }, `Handiplage : ${s.de_nom || 'absence'} ne pourra pas venir`, [...paragraphes, lien].join('\n\n'), gabarit('Absence signalée', paragraphes, { texte: 'Ouvrir le Planning', url: lien })); envoyes++ } catch { /* suivant */ }
+  }
+  return { success: true, envoyes }
+}
+
+// Appel à renfort : prévient les remplaçants qui ne l'ont pas encore été
+// deno-lint-ignore no-explicit-any
+async function prevenirRenfort(admin: any, id: string) {
+  const { data: r } = await admin.from('planning_renforts').select('*').eq('id', id).single()
+  if (!r || r.statut !== 'ouvert') return { error: 'Appel à renfort introuvable ou clos' }
+  const { data: reps } = await admin.from('planning_renfort_reponses').select('*').eq('renfort_id', id).eq('statut', 'prevenu').is('email_at', null)
+  const lien = lienPlanning() + `?renfort=${id}`
+  let envoyes = 0
+  const echecs: string[] = []
+  for (const p of reps ?? []) {
+    const prenom = String(p.nom || '').split(' ')[0]
+    const email = await emailDe(admin, p.uid)
+    const paragraphes = [`Bonjour ${prenom},`, `Il manque une personne le ${jourFr(r.dk)}, ${DEMI[r.demi] ?? r.demi}.`, 'Êtes-vous disponible pour venir en renfort ? Répondez depuis votre espace : « Disponible » ou « Pas disponible ». Un responsable choisira parmi les personnes disponibles.']
+    try {
+      if (!email) throw new Error('compte sans adresse')
+      await envoyer(admin, { email, name: p.nom }, `Handiplage : renfort demandé le ${jourFr(r.dk)}`, [...paragraphes, lien].join('\n\n'), gabarit('Renfort demandé', paragraphes, { texte: 'Répondre', url: lien }))
+      await admin.from('planning_renfort_reponses').update({ email_at: new Date().toISOString() }).eq('id', p.id)
+      envoyes++
+    } catch (e) { echecs.push(`${prenom} (${(e as Error).message})`) }
+  }
+  return { success: true, envoyes, echecs }
+}
+
+// Appel à renfort pourvu : la personne retenue est prévenue, les autres sont remerciées
+// deno-lint-ignore no-explicit-any
+async function cloreRenfort(admin: any, id: string) {
+  const { data: r } = await admin.from('planning_renforts').select('*').eq('id', id).single()
+  if (!r) return { error: 'Appel à renfort introuvable' }
+  const { data: reps } = await admin.from('planning_renfort_reponses').select('*').eq('renfort_id', id).not('email_at', 'is', null)
+  const quand = `le ${jourFr(r.dk)}, ${DEMI[r.demi] ?? r.demi}`
+  let envoyes = 0
+  for (const p of reps ?? []) {
+    const prenom = String(p.nom || '').split(' ')[0]
+    const email = await emailDe(admin, p.uid)
+    if (!email) continue
+    const retenu = p.statut === 'retenu'
+    const paragraphes = retenu
+      ? [`Bonjour ${prenom},`, `Vous êtes retenu·e pour le renfort ${quand}. Votre planning est mis à jour. Merci !`]
+      : r.statut === 'annule'
+        ? [`Bonjour ${prenom},`, `Le renfort ${quand} n’est finalement plus nécessaire. Merci pour votre réponse.`]
+        : [`Bonjour ${prenom},`, `Le renfort ${quand} est pourvu. Merci pour votre réponse.`]
+    try { await envoyer(admin, { email, name: p.nom }, `Handiplage : renfort du ${jourFr(r.dk)}`, paragraphes.join('\n\n'), gabarit(retenu ? 'Vous êtes retenu·e' : 'Renfort pourvu', paragraphes, retenu ? { texte: 'Voir mon planning', url: lienPlanning() } : undefined)); envoyes++ } catch { /* suivant */ }
+  }
+  return { success: true, envoyes }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   const url = Deno.env.get('SUPABASE_URL') ?? '', service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', anon = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
@@ -159,7 +276,13 @@ Deno.serve(async (req) => {
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
     const { data: s } = await admin.from('taches_secret').select('secret').eq('id', 1).single()
     if (!s || s.secret !== secret) return json({ error: 'Non autorisé' }, 401)
-    try { return json(await bilan(admin)) } catch (e) { return json({ error: (e as Error).message }, 500) }
+    let c: { action?: string; id?: string } = {}
+    try { c = await req.json() } catch { /* corps vide : bilan */ }
+    try {
+      if (c.action === 'changements') return json(await envoyerChangements(admin))
+      if (c.action === 'signalement' && c.id) return json(await prevenirSignalement(admin, c.id))
+      return json(await bilan(admin))
+    } catch (e) { return json({ error: (e as Error).message }, 500) }
   }
 
   // Réservé aux responsables
@@ -168,7 +291,7 @@ Deno.serve(async (req) => {
   if (!user || user.app_metadata?.role !== 'staff' || !user.app_metadata?.responsable) return json({ error: 'Réservé aux responsables' }, 403)
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
 
-  let corps: { action?: string; ids?: string[]; saison?: number }
+  let corps: { action?: string; ids?: string[]; saison?: number; id?: string }
   try { corps = await req.json() } catch { return json({ error: 'Requête invalide' }, 400) }
 
   try {
@@ -180,6 +303,8 @@ Deno.serve(async (req) => {
     }
 
     if (corps.action === 'bilan') return json(await bilan(admin))
+    if (corps.action === 'renfort' && corps.id) return json(await prevenirRenfort(admin, corps.id))
+    if (corps.action === 'renfort_clos' && corps.id) return json(await cloreRenfort(admin, corps.id))
 
     if (corps.action === 'relancer_anciens') {
       const saison = Number(corps.saison)
