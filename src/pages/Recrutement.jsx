@@ -41,6 +41,16 @@ function avancement(r, docs) {
   return { etat, valides, attendus: attendus.length, aVerifier, refuses, complet: valides === attendus.length };
 }
 
+// Renvoie l'invitation (ou, si le lien a déjà servi, un e-mail pour choisir son mot de passe)
+async function renvoyerInvitation(r, say) {
+  const { data, error } = await supabase.functions.invoke("inviter-recrue", { body: { action: "renvoyer", recrueId: r.id } });
+  const erreur = error ? (await error.context?.json?.().catch(() => null))?.error || error.message : data?.error;
+  if (erreur) { say(`Renvoi impossible : ${erreur}`); return; }
+  say(data?.envoi === "mot_de_passe"
+    ? `E-mail envoyé à ${r.email} : ${r.prenom} y trouvera un lien pour choisir son mot de passe, puis arrivera sur son dossier.`
+    : `Nouvelle invitation envoyée à ${r.email}.`);
+}
+
 export default function Recrutement({ months, monthTeams, setMonthTeams, say }) {
   const [recrues, setRecrues] = useState(null);
   const [docs, setDocs] = useState([]);
@@ -75,7 +85,7 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, say }) 
       {erreur && <div className="note danger" role="alert"><AlertTriangle size={16} /><span>Les dossiers n’ont pas pu être chargés. Vérifiez que la migration « recrutement » a bien été exécutée dans Supabase, puis rechargez la page.</span></div>}
       {recrues === null && <div className="panel empty-state"><Loader2 size={24} className="spin" /><p>Chargement des dossiers…</p></div>}
 
-      {recrues && onglet === "dossiers" && <Dossiers recrues={recrues} docs={docs} ouvrir={setOuvert} inviter={() => setOnglet("inviter")} />}
+      {recrues && onglet === "dossiers" && <Dossiers recrues={recrues} docs={docs} ouvrir={setOuvert} inviter={() => setOnglet("inviter")} say={say} />}
       {recrues && onglet === "inviter" && <Inviter months={months} say={say} apres={() => { charger(); setOnglet("dossiers"); }} />}
       {recrues && onglet === "tenues" && <Tenues recrues={recrues} />}
       {recrues && onglet === "reglages" && config && <Reglages config={config} say={say} apres={charger} />}
@@ -89,7 +99,7 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, say }) 
 }
 
 /* ---------- Liste des dossiers ---------- */
-function Dossiers({ recrues, docs, ouvrir, inviter }) {
+function Dossiers({ recrues, docs, ouvrir, inviter, say }) {
   if (!recrues.length) {
     return (
       <div className="panel empty-state">
@@ -113,7 +123,10 @@ function Dossiers({ recrues, docs, ouvrir, inviter }) {
                   <td><button className="btn btn-quiet btn-sm rec-nom" onClick={() => ouvrir(r.id)}>{nomComplet(r)}</button></td>
                   <td>{FONCTIONS[r.fonction]}</td>
                   <td>{r.mois.map((m) => monthName(m)).join(", ") || "—"}</td>
-                  <td><span className={`chip ${a.etat.c}`}>{a.etat.t}</span></td>
+                  <td>
+                    <span className={`chip ${a.etat.c}`}>{a.etat.t}</span>
+                    {r.statut === "invite" && <button className="btn btn-quiet btn-sm rec-renvoyer" onClick={() => renvoyerInvitation(r, say)}><Mail size={14} />Renvoyer<span className="sr"> l’invitation à {nomComplet(r)}</span></button>}
+                  </td>
                   <td>{a.valides} / {a.attendus} validés{a.aVerifier ? ` · ${a.aVerifier} à vérifier` : ""}{a.refuses ? ` · ${a.refuses} refusé${a.refuses > 1 ? "s" : ""}` : ""}</td>
                   <td>{formationPsc1(r) || "—"}{r.formation_psc1 ? " ✓" : ""}</td>
                   <td>{r.visite_medicale ? dateFr(r.visite_medicale) : "—"}</td>
@@ -240,7 +253,8 @@ function Fiche({ r, docs, config, monthTeams, setMonthTeams, say, recharger, fer
           <p className="muted">{FONCTIONS[r.fonction]} · {r.mois.map((m) => monthName(m)).join(", ")} {r.saison} · <a href={`mailto:${r.email}`}>{r.email}</a></p>
           <div className="rec-actions-fiche">
             {r.telephone && <a className="btn btn-ghost btn-sm" href={`tel:${r.telephone.replace(/\s/g, "")}`}><Phone size={15} />Appeler</a>}
-            {r.statut !== "valide" && <a className="btn btn-ghost btn-sm" href={mailRelance}><Mail size={15} />Relancer par e-mail</a>}
+            {r.statut !== "valide" && <button className="btn btn-ghost btn-sm" onClick={() => renvoyerInvitation(r, say)}><Mail size={15} />Renvoyer l’invitation</button>}
+            {r.statut !== "valide" && <a className="btn btn-ghost btn-sm" href={mailRelance}><Mail size={15} />Écrire une relance</a>}
             {refuses.length > 0 && <a className="btn btn-ghost btn-sm" href={mailRefus}><Mail size={15} />Prévenir par e-mail ({refuses.length} à refaire)</a>}
           </div>
 

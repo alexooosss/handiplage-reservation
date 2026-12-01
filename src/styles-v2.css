@@ -344,3 +344,4 @@ label.nav-item { cursor: pointer; }
 .lect-urgence { font-size: 13px; }
 .lect-urgence summary { cursor: pointer; color: var(--ink-3); padding: 4px 0; }
 .lect-urgence p { margin: 4px 0 0; }
+.rec-renvoyer { margin-left: 6px; }
