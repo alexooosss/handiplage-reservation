@@ -92,7 +92,7 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
       {erreur && <div className="note danger" role="alert"><AlertTriangle size={16} /><span>Les dossiers n’ont pas pu être chargés. Vérifiez que la migration « recrutement » a bien été exécutée dans Supabase, puis rechargez la page.</span></div>}
       {recrues === null && <div className="panel empty-state"><Loader2 size={24} className="spin" /><p>Chargement des dossiers…</p></div>}
 
-      {recrues && onglet === "dossiers" && <Dossiers recrues={recrues} docs={docs} ouvrir={setOuvert} inviter={() => setOnglet("inviter")} say={say} />}
+      {recrues && onglet === "dossiers" && <Dossiers recrues={recrues} docs={docs} months={months} monthTeams={monthTeams} ouvrir={setOuvert} inviter={() => setOnglet("inviter")} say={say} />}
       {recrues && onglet === "inviter" && <Inviter months={months} say={say} apres={() => { charger(); setOnglet("dossiers"); }} />}
       {recrues && onglet === "tenues" && <Tenues recrues={recrues} />}
       {recrues && onglet === "reglages" && config && <Reglages config={config} say={say} apres={charger} />}
@@ -106,7 +106,7 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
 }
 
 /* ---------- Liste des dossiers ---------- */
-function Dossiers({ recrues, docs, ouvrir, inviter, say }) {
+function Dossiers({ recrues, docs, months = [], monthTeams = {}, ouvrir, inviter, say }) {
   if (!recrues.length) {
     return (
       <div className="panel empty-state">
