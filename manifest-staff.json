@@ -4,7 +4,7 @@
   "short_name": "Handiplage Staff",
   "description": "Interface staff de la Handiplage d'Antibes (tablette de plage)",
   "start_url": "./index.html",
-  "scope": "./",
+  "scope": "/",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
