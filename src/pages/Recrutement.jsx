@@ -25,6 +25,12 @@ const formationPsc1 = (r) => {
   return new Date(`${r.psc1_date}T12:00:00`) >= lim ? "Recyclage" : "Formation initiale";
 };
 
+// Mois de la saison où la personne figure dans l'équipe du planning
+const moisDansEquipe = (r, months, monthTeams) => {
+  const cle = pkey({ first: r.prenom.trim(), last: r.nom.trim() });
+  return months.filter((m) => (monthTeams[m] || []).some((p) => pkey(p) === cle));
+};
+
 // Avancement d'un dossier, d'après son statut et ses documents
 function avancement(r, docs) {
   const mes = docs.filter((d) => d.recrue_id === r.id);
@@ -52,7 +58,7 @@ async function renvoyerInvitation(r, say) {
     : `Nouvelle invitation envoyée à ${r.email}.`);
 }
 
-export default function Recrutement({ months, monthTeams, setMonthTeams, say }) {
+export default function Recrutement({ months, monthTeams, setMonthTeams, archives = [], say }) {
   const [recrues, setRecrues] = useState(null);
   const [docs, setDocs] = useState([]);
   const [config, setConfig] = useState(null);
@@ -93,7 +99,7 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, say }) 
 
       {ouvert && recrues && (
         <Fiche key={ouvert} r={recrues.find((x) => x.id === ouvert)} docs={docs.filter((d) => d.recrue_id === ouvert)} config={config || {}}
-          monthTeams={monthTeams} setMonthTeams={setMonthTeams} say={say} recharger={charger} fermer={() => setOuvert(null)} />
+          months={months} archives={archives} monthTeams={monthTeams} setMonthTeams={setMonthTeams} say={say} recharger={charger} fermer={() => setOuvert(null)} />
       )}
     </>
   );
@@ -123,7 +129,15 @@ function Dossiers({ recrues, docs, ouvrir, inviter, say }) {
                 <tr key={r.id}>
                   <td><button className="btn btn-quiet btn-sm rec-nom" onClick={() => ouvrir(r.id)}>{nomComplet(r)}<span className="rec-ouvrir">Ouvrir le dossier<ChevronRight size={14} /></span></button></td>
                   <td>{FONCTIONS[r.fonction]}</td>
-                  <td>{r.mois.map((m) => monthName(m)).join(", ") || "—"}</td>
+                  <td>
+                    {r.mois.map((m) => monthName(m)).join(", ") || "—"}
+                    {r.statut === "valide" && (() => {
+                      const dans = moisDansEquipe(r, months, monthTeams);
+                      return dans.length
+                        ? <span className="rec-equipe-txt">Équipe : {dans.map(monthName).join(", ")}</span>
+                        : <span className="rec-equipe-txt warn">Dans aucune équipe</span>;
+                    })()}
+                  </td>
                   <td>
                     <span className={`chip ${a.etat.c}`}>{a.etat.t}</span>
                     {r.statut === "invite" && <button className="btn btn-quiet btn-sm rec-renvoyer" onClick={() => renvoyerInvitation(r, say)}><Mail size={14} />Renvoyer<span className="sr"> l’invitation à {nomComplet(r)}</span></button>}
@@ -187,7 +201,7 @@ function Inviter({ months, say, apres }) {
 }
 
 /* ---------- Fiche d'une recrue ---------- */
-function Fiche({ r, docs, config, monthTeams, setMonthTeams, say, recharger, fermer }) {
+function Fiche({ r, docs, config, months = [], archives = [], monthTeams, setMonthTeams, say, recharger, fermer }) {
   const [motifs, setMotifs] = useState({});
   const [admin, setAdmin] = useState({ visite_medicale: r?.visite_medicale || "", formation_handiplagiste: !!r?.formation_handiplagiste, formation_psc1: !!r?.formation_psc1, note_interne: r?.note_interne || "" });
   const [occupe, setOccupe] = useState(false);
@@ -241,6 +255,19 @@ function Fiche({ r, docs, config, monthTeams, setMonthTeams, say, recharger, fer
     setOccupe(false);
     await recharger();
     say(`${r.prenom} rejoint l’équipe (${r.mois.map(monthName).join(", ")}) et peut se connecter à son planning.`);
+  };
+
+  // Ajouter / retirer la personne de l'équipe d'un mois (même fiche que la page Équipe)
+  const basculerEquipe = (m, ajouter) => {
+    const personne = { first: r.prenom.trim(), last: r.nom.trim() };
+    const cle = pkey(personne);
+    setMonthTeams((mt) => {
+      const equipe = mt[m] || [];
+      if (ajouter) return equipe.some((p) => pkey(p) === cle) ? mt : { ...mt, [m]: [...equipe, { id: uid(), ...personne, role: r.fonction, restDay: 2 }] };
+      return { ...mt, [m]: equipe.filter((p) => pkey(p) !== cle) };
+    });
+    say(ajouter ? `${r.prenom} ajouté·e à l’équipe de ${monthName(m).toLowerCase()}. Pensez à générer ou ajuster le planning du mois.`
+                : `${r.prenom} retiré·e de l’équipe de ${monthName(m).toLowerCase()}.`);
   };
 
   const lienConnexion = `${RESERVATION_URL}login.html`;
@@ -322,6 +349,26 @@ function Fiche({ r, docs, config, monthTeams, setMonthTeams, say, recharger, fer
               <button className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} onClick={enregistrerAdmin}>Enregistrer le suivi</button>
             </div>
           </section>
+
+          {r.statut === "valide" && (
+            <section><h3 className="rec-h3">Équipes du planning</h3>
+              <p className="hint" style={{ marginBottom: 8 }}>Cochez les mois où {r.prenom} doit apparaître dans le planning ({FONCTIONS[r.fonction].toLowerCase()}). Le jour de repos se règle ensuite dans la page Équipe.</p>
+              <div className="rec-equipes">
+                {months.map((m) => {
+                  const dedans = (monthTeams[m] || []).some((p) => pkey(p) === pkey({ first: r.prenom.trim(), last: r.nom.trim() }));
+                  const fige = archives.some((x) => x.mk === m);
+                  return (
+                    <label key={m} className={`rec-equipe${dedans ? " on" : ""}${fige ? " fige" : ""}`}>
+                      <input type="checkbox" checked={dedans} disabled={fige} onChange={(e) => basculerEquipe(m, e.target.checked)} />
+                      <span>{monthName(m)}</span>
+                      {fige && <small>mois validé</small>}
+                      {!fige && r.mois.includes(m) && <small>contrat</small>}
+                    </label>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {r.statut !== "valide" && (
             <section className="rec-valider">

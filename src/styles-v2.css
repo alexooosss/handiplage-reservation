@@ -411,3 +411,17 @@ label.nav-item { cursor: pointer; }
 .vd-refuser { background: var(--surface); color: #c62828; border-color: #c62828; }
 .vd-refuser:hover:not(:disabled) { background: #c62828; color: #fff; }
 .vd-btn:disabled { opacity: .35; cursor: default; }
+
+/* Équipes du planning d'une recrue validée */
+.rec-equipe-txt { display: block; font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+.rec-equipe-txt.warn { color: var(--danger); font-weight: 700; }
+.rec-equipes { display: flex; flex-wrap: wrap; gap: 8px; }
+.rec-equipe {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px;
+  border: 1.5px solid var(--line); border-radius: 999px; cursor: pointer; font-weight: 700; font-size: 14px; background: var(--surface);
+}
+.rec-equipe.on { border-color: var(--brand); background: var(--brand-soft); }
+.rec-equipe.fige { opacity: .55; cursor: default; }
+.rec-equipe small { font-weight: 600; font-size: 11.5px; color: var(--ink-3); }
+.rec-equipe input { width: 18px; height: 18px; accent-color: var(--brand); }
+.rec-equipe:focus-within { outline: 3px solid var(--brand); outline-offset: 2px; }
