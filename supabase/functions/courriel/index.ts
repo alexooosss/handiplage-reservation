@@ -138,6 +138,8 @@ export async function bilan(admin: any) {
   // 2. Par l'API, aux responsables (et à l'adresse d'envoi si le SMTP a échoué, avec une alerte)
   const alerte = smtp === 'ok' ? [] : [`Attention : l’envoi par SMTP a échoué (${smtp}). Les e-mails de connexion du site (invitations, mots de passe) risquent de ne plus partir : vérifiez la clé SMTP dans Brevo et dans Supabase.`]
   const destinataires = [...new Set([...responsables.filter((m) => smtp !== 'ok' || m !== expediteur), ...(smtp === 'ok' ? [] : [expediteur])])]
+  // Aucun autre responsable : une copie part quand même par l'API, pour que la clé API serve aussi
+  if (!destinataires.length) destinataires.push(expediteur)
   const echecs: string[] = []
   for (const m of destinataires) {
     try { await envoyer(admin, { email: m }, sujet, [intro, ...alerte, ...lignes, pied].join('\n\n'), gabarit(`Bilan de ${periode}`, [intro, ...alerte, ...lignes, pied])) }
