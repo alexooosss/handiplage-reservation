@@ -1,0 +1,5 @@
+{
+  "redirects": [
+    { "source": "/:path*", "destination": "https://alexooosss.github.io/handiplage-reservation/:path*", "permanent": false }
+  ]
+}
