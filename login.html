@@ -669,8 +669,11 @@
       const successMsg = document.getElementById('success-msg');
       const forgotBtn = document.getElementById('forgot-btn');
 
-      supabaseClient.auth.onAuthStateChange(async (event, session) => {
-        if (event === 'SIGNED_IN' && session && isInvite) {
+      // Lien d'invitation ou de mot de passe oublié : formulaire « choisir un mot de passe » (une seule fois)
+      let creationAffichee = false;
+      const afficherCreationMotDePasse = (session) => {
+        if (creationAffichee) return;
+        creationAffichee = true;
           document.getElementById('login-form').style.display = 'none';
           document.getElementById('forgot-btn').style.display = 'none';
           document.getElementById('btn-demo').style.display = 'none';
@@ -700,11 +703,22 @@
             titre.textContent = 'Créer votre mot de passe';
             intro.innerHTML = 'Bienvenue sur votre espace Handiplage.<br>Choisissez un mot de passe pour accéder à votre compte.';
           }
+      };
+
+      supabaseClient.auth.onAuthStateChange(async (event, session) => {
+        // Invitation → SIGNED_IN ; mot de passe oublié → PASSWORD_RECOVERY (avant, cet événement était ignoré :
+        // la personne arrivait connectée mais face au formulaire de connexion habituel)
+        if (isInvite && session && (event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY' || event === 'INITIAL_SESSION')) {
+          afficherCreationMotDePasse(session);
         } else if (event === 'SIGNED_IN' && session && !isInvite) {
           const page = pageApresConnexion(session);
           if (page) window.location.href = page;
         }
       });
+      // Si l'événement est passé avant que la page n'écoute, la session est déjà ouverte : on l'utilise
+      if (isInvite) {
+        getSession().then(function (s) { if (s) afficherCreationMotDePasse(s); }).catch(function () {});
+      }
 
       const setPasswordForm = document.getElementById('set-password-form');
       const setPwdBtn = document.getElementById('set-pwd-btn');
@@ -787,7 +801,8 @@
           return;
         }
         try {
-          await supabaseClient.auth.resetPasswordForEmail(email);
+          // Le lien de l'e-mail ramène sur cette même page (et donc ce même site), formulaire « nouveau mot de passe »
+          await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
           successMsg.textContent = 'Un e-mail de réinitialisation a été envoyé à ' + email + '. Vérifiez votre boîte de réception.';
         } catch (err) {
           errorMsg.textContent = 'Impossible d\'envoyer l\'e-mail de réinitialisation. Réessayez.';
