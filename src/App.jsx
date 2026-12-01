@@ -8,7 +8,7 @@ import {
   monthsInSeason, monthDates, monthName, buildPlanning, keyOf, pkey, uid, todayKey, frDate, loadState, emptyState, DATA_VERSION, seasonHours, deM, parseDate, dayLabel, SHIFTS, fmtH,
   monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear,
   resoudreConditions, verifierConditions, conditionDepuisSouhait, conditionsDuMois, fixSeason,
-  regles, definirAbsences, cellulesParPersonne } from "./data.js";
+  regles, definirAbsences, cellulesParPersonne, changementsPublies } from "./data.js";
 import { Avatar } from "./ui.jsx";
 import Planning from "./pages/Planning.jsx";
 import Equipe from "./pages/Equipe.jsx";
@@ -130,6 +130,14 @@ export default function App() {
   // Enregistrement automatique 2,5 s après la dernière modification (planning complet + version publiée).
   // La base n'écrit que si personne n'a enregistré entre-temps ; sinon on récupère la version de l'autre
   // responsable, on y ajoute nos modifications (fusion case par case) et on réessaie.
+  // Mois publié : chaque changement d'horaire est signalé à la personne (son espace, et un e-mail regroupé
+  // si le jour est dans les 7 prochains jours). Plusieurs changements du même jour n'en font qu'un.
+  const signalerChangements = (avant, apres) => {
+    const ch = changementsPublies(avant, apres);
+    if (!ch.length) return;
+    supabase.rpc("noter_changements", { p_changes: ch, p_par: session?.name || "" })
+      .then(({ error }) => { if (error) console.warn("Changements non signalés :", error.message); });
+  };
   const enregistrer = async (sent) => {
     inflight.current = true;
     // Les comptes (Supabase Auth) et les demandes (table planning_demandes) ne sont plus dans le planning
@@ -137,7 +145,12 @@ export default function App() {
     const payload = { ...reste, version: DATA_VERSION, ...(legacyRef.current ? { legacyV1: legacyRef.current } : {}) };
     const { data: stamp, error } = await supabase.rpc("save_planning", { p_id: PLANNING_ID, p_expected: version.current, p_data: payload, p_public: publicFrom(sent) });
     if (error) { inflight.current = false; console.error(error); setSave({ s: "error" }); return; }
-    if (stamp) { version.current = stamp; base.current = sent; inflight.current = false; setSave({ s: "saved", at: new Date() }); return; }
+    if (stamp) {
+      const avant = base.current;
+      version.current = stamp; base.current = sent; inflight.current = false; setSave({ s: "saved", at: new Date() });
+      signalerChangements(avant, sent);
+      return;
+    }
     const { data: row, error: e2 } = await supabase.from("planning_state").select("data, updated_at").eq("id", PLANNING_ID).maybeSingle();
     inflight.current = false;
     if (e2 || !row) { setConflict(true); setSave({ s: "error" }); return; }
@@ -193,6 +206,27 @@ export default function App() {
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [session?.uid, mode, fetchSouhaits]);
+
+  /* ---------- Changements signalés aux handiplagistes : table planning_notifs ---------- */
+  // L'agent ne reçoit que les siens (règles de la base) ; les responsables voient tout, avec « vu / pas vu »
+  const [notifs, setNotifs] = useState([]);
+  const fetchNotifs = useCallback(() => supabase.from("planning_notifs").select("*").order("created_at", { ascending: false }).limit(300)
+    .then(({ data, error }) => { if (!error && data) setNotifs(data); }), []);
+  useEffect(() => {
+    if (!session || mode === "lecture") return;
+    fetchNotifs();
+    const ch = supabase.channel("planning-notifs")
+      .on("postgres_changes", { event: "*", schema: "public", table: "planning_notifs" }, () => fetchNotifs())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [session?.uid, mode, fetchNotifs]);
+  const marquerVus = async (ids) => {
+    if (!ids.length) return;
+    const at = new Date().toISOString();
+    setNotifs((ns) => ns.map((n) => (ids.includes(n.id) ? { ...n, vu_at: at } : n)));
+    const { error } = await supabase.rpc("marquer_vus", { p_ids: ids });
+    if (error) fetchNotifs();
+  };
 
   /* ---------- Demandes des agents : table planning_demandes (hors du bloc JSON) ---------- */
   const [requests, setRequestsList] = useState([]);
@@ -554,7 +588,7 @@ export default function App() {
     conditions: db.conditions || [], setConditions, generations: db.generations || {},
     ouvrirCondition: (id) => { setCondAOuvrir(id); setPage("conditions"); }, condAOuvrir, setCondAOuvrir, deadlines: db.deadlines || {}, setDeadlines, souhaits, decideSouhait,
     allPeople, monthTeams: db.monthTeams, setMonthTeams, badges: db.badges, setBadges,
-    regles: R, setRegles, cells,
+    regles: R, setRegles, cells, notifs,
     covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
   };
   const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions }[page];
@@ -667,7 +701,7 @@ export default function App() {
         <main className="page">
           {isAdmin ? <Page {...ctx} />
             : mode === "lecture" ? <Lecture {...{ team, plan, dates, mk, mName, season, dayNotes: db.dayNotes, happenings: db.happenings, today: todayKey(), monthStatus: status(mk) }} />
-            : <Agent me={findPerson(team, session.uid, session.pkey)} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {} }} />}
+            : <Agent me={findPerson(team, session.uid, session.pkey)} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {}, notifs, marquerVus }} />}
         </main>
       </div>
 

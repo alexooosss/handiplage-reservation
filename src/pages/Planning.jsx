@@ -65,6 +65,7 @@ export default function Planning(p) {
       </div>
 
       <RecapConditions {...p} ecarts={ecarts} />
+      <ChangementsSignales notifs={(p.notifs || []).filter((n) => n.mk === mk)} mName={mName} />
 
       <div className={`plan-wrap${sel ? " open" : ""}`}>
         <div className="grid-scroll" role="region" aria-label="Grille du planning" tabIndex={0}>
@@ -140,6 +141,36 @@ export default function Planning(p) {
       </div>
       <Legend minHalf={season.minHalf} />
     </>
+  );
+}
+
+/* Changements signalés à l’équipe pour ce mois (mois publié) : qui a vu, e-mail envoyé ou non */
+function ChangementsSignales({ notifs, mName }) {
+  if (!notifs.length) return null;
+  const nonVus = notifs.filter((n) => !n.vu_at).length;
+  const quand = (t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " à " + new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  return (
+    <details className="panel cond-recap">
+      <summary>
+        <b>{notifs.length} changement{notifs.length > 1 ? "s" : ""} signalé{notifs.length > 1 ? "s" : ""} à l’équipe en {mName.toLowerCase()}</b>
+        {nonVus > 0 ? <span className="chip warn">{nonVus} pas encore vu{nonVus > 1 ? "s" : ""}</span> : <span className="chip ok"><CheckCircle2 size={11} /> tous vus</span>}
+      </summary>
+      <div className="cond-list">
+        {notifs.map((n) => (
+          <article key={n.id} className="cond-item">
+            <div className="cond-txt">
+              <b>{n.nom} · {n.jour}</b>
+              <span className="small">{n.avant} → {n.apres}</span>
+              <span className="cond-tags">
+                {n.vu_at ? <span className="chip ok"><CheckCircle2 size={11} /> vu le {quand(n.vu_at)}</span> : <span className="chip warn">pas encore vu</span>}
+                <span className="chip neutral">{n.email === "envoye" ? `e-mail envoyé le ${quand(n.email_at)}` : n.email === "a_envoyer" ? "e-mail dans les 10 min" : n.email === "echec" ? "e-mail non parti" : "espace seulement (plus de 7 jours)"}</span>
+                {n.par && <span className="muted small">par {n.par}</span>}
+              </span>
+            </div>
+          </article>
+        ))}
+      </div>
+    </details>
   );
 }
 

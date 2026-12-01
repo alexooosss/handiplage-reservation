@@ -1030,6 +1030,35 @@ export function fromPublic(raw) {
   return st;
 }
 
+/* ---------- Changements à signaler aux handiplagistes (mois publié) ---------- */
+/** Libellé d'une case tel que l'agent le lit : « Matin (7h20 – 13h10) », « Coupé (7h20 – 19h00) + 1h sup », « Maladie ». */
+export function libelleCase(c) {
+  const t = c?.type || "R", s = SHIFTS[t] || { label: t, time: "" };
+  const sup = WORK.includes(t) && !c?.comp && Number(c?.ot) > 0 ? ` + ${fmtH(c.ot)} sup` : "";
+  return `${s.label}${s.time ? ` (${s.time})` : ""}${sup}`;
+}
+/**
+ * Changements entre deux versions de l'état, pour les mois publiés des deux côtés (pas les brouillons,
+ * pas les mois clôturés) et les personnes reliées à un compte. Une case absente vaut « repos ».
+ */
+export function changementsPublies(avant, apres) {
+  const out = [];
+  if (!avant || !apres) return out;
+  Object.keys(apres.published || {}).forEach((mk) => {
+    if (!avant.published?.[mk] || !apres.plans?.[mk] || (apres.archives || []).some((a) => a.mk === mk)) return;
+    (apres.monthTeams?.[mk] || []).forEach((p) => {
+      if (!p.uid) return;
+      const A = avant.plans?.[mk]?.[p.id], B = apres.plans[mk][p.id];
+      if (!A || !B) return; // personne ajoutée ou retirée : pas un changement d'horaire
+      new Set([...Object.keys(A), ...Object.keys(B)]).forEach((dk) => {
+        const la = libelleCase(A[dk]), lb = libelleCase(B[dk]);
+        if (la !== lb) out.push({ uid: p.uid, nom: fullName(p), mk, dk, jour: cap(dayLabel(parseDate(dk))), avant: la, apres: lb });
+      });
+    });
+  });
+  return out;
+}
+
 /* ---------- Fusion de deux versions (plusieurs responsables en même temps) ---------- */
 // base = version commune de départ ; local = mes modifications ; remote = ce qu'un autre responsable a enregistré.
 // Chaque case, personne, événement… est fusionné séparément : deux responsables qui modifient des choses

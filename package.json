@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "npm run build && gh-pages -d dist",
-    "test": "node tests/data.test.mjs && node tests/conditions.test.mjs && node tests/resistance.test.mjs && node tests/temps.test.mjs"
+    "test": "node tests/data.test.mjs && node tests/conditions.test.mjs && node tests/resistance.test.mjs && node tests/temps.test.mjs && node tests/notifs.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.2",

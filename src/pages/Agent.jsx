@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox } from "lucide-react";
-import { SHIFTS, OFF, WD, MONTHS_ABBR, keyOf, parseDate, fmtH, shortDay, dayLabel, monthName, totalsFor, pkey, deM, findPerson } from "../data.js";
+import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox, BellRing, Check } from "lucide-react";
+import { SHIFTS, OFF, WD, MONTHS_ABBR, keyOf, parseDate, fmtH, shortDay, dayLabel, monthName, totalsFor, pkey, deM, findPerson, since } from "../data.js";
 import { Panel, Shift, RoleDot, Field } from "../ui.jsx";
 import AgentSouhaits from "./AgentSouhaits.jsx";
 
@@ -11,7 +11,7 @@ const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDa
  * (Planning, Événements, Demandes, Passés) n'affiche qu'une partie à la fois et le mois se choisit
  * dans la section Planning.
  */
-export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, happenings, requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus, souhaits = [], submitSouhait, retirerSouhait, deadlines = {} }) {
+export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, happenings, requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus, souhaits = [], submitSouhait, retirerSouhait, deadlines = {}, notifs = [], marquerVus }) {
   const [tab, setTab] = useState("planning");
   const [open, setOpen] = useState(null);
   const [swap, setSwap] = useState({ date: "", to: "", reason: "" });
@@ -36,9 +36,13 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
   const nameOf = (m, key, u) => findPerson(monthTeams[m], u, key)?.first || "un·e collègue";
   const pendingMine = mine.filter((r) => r.status === "pending").length;
   const idx = months.indexOf(mk);
+  // Changements de mon planning pas encore vus (repère « Nouveau » sur les jours concernés)
+  const mesNotifs = notifs.filter((n) => !myUid || n.uid === myUid);
+  const nonVus = mesNotifs.filter((n) => !n.vu_at);
+  const joursModifies = new Set(nonVus.map((n) => n.dk));
 
   const TABS = [
-    ["planning", "Planning", CalendarRange, null],
+    ["planning", "Planning", CalendarRange, nonVus.length || null],
     ["events", "Événements", Flag, upcoming.length || null],
     ["requests", "Demandes", Inbox, pendingMine || null],
     ["past", "Passés", Archive, null],
@@ -82,6 +86,7 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
             </select>
             <button className="icon-btn" aria-label="Mois suivant" disabled={idx >= months.length - 1} onClick={() => setMonth(months[idx + 1])}><ChevronRight size={20} /></button>
           </div>
+          <MesChangements notifs={mesNotifs} nonVus={nonVus} marquerVus={marquerVus} />
           {monthStatus(mk) === "en préparation" ? (
             <Panel title={`Planning ${deM(mName)} en préparation`}><p className="muted">Les responsables préparent ce planning. Il apparaîtra ici dès sa publication.</p></Panel>
           ) : !me ? (
@@ -106,11 +111,11 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
                         const sh = SHIFTS[plan[a.id][k].type]; return { a, c: plan[a.id][k], with: sh.present.filter((h) => s.present.includes(h)).length >= 2 };
                       });
                       return (
-                        <div key={k} className={`aday${isOpen ? " open" : ""}${k === TODAY ? " today" : ""}`}>
+                        <div key={k} className={`aday${isOpen ? " open" : ""}${k === TODAY ? " today" : ""}${joursModifies.has(k) ? " modifie" : ""}`}>
                           <button className="aday-btn" onClick={() => setOpen(isOpen ? null : k)} aria-expanded={isOpen}>
                             <span className="aday-date"><span>{WD[d.getDay()]}</span><b>{d.getDate()}</b></span>
                             <Shift c={c} />
-                            <span className="aday-main"><b>{s.label}</b>{c.tag && <span className="aday-tag">{c.tag === "VR" ? "veille de repos" : "lendemain de repos"}</span>}<span className="block muted num small">{s.time}</span></span>
+                            <span className="aday-main"><b>{s.label}</b>{joursModifies.has(k) && <span className="chip magenta nouveau">modifié</span>}{c.tag && <span className="aday-tag">{c.tag === "VR" ? "veille de repos" : "lendemain de repos"}</span>}<span className="block muted num small">{s.time}</span></span>
                             <span className="aday-h num">{s.hours ? fmtH(s.hours) : ""}{c.ot > 0 && <span className="block hs-txt">+{fmtH(c.ot)} sup</span>}</span>
                             <ChevronRight size={16} className="chev" />
                           </button>
@@ -174,5 +179,29 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
         </Panel>
       </div>
     </div>
+  );
+}
+
+/* Changements de mon planning (mois publié) : les nouveaux en premier, « J'ai vu » les marque comme lus */
+function MesChangements({ notifs, nonVus, marquerVus }) {
+  const vus = notifs.filter((n) => n.vu_at).slice(0, 5);
+  if (!notifs.length) return null;
+  const ligne = (n) => (
+    <div key={n.id} className={`chg${n.vu_at ? "" : " nouveau"}`}>
+      <div>
+        {!n.vu_at && <span className="chip magenta">Nouveau</span>}
+        <b>{n.jour}</b> : {n.avant} <span aria-hidden="true">→</span><span className="sr-only">devient</span> <b>{n.apres}</b>
+        <span className="block muted small">{n.par ? `par ${n.par} · ` : ""}{since(Date.parse(n.updated_at || n.created_at))}{n.email === "envoye" ? " · e-mail envoyé" : ""}</span>
+      </div>
+    </div>
+  );
+  return (
+    <Panel title={<><BellRing size={15} style={{ verticalAlign: -2 }} /> Changements de mon planning{nonVus.length ? ` · ${nonVus.length} nouveau${nonVus.length > 1 ? "x" : ""}` : ""}</>}
+      right={nonVus.length ? <button className="btn btn-primary btn-sm" onClick={() => marquerVus?.(nonVus.map((n) => n.id))}><Check size={15} />J’ai vu</button> : null} flush>
+      <div className="chg-liste">
+        {nonVus.map(ligne)}
+        {vus.length > 0 && <details className="chg-vus"><summary className="muted small">Déjà vus ({vus.length} derniers)</summary>{vus.map(ligne)}</details>}
+      </div>
+    </Panel>
   );
 }
