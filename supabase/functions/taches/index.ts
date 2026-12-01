@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
       await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
         headers: { 'api-key': Deno.env.get('BREVO_API_KEY')!, 'Content-Type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ sender: { email: reg.expediteur_email, name: reg.expediteur_nom }, to: [{ email: u.email }],
+        body: JSON.stringify({ sender: { email: reg.expediteur_email, name: reg.expediteur_nom }, replyTo: { email: reg.expediteur_email, name: reg.expediteur_nom }, to: [{ email: u.email }],
           subject: 'Handiplage : pièces de recrutement bientôt supprimées', textContent: paragraphes.join('\n\n'), htmlContent: gabarit('Pièces de recrutement bientôt supprimées', paragraphes) }),
       }).catch(() => null)
     }

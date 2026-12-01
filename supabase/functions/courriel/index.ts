@@ -32,7 +32,7 @@ export async function envoyer(admin: any, to: { email: string; name?: string }, 
   const r = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: { 'api-key': cle, 'Content-Type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ sender: { email: reg.expediteur_email, name: reg.expediteur_nom }, to: [to], subject: sujet, textContent: texte, htmlContent: html }),
+    body: JSON.stringify({ sender: { email: reg.expediteur_email, name: reg.expediteur_nom }, replyTo: { email: reg.expediteur_email, name: reg.expediteur_nom }, to: [to], subject: sujet, textContent: texte, htmlContent: html }),
   })
   if (!r.ok) throw new Error(`Brevo a refusé l’envoi (${r.status}) : ${(await r.text()).slice(0, 200)}`)
 }
