@@ -54,6 +54,10 @@ Supabase → **Edge Functions** :
 1. **Secrets** → ajouter `BREVO_API_KEY` = la clé API Brevo (étape 3.3). (`SITE_URL` existe déjà.)
 2. **Deploy a new function** → **Via Editor** → nom **`courriel`** → coller le contenu de `supabase/functions/courriel/index.ts` → **Deploy**.
 3. Même chose avec le nom **`taches`** et le contenu de `supabase/functions/taches/index.ts`.
+4. **Secrets** → ajouter aussi `BREVO_SMTP_LOGIN` (l'identifiant SMTP, `…@smtp-brevo.com`) et `BREVO_SMTP_KEY` (la clé SMTP), les mêmes que ceux de l'étape 4.
+5. **SQL Editor** → coller le contenu de `supabase/migration-lot3-bilan.sql` → **Run** : la tâche `handiplage-bilan` apparaît dans la liste.
+
+> **Bilan mensuel.** Le 1er de chaque mois, un bilan chiffré (réservations, inscriptions en attente, demandes, dossiers, vivier, dernière sauvegarde) part aux responsables par l'API Brevo. Une copie part aussi par SMTP, sur l'adresse d'envoi. Brevo désactive une clé inutilisée pendant 90 jours : ce bilan fait servir les deux clés chaque mois, y compris l'hiver. Si l'envoi par SMTP échoue, le bilan contient une alerte.
 
 ## 7. Régler l'adresse d'envoi dans le Planning
 
@@ -79,5 +83,6 @@ Pour la relire : `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in sauvegard
 | Chaque jour, 6 h–7 h | Réveil de Supabase (évite la mise en pause de l'offre gratuite) |
 | Chaque jour, 4 h 30 | Vivier : fiches sans saison depuis plus de N ans supprimées |
 | Chaque jour, 5 h–6 h | Pièces de recrutement supprimées N mois après la validation (e-mail aux responsables une semaine avant) ; justificatifs devenus inutiles supprimés |
+| Le 1er du mois, 8 h–9 h | Bilan aux responsables (API + SMTP : garde les clés Brevo actives) |
 | Chaque lundi, 4 h–5 h | Sauvegarde du planning dans la base (12 gardées, restaurables depuis Réglages) |
 | Chaque dimanche, 3 h–4 h | Sauvegarde chiffrée de toute la base dans GitHub (si l'étape 8 est faite) |
