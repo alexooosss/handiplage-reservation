@@ -34,3 +34,12 @@ D'office (sans choix nécessaire) : lien compte ↔ fiche d'équipe par identifi
 3. **E-mails et hébergement** : Brevo + Gmail de test, modèles en français, réveil, sauvegardes, justificatifs déplacés.
 4. **Pendant la saison** : types d'absence, limites d'heures + détail par jour, notifications de changement, appel à renfort.
 5. **Confort** : calendrier du téléphone, vues Aujourd'hui / Semaine, harmonisation de l'en-tête.
+
+## Lot 4 : précisions (1er décembre 2026)
+
+1. **Types d'absence** (liste courte, réglable, à faire valider par le service RH) : Repos (R), Récup (RC), Maladie, Absence non justifiée, Formation, Congé (code **CG**, car CP = coupé). Seule la Formation compte comme heures travaillées par défaut ; chaque type a sa colonne dans l'export paie.
+2. **Seuils d'alerte** (avertir sans bloquer, réglables) : 10 h/jour, 48 h/semaine, 8 h sup/semaine, 25 h sup/mois, 6 coupés/mois, 6 jours d'affilée.
+3. **Heures sup : les deux calculs.** L'export paie compte les heures au-delà de 35 h par semaine (lundi–dimanche, détail par jour) ; les 4 h 05 des demi-journées complétées en coupé restent repérées jour par jour, dans une colonne à part.
+4. **Prévenir d'un changement** (mois publié) : espace de l'agent tout de suite (repère « Nouveau », les responsables voient qui a vu) ; e-mail regroupé envoyé **10 minutes après la dernière modification** si le changement touche les 7 prochains jours (un changement annulé entre-temps ne part pas).
+5. **Renfort** : candidats classés (écartés : déjà au travail, absents, seuil obligatoire dépassé ; puis aucun seuil d'alerte dépassé, moins d'heures dans le mois, compétence manquante en tête). Les **5 premiers** cochés d'office, modifiables ; bouton « Prévenir les suivants ».
+6. **Absence imprévue** : l'agent la signale depuis son espace (« Je ne pourrai pas venir » : jour, type, mot) ; e-mail immédiat aux responsables ; un responsable confirme (l'absence est placée, renfort proposé). Rappel à l'agent d'appeler si c'est le jour même.
