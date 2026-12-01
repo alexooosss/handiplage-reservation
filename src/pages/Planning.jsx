@@ -54,6 +54,7 @@ export default function Planning(p) {
         {lows.length > 0
           ? <button className="todo-item danger" onClick={() => setSel({ day: keyOf(lows[0].d) })}><AlertTriangle size={16} />Effectif insuffisant : {lows.length} demi-journée{lows.length > 1 ? "s" : ""} sous {season.minHalf} ({lows.slice(0, 3).map((l) => `${WD[l.d.getDay()]} ${l.d.getDate()} ${l.half}`).join(", ")}{lows.length > 3 ? "…" : ""})<ArrowRight size={15} className="arrow" /></button>
           : <span className="todo-item ok"><CheckCircle2 size={16} />Toutes les demi-journées ont au moins {season.minHalf} personnes</span>}
+        {(p.signalements || []).some((s) => s.statut === "nouveau") && <button className="todo-item danger" onClick={() => setPage("renforts")}><AlertTriangle size={16} />{(p.signalements || []).filter((s) => s.statut === "nouveau").length} absence(s) imprévue(s) signalée(s) : à confirmer, puis renfort si besoin<ArrowRight size={15} className="arrow" /></button>}
         {pending.length > 0 && <button className="todo-item magenta" onClick={() => setPage("demandes")}><Inbox size={16} />{pending.length} demande{pending.length > 1 ? "s" : ""} d’agents en attente<ArrowRight size={15} className="arrow" /></button>}
         {ecarts.length > 0 && <button className={`todo-item ${ecarts.some((v) => v.force === "obligatoire") ? "danger" : "warn"}`} onClick={() => setPage("conditions")}><AlertTriangle size={16} />{ecarts.length} condition{ecarts.length > 1 ? "s" : ""} non respectée{ecarts.length > 1 ? "s" : ""} : {ecarts[0].texte}{ecarts.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
         {alertes.length > 0 && <button className="todo-item warn" onClick={() => setPage("heures")}><AlertTriangle size={16} />{alertes.length} alerte{alertes.length > 1 ? "s" : ""} de temps de travail : {alertes[0].a.first}, {alertes[0].texte.charAt(0).toLowerCase() + alertes[0].texte.slice(1)}{alertes.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
@@ -221,7 +222,7 @@ function RecapConditions({ conditions = [], generations = {}, mk, mName, ecarts,
   );
 }
 
-function Inspector({ team, plan, dates, sel, setSel, setCell, swapCells, counts, lows, season, happenings, dayNotes }) {
+function Inspector({ team, plan, dates, sel, setSel, setCell, swapCells, counts, lows, season, happenings, dayNotes, mk, archived, ouvrirRenfort, renforts = [] }) {
   if (!sel) {
     return (
       <aside className="panel inspector" aria-label="Détail">
@@ -261,6 +262,14 @@ function Inspector({ team, plan, dates, sel, setSel, setCell, swapCells, counts,
         <dt>Matin (min {season.minHalf})</dt><dd><Cov n={cnt.m} min={season.minHalf} /></dd>
         <dt>Après-midi (min {season.minHalf})</dt><dd><Cov n={cnt.am} min={season.minHalf} /></dd>
       </dl>
+      {!archived && ouvrirRenfort && (
+        <div className="rf-acts">
+          {[["M", "matin", cnt.m], ["AM", "après-midi", cnt.am]].map(([demi, l, n]) => {
+            const enCours = renforts.some((r) => r.statut === "ouvert" && r.dk === sel.day && r.demi === demi);
+            return <button key={demi} className={`btn btn-sm ${n < season.minHalf && !enCours ? "btn-primary" : "btn-ghost"}`} onClick={() => ouvrirRenfort({ mk, dk: sel.day, demi })}>{enCours ? `Renfort ${l} en cours` : `Appel à renfort · ${l}`}</button>;
+          })}
+        </div>
+      )}
     </>
   );
 

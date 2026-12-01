@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox, BellRing, Check } from "lucide-react";
+import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox, BellRing, Check, UserX, LifeBuoy, Phone, X } from "lucide-react";
 import { SHIFTS, OFF, WD, MONTHS_ABBR, keyOf, parseDate, fmtH, shortDay, dayLabel, monthName, totalsFor, pkey, deM, findPerson, since } from "../data.js";
 import { Panel, Shift, RoleDot, Field } from "../ui.jsx";
 import AgentSouhaits from "./AgentSouhaits.jsx";
@@ -11,7 +11,7 @@ const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDa
  * (Planning, Événements, Demandes, Passés) n'affiche qu'une partie à la fois et le mois se choisit
  * dans la section Planning.
  */
-export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, happenings, requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus, souhaits = [], submitSouhait, retirerSouhait, deadlines = {}, notifs = [], marquerVus }) {
+export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, happenings, requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus, souhaits = [], submitSouhait, retirerSouhait, deadlines = {}, notifs = [], marquerVus, signalements = [], signalerAbsence, retirerSignalement, renforts = [], repondreRenfort }) {
   const [tab, setTab] = useState("planning");
   const [open, setOpen] = useState(null);
   const [swap, setSwap] = useState({ date: "", to: "", reason: "" });
@@ -40,9 +40,12 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
   const mesNotifs = notifs.filter((n) => !myUid || n.uid === myUid);
   const nonVus = mesNotifs.filter((n) => !n.vu_at);
   const joursModifies = new Set(nonVus.map((n) => n.dk));
+  // Appels à renfort qui me concernent (les règles de la base ne m'envoient que les miens)
+  const mesRenforts = renforts.map((r) => ({ ...r, moi: r.reponses.find((x) => x.uid === myUid) })).filter((r) => r.moi);
+  const renfortsOuverts = mesRenforts.filter((r) => r.statut === "ouvert" && ["prevenu", "dispo", "pas_dispo"].includes(r.moi.statut));
 
   const TABS = [
-    ["planning", "Planning", CalendarRange, nonVus.length || null],
+    ["planning", "Planning", CalendarRange, (nonVus.length + renfortsOuverts.filter((r) => r.moi.statut === "prevenu").length) || null],
     ["events", "Événements", Flag, upcoming.length || null],
     ["requests", "Demandes", Inbox, pendingMine || null],
     ["past", "Passés", Archive, null],
@@ -86,7 +89,9 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
             </select>
             <button className="icon-btn" aria-label="Mois suivant" disabled={idx >= months.length - 1} onClick={() => setMonth(months[idx + 1])}><ChevronRight size={20} /></button>
           </div>
+          <RenfortsDemandes renforts={mesRenforts} repondre={repondreRenfort} />
           <MesChangements notifs={mesNotifs} nonVus={nonVus} marquerVus={marquerVus} />
+          {signalerAbsence && <SignalerAbsence nom={me ? `${me.first} ${me.last.toUpperCase()}` : ""} today={TODAY} mes={signalements.filter((s) => s.de_uid === myUid)} signaler={signalerAbsence} retirer={retirerSignalement} />}
           {monthStatus(mk) === "en préparation" ? (
             <Panel title={`Planning ${deM(mName)} en préparation`}><p className="muted">Les responsables préparent ce planning. Il apparaîtra ici dès sa publication.</p></Panel>
           ) : !me ? (
@@ -202,6 +207,80 @@ function MesChangements({ notifs, nonVus, marquerVus }) {
         {nonVus.map(ligne)}
         {vus.length > 0 && <details className="chg-vus"><summary className="muted small">Déjà vus ({vus.length} derniers)</summary>{vus.map(ligne)}</details>}
       </div>
+    </Panel>
+  );
+}
+
+/* Appels à renfort reçus : répondre « Disponible » ou « Pas disponible » tant que l'appel est ouvert */
+const DEMI_TXT = { M: "matin (7h20 – 13h10)", AM: "après-midi (13h10 – 19h00)" };
+function RenfortsDemandes({ renforts, repondre }) {
+  const ouverts = renforts.filter((r) => r.statut === "ouvert" && ["prevenu", "dispo", "pas_dispo"].includes(r.moi.statut));
+  const recents = renforts.filter((r) => !ouverts.includes(r)).slice(0, 3);
+  if (!ouverts.length && !recents.length) return null;
+  return (
+    <Panel title={<><LifeBuoy size={15} style={{ verticalAlign: -2 }} /> Renfort demandé{ouverts.length > 1 ? "s" : ""}</>} flush>
+      {ouverts.map((r) => (
+        <div key={r.id} className="chg nouveau rf-agent">
+          <div><b>{dayLabel(parseDate(r.dk))}</b>, {DEMI_TXT[r.demi]}<span className="block muted small">Il manque une personne. Êtes-vous disponible ?</span></div>
+          <div className="rf-acts">
+            <button className={`btn btn-sm ${r.moi.statut === "dispo" ? "btn-primary" : "btn-ghost"}`} aria-pressed={r.moi.statut === "dispo"} onClick={() => repondre(r.moi.id, true)}><Check size={15} />Disponible</button>
+            <button className={`btn btn-sm ${r.moi.statut === "pas_dispo" ? "btn-primary" : "btn-ghost"}`} aria-pressed={r.moi.statut === "pas_dispo"} onClick={() => repondre(r.moi.id, false)}><X size={15} />Pas disponible</button>
+            {r.moi.statut !== "prevenu" && <span className="muted small">Réponse envoyée, modifiable tant que l’appel est ouvert.</span>}
+          </div>
+        </div>
+      ))}
+      {recents.map((r) => (
+        <div key={r.id} className="chg">
+          <b>{dayLabel(parseDate(r.dk))}</b>, {DEMI_TXT[r.demi]} :{" "}
+          {r.moi.statut === "retenu" ? <span className="chip ok">vous êtes retenu·e</span> : r.statut === "annule" ? <span className="chip neutral">plus nécessaire</span> : <span className="chip neutral">pourvu, merci</span>}
+        </div>
+      ))}
+    </Panel>
+  );
+}
+
+/* « Je ne pourrai pas venir » : prévient les responsables tout de suite ; un responsable confirme */
+function SignalerAbsence({ nom, today, mes, signaler, retirer }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [f, setF] = useState({ du: today, au: "", type: "MAL", mot: "" });
+  const [envoi, setEnvoi] = useState(false);
+  const STATUT = { nouveau: ["warn", "envoyé, à confirmer"], confirme: ["ok", "confirmé"], refuse: ["neutral", "classé"] };
+  const recents = mes.slice(0, 4);
+  const valide = f.du && f.du >= today && (!f.au || f.au >= f.du);
+  return (
+    <Panel title={<><UserX size={15} style={{ verticalAlign: -2 }} /> Absence imprévue</>}
+      right={!ouvert ? <button className="btn btn-ghost btn-sm" onClick={() => setOuvert(true)}>Je ne pourrai pas venir</button> : null}>
+      {ouvert && (
+        <div className="stack" style={{ gap: 10 }}>
+          <div className="note warn"><Phone size={16} /><span>Si c’est pour <b>aujourd’hui ou demain</b>, appelez aussi votre responsable : un e-mail peut ne pas être lu à temps.</span></div>
+          <div className="form-row">
+            <Field label="Jour"><input className="input" type="date" min={today} value={f.du} onChange={(e) => setF({ ...f, du: e.target.value })} /></Field>
+            <Field label="Jusqu’au (facultatif)"><input className="input" type="date" min={f.du || today} value={f.au} onChange={(e) => setF({ ...f, au: e.target.value })} /></Field>
+          </div>
+          <Field label="Motif">
+            <select className="select" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
+              <option value="MAL">Maladie</option><option value="IN">Autre empêchement</option>
+            </select>
+          </Field>
+          <Field label="Message (facultatif)"><textarea className="input" rows={2} maxLength={500} value={f.mot} placeholder="ex. arrêt de travail jusqu’à vendredi" onChange={(e) => setF({ ...f, mot: e.target.value })} /></Field>
+          <div className="rf-acts">
+            <button className="btn btn-primary" disabled={!valide || envoi} onClick={async () => { setEnvoi(true); const ok = await signaler({ ...f, nom, au: f.au || f.du }); setEnvoi(false); if (ok) { setOuvert(false); setF({ du: today, au: "", type: "MAL", mot: "" }); } }}><Send size={15} />Prévenir les responsables</button>
+            <button className="btn btn-quiet" onClick={() => setOuvert(false)}>Annuler</button>
+          </div>
+        </div>
+      )}
+      {!ouvert && !recents.length && <p className="muted small" style={{ margin: 0 }}>Malade ou empêché·e ? Prévenez les responsables ici ; ils confirment et organisent le remplacement.</p>}
+      {recents.map((s) => {
+        const [ton, txt] = STATUT[s.statut] || ["neutral", s.statut];
+        return (
+          <div key={s.id} className="myreq">
+            <div><b>{s.du === s.au ? dayLabel(parseDate(s.du)) : `du ${dayLabel(parseDate(s.du))} au ${dayLabel(parseDate(s.au))}`}</b> · {s.type === "MAL" ? "maladie" : "empêchement"}
+              {s.mot && <span className="block muted small">« {s.mot} »</span>}{s.reponse && <span className="block small reply-txt">Réponse : {s.reponse}</span>}</div>
+            <span className={`chip ${ton}`}>{txt}</span>
+            {s.statut === "nouveau" && <button className="icon-btn" aria-label="Retirer ce signalement" onClick={() => retirer(s.id)}><X size={15} /></button>}
+          </div>
+        );
+      })}
     </Panel>
   );
 }

@@ -1030,6 +1030,45 @@ export function fromPublic(raw) {
   return st;
 }
 
+/* ---------- Appel à renfort : remplaçants classés pour une demi-journée ---------- */
+const moitiesDe = (t) => (t === "CP" || t === "AD" ? ["M", "AM"] : t === "M" || t === "AM" ? [t] : []);
+/**
+ * Remplaçants possibles pour la demi-journée « demi » (M ou AM) du jour dk.
+ * - écarté·es : déjà là, absent·es (maladie, congé…), administratif, ou qui dépasseraient 10 h dans la journée
+ *   ou 48 h dans la semaine (plafonds légaux) ;
+ * - en tête : qui apporte une compétence manquante (règle d'équipe, ex. PSC1), puis sans nouvelle alerte de
+ *   temps de travail, puis le moins d'heures dans le mois.
+ * Au repos : vient sur la demi-journée ; sur l'autre demi-journée : passe en coupé (+4h05, repéré « ajouté »).
+ */
+export function candidatsRenfort({ team, plan, dates, dk, demi, cells = {}, R, conditions = [] }) {
+  const Rx = R || regles(null);
+  const presents = team.filter((a) => moitiesDe(plan[a.id]?.[dk]?.type).includes(demi));
+  const manquent = conditions.filter((c) => c.type === "tagMin" && c.tag && c.n > 0)
+    .filter((c) => presents.filter((a) => (a.tags || []).includes(c.tag)).length < c.n).map((c) => c.tag);
+  const out = [];
+  team.forEach((a) => {
+    if (a.role === "adm") return;
+    const c = plan[a.id]?.[dk] || { type: "R", ot: 0 };
+    if (moitiesDe(c.type).includes(demi)) return;
+    let nouvelle;
+    if (c.type === "R") nouvelle = { type: demi, ot: 0, tag: null };
+    else if ((c.type === "M" || c.type === "AM") && c.type !== demi) nouvelle = { type: "CP", comp: true, manual: true, compHalf: demi, tag: null, ot: (Number(c.ot) || 0) + OT_ADD };
+    else return;
+    const base = { ...(plan[a.id] || {}), ...(cells[a.id] || {}) };
+    const avant = bilanTemps(a, dates, base, Rx), apres = bilanTemps(a, dates, { ...base, [dk]: nouvelle }, Rx);
+    const semaine = apres.semaines.find((s) => s.jours.some((j) => j.dk === dk));
+    const h = heuresCase(nouvelle);
+    const ecarte = h > Rx.seuils.jour + 0.01 ? `dépasserait ${Rx.seuils.jour} h dans la journée`
+      : semaine && semaine.heures > Rx.seuils.semaine + 0.01 ? `dépasserait ${Rx.seuils.semaine} h dans la semaine (${fmtH(semaine.heures)})` : null;
+    const cle = (x) => `${x.type}|${x.dk || ""}`;
+    const nouvellesAlertes = apres.alertes.filter((x) => !avant.alertes.some((y) => cle(y) === cle(x)));
+    out.push({ a, avant: c, nouvelle, ecarte, alertes: nouvellesAlertes, competence: manquent.filter((t) => (a.tags || []).includes(t)),
+      heuresMois: totalsFor(a, dates, plan).total, sansCompte: !a.uid });
+  });
+  return out.sort((x, y) => (!!x.ecarte - !!y.ecarte) || (y.competence.length - x.competence.length)
+    || ((x.alertes.length > 0) - (y.alertes.length > 0)) || (x.heuresMois - y.heuresMois));
+}
+
 /* ---------- Changements à signaler aux handiplagistes (mois publié) ---------- */
 /** Libellé d'une case tel que l'agent le lit : « Matin (7h20 – 13h10) », « Coupé (7h20 – 19h00) + 1h sup », « Maladie ». */
 export function libelleCase(c) {

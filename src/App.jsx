@@ -1,14 +1,14 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import {
   Users, LayoutGrid, Activity, Clock, Inbox, CalendarDays, FileDown, IdCard, Archive,
-  Wand2, CheckCircle2, Check, LogOut, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight, UserPlus, Settings, Send, Lock, ListChecks,
+  Wand2, CheckCircle2, Check, LogOut, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight, UserPlus, Settings, Send, Lock, ListChecks, LifeBuoy,
 } from "lucide-react";
 import { supabase, PLANNING_ID, RESERVATION_URL, modeDepuisSession } from "./supabase.js";
 import {
   monthsInSeason, monthDates, monthName, buildPlanning, keyOf, pkey, uid, todayKey, frDate, loadState, emptyState, DATA_VERSION, seasonHours, deM, parseDate, dayLabel, SHIFTS, fmtH,
   monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear,
   resoudreConditions, verifierConditions, conditionDepuisSouhait, conditionsDuMois, fixSeason,
-  regles, definirAbsences, cellulesParPersonne, changementsPublies } from "./data.js";
+  regles, definirAbsences, cellulesParPersonne, changementsPublies, OT_ADD } from "./data.js";
 import { Avatar } from "./ui.jsx";
 import Planning from "./pages/Planning.jsx";
 import Equipe from "./pages/Equipe.jsx";
@@ -24,6 +24,7 @@ import Lecture from "./pages/Lecture.jsx";
 import Recrutement from "./pages/Recrutement.jsx";
 import Profile from "./pages/Profile.jsx";
 import Reglages from "./pages/Reglages.jsx";
+import Renforts from "./pages/Renforts.jsx";
 import Conditions from "./pages/Conditions.jsx";
 
 const BASE = import.meta.env.BASE_URL;
@@ -227,6 +228,27 @@ export default function App() {
     const { error } = await supabase.rpc("marquer_vus", { p_ids: ids });
     if (error) fetchNotifs();
   };
+
+  /* ---------- Absences imprévues et appels à renfort (tables planning_signalements, planning_renforts) ---------- */
+  const [signalements, setSignalements] = useState([]);
+  const [renforts, setRenforts] = useState([]); // chaque appel avec ses réponses
+  const [renfortAOuvrir, setRenfortAOuvrir] = useState(null); // { mk, dk, demi } : appel à composer depuis le Planning
+  const fetchSignalements = useCallback(() => supabase.from("planning_signalements").select("*").order("created_at", { ascending: false }).limit(200)
+    .then(({ data, error }) => { if (!error && data) setSignalements(data); }), []);
+  const fetchRenforts = useCallback(() => Promise.all([
+    supabase.from("planning_renforts").select("*").order("created_at", { ascending: false }).limit(100),
+    supabase.from("planning_renfort_reponses").select("*").order("rang"),
+  ]).then(([r, p]) => { if (!r.error && r.data) setRenforts(r.data.map((x) => ({ ...x, reponses: (p.data || []).filter((y) => y.renfort_id === x.id) }))); }), []);
+  useEffect(() => {
+    if (!session || mode === "lecture") return;
+    fetchSignalements(); fetchRenforts();
+    const ch = supabase.channel("planning-renforts")
+      .on("postgres_changes", { event: "*", schema: "public", table: "planning_signalements" }, () => fetchSignalements())
+      .on("postgres_changes", { event: "*", schema: "public", table: "planning_renforts" }, () => fetchRenforts())
+      .on("postgres_changes", { event: "*", schema: "public", table: "planning_renfort_reponses" }, () => fetchRenforts())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [session?.uid, mode, fetchSignalements, fetchRenforts]);
 
   /* ---------- Demandes des agents : table planning_demandes (hors du bloc JSON) ---------- */
   const [requests, setRequestsList] = useState([]);
@@ -466,6 +488,94 @@ export default function App() {
         say("Demande envoyée. La réponse apparaîtra dans « Mes demandes ».");
       });
   };
+  /* ---------- Absence imprévue : signalée par l'agent, confirmée par un responsable ---------- */
+  const signalerAbsence = async (s) => {
+    const { error } = await supabase.from("planning_signalements").insert({ de_nom: s.nom || "", du: s.du, au: s.au || s.du, type: s.type, mot: s.mot || "" });
+    if (error) { say("Le signalement n’a pas pu être envoyé. Vérifiez la connexion internet et appelez votre responsable."); return false; }
+    fetchSignalements();
+    say("Absence signalée : les responsables sont prévenus par e-mail.");
+    return true;
+  };
+  const retirerSignalement = async (id) => { await supabase.from("planning_signalements").delete().eq("id", id); fetchSignalements(); };
+  const joursEntre = (du, au) => { const out = []; for (let d = parseDate(du); keyOf(d) <= au; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) out.push(keyOf(d)); return out; };
+  // Place l'absence dans le planning (jours d'ouverture, mois non clôturés) ; renvoie les jours placés
+  const confirmerSignalement = (s, type) => {
+    const t = type || s.type;
+    const places = [];
+    joursEntre(s.du, s.au).forEach((dk) => {
+      const m = dk.slice(0, 7);
+      if (db.archives.some((a) => a.mk === m) || !db.plans[m]) return;
+      if (!monthDates(m, season.open, season.close).some((d) => keyOf(d) === dk)) return;
+      const p = findPerson(db.monthTeams[m], s.de_uid, null);
+      if (p) places.push([m, p.id, dk]);
+    });
+    if (!places.length) { say("Rien à placer : la personne n’est pas dans l’équipe de ces jours-là, ou le planning n’existe pas encore. Le signalement reste à traiter."); return []; }
+    setPlans((pl) => {
+      const next = { ...pl };
+      places.forEach(([m, id, dk]) => { next[m] = { ...next[m], [id]: { ...(next[m]?.[id] || {}), [dk]: { type: t, ot: 0 } } }; });
+      return next;
+    });
+    const periode = s.du === s.au ? dayLabel(parseDate(s.du)) : `du ${dayLabel(parseDate(s.du))} au ${dayLabel(parseDate(s.au))}`;
+    journal(places[0][0], `Absence imprévue confirmée : ${s.de_nom}, ${periode} (${SHIFTS[t]?.label || t})${s.mot ? `. Message : « ${s.mot} »` : ""}`);
+    supabase.from("planning_signalements").update({ statut: "confirme", type: t, traite_at: new Date().toISOString(), traite_par: nomAffiche }).eq("id", s.id)
+      .then(({ error }) => { if (error) say("La confirmation n’a pas pu être enregistrée : vérifiez la connexion internet."); fetchSignalements(); });
+    say(`Absence placée dans le planning (${places.length} jour${places.length > 1 ? "s" : ""}).`);
+    return places.map(([, , dk]) => dk);
+  };
+  const refuserSignalement = (s, reponse) => supabase.from("planning_signalements")
+    .update({ statut: "refuse", reponse: reponse || "", traite_at: new Date().toISOString(), traite_par: nomAffiche }).eq("id", s.id)
+    .then(({ error }) => { say(error ? "La réponse n’a pas pu être enregistrée." : "Signalement classé ; la personne voit votre réponse dans son espace."); fetchSignalements(); });
+
+  /* ---------- Appel à renfort ---------- */
+  const nouvelleCaseRenfort = (c, demi) => (!c || c.type === "R" ? { type: demi, ot: 0, tag: null, comp: false, compHalf: null }
+    : (c.type === "M" || c.type === "AM") && c.type !== demi ? { type: "CP", comp: true, manual: true, compHalf: demi, tag: null, ot: (Number(c.ot) || 0) + OT_ADD } : null);
+  const ajouterRemplacants = async (id, candidats, rang0 = 0) => {
+    const lignes = candidats.filter((c) => c.a.uid).map((c, i) => ({ renfort_id: id, uid: c.a.uid, nom: `${c.a.first} ${c.a.last.toUpperCase()}`, rang: rang0 + i + 1 }));
+    if (lignes.length) {
+      const { error } = await supabase.from("planning_renfort_reponses").insert(lignes);
+      if (error) { say("Les remplaçants n’ont pas pu être enregistrés : vérifiez la connexion internet."); fetchRenforts(); return; }
+    }
+    const { data, error } = await supabase.functions.invoke("courriel", { body: { action: "renfort", id } });
+    const e = error ? (await error.context?.json?.().catch(() => null))?.error || error.message : data?.error;
+    fetchRenforts();
+    say(e ? `Remplaçants enregistrés : ils voient la demande dans leur espace, mais l’e-mail n’est pas parti (${e}).` : `${data?.envoyes ?? 0} remplaçant(s) prévenu(s) par e-mail et dans leur espace.`);
+  };
+  const lancerRenfort = async ({ mk: m, dk, demi, motif, candidats }) => {
+    const { data: r, error } = await supabase.from("planning_renforts").insert({ mk: m, dk, demi, motif: motif || "", cree_par: nomAffiche }).select().single();
+    if (error || !r) { say("L’appel à renfort n’a pas pu être créé. Vérifiez la connexion internet (et que la migration du lot 4 a été lancée)."); return null; }
+    journal(m, `Appel à renfort lancé : ${dayLabel(parseDate(dk))}, ${demi === "M" ? "matin" : "après-midi"}`);
+    await ajouterRemplacants(r.id, candidats, 0);
+    return r.id;
+  };
+  const choisirRenfort = async (r, rep) => {
+    const m = r.mk, p = findPerson(db.monthTeams[m], rep.uid, null);
+    if (!p || !db.plans[m] || db.archives.some((a) => a.mk === m)) { say("Impossible de placer cette personne : elle n’est plus dans l’équipe du mois, ou le mois est clôturé."); return; }
+    const c = db.plans[m][p.id]?.[r.dk] || { type: "R", ot: 0 };
+    const nouvelle = nouvelleCaseRenfort(c, r.demi);
+    if (!nouvelle) { say(`${p.first} n’est plus libre sur cette demi-journée (planning modifié entre-temps).`); return; }
+    setPlans((pl) => ({ ...pl, [m]: { ...pl[m], [p.id]: { ...(pl[m]?.[p.id] || {}), [r.dk]: { ...c, ...nouvelle } } } }));
+    journal(m, `Renfort : ${p.first} ${p.last.toUpperCase()}, ${dayLabel(parseDate(r.dk))} ${r.demi === "M" ? "matin" : "après-midi"} (${SHIFTS[c.type]?.label || c.type} → ${SHIFTS[nouvelle.type].label})`);
+    await supabase.from("planning_renfort_reponses").update({ statut: "pas_retenu" }).eq("renfort_id", r.id).neq("id", rep.id);
+    await supabase.from("planning_renfort_reponses").update({ statut: "retenu" }).eq("id", rep.id);
+    await supabase.from("planning_renforts").update({ statut: "pourvu", choisi_uid: rep.uid, clos_at: new Date().toISOString() }).eq("id", r.id);
+    supabase.functions.invoke("courriel", { body: { action: "renfort_clos", id: r.id } });
+    fetchRenforts();
+    say(`${p.first} est retenu·e : planning mis à jour, les autres personnes prévenues sont remerciées.`);
+  };
+  const annulerRenfort = async (r) => {
+    await supabase.from("planning_renforts").update({ statut: "annule", clos_at: new Date().toISOString() }).eq("id", r.id);
+    await supabase.from("planning_renfort_reponses").update({ statut: "pas_retenu" }).eq("renfort_id", r.id).in("statut", ["prevenu", "dispo", "pas_dispo"]);
+    supabase.functions.invoke("courriel", { body: { action: "renfort_clos", id: r.id } });
+    journal(r.mk, `Appel à renfort annulé : ${dayLabel(parseDate(r.dk))}, ${r.demi === "M" ? "matin" : "après-midi"}`);
+    fetchRenforts();
+    say("Appel à renfort annulé ; les personnes prévenues sont informées.");
+  };
+  const repondreRenfort = async (repId, dispo) => {
+    const { data, error } = await supabase.rpc("repondre_renfort", { p_id: repId, p_dispo: dispo });
+    fetchRenforts();
+    say(error ? "Réponse non envoyée : vérifiez la connexion internet." : data === "clos" ? "Cet appel est déjà clos. Merci quand même !" : dispo ? "Merci ! Un responsable choisit parmi les personnes disponibles ; vous serez prévenu·e." : "Réponse envoyée. Merci.");
+  };
+
   const submitSouhait = async (s) => {
     const { error } = await supabase.from("planning_souhaits").insert(s);
     if (error) { say(/row-level|policy/i.test(error.message) ? "La date limite est passée : la demande n’a pas été envoyée." : "La demande n’a pas pu être envoyée. Vérifiez la connexion internet."); return false; }
@@ -572,9 +682,12 @@ export default function App() {
   const lowCount = plan ? dates.reduce((s, d) => { const k = keyOf(d); let m = 0, am = 0; team.forEach((a) => { const t = plan[a.id]?.[k]?.type; if (t === "M" || t === "CP") m++; if (t === "AM" || t === "CP") am++; }); return s + (m < season.minHalf) + (am < season.minHalf); }, 0) : 0;
   const badgeTodo = team.filter((a) => badgeStatus(a, db.badges) !== "ok").length;
 
+  // Renforts : absences signalées à traiter + personnes disponibles à choisir
+  const aTraiterRenforts = signalements.filter((s) => s.statut === "nouveau").length
+    + renforts.filter((r) => r.statut === "ouvert" && r.reponses.some((x) => x.statut === "dispo")).length;
   const NAV = [
     ["Préparer", [["recrutement", "Recrutement", UserPlus], ["equipe", "Équipe", Users, team.length], ["conditions", "Conditions", ListChecks, souhaitsAttente ? { count: souhaitsAttente } : null], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
-    ["Contrôler", [["couverture", "Couverture", Activity], ["heures", "Heures", Clock]]],
+    ["Contrôler", [["renforts", "Renforts", LifeBuoy, aTraiterRenforts ? { count: aTraiterRenforts } : null], ["couverture", "Couverture", Activity], ["heures", "Heures", Clock]]],
     ["Communiquer", [["demandes", "Demandes", Inbox, pending.length ? { count: pending.length } : null], ["evenements", "Événements", CalendarDays], ["export", "Export", FileDown], ["badges", "Badges", IdCard, badgeTodo ? `${badgeTodo} à faire` : null]]],
     ["Gérer", [["historique", "Historique", Archive], ["reglages", "Réglages", Settings]]],
   ];
@@ -589,9 +702,11 @@ export default function App() {
     ouvrirCondition: (id) => { setCondAOuvrir(id); setPage("conditions"); }, condAOuvrir, setCondAOuvrir, deadlines: db.deadlines || {}, setDeadlines, souhaits, decideSouhait,
     allPeople, monthTeams: db.monthTeams, setMonthTeams, badges: db.badges, setBadges,
     regles: R, setRegles, cells, notifs,
+    ouvrirRenfort: (c) => { setRenfortAOuvrir(c); setPage("renforts"); setSel(null); }, renfortAOuvrir, setRenfortAOuvrir,
+    signalements, renforts, confirmerSignalement, refuserSignalement, lancerRenfort, ajouterRemplacants, choisirRenfort, annulerRenfort, nouvelleCaseRenfort,
     covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
   };
-  const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions }[page];
+  const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions, renforts: Renforts }[page];
   const moi = mode === "agent" ? findPerson(team, session.uid, session.pkey) || findPerson(Object.values(db.monthTeams).flat(), session.uid, session.pkey) : null;
   const nomAffiche = moi ? `${moi.first} ${(moi.last || "").toUpperCase()}`.trim() : session.name;
   const me = { id: session.id, name: nomAffiche, first: nomAffiche.split(" ")[0], last: nomAffiche.split(" ").slice(1).join(" ") };
@@ -701,7 +816,7 @@ export default function App() {
         <main className="page">
           {isAdmin ? <Page {...ctx} />
             : mode === "lecture" ? <Lecture {...{ team, plan, dates, mk, mName, season, dayNotes: db.dayNotes, happenings: db.happenings, today: todayKey(), monthStatus: status(mk) }} />
-            : <Agent me={findPerson(team, session.uid, session.pkey)} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {}, notifs, marquerVus }} />}
+            : <Agent me={findPerson(team, session.uid, session.pkey)} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {}, notifs, marquerVus, signalements, signalerAbsence, retirerSignalement, renforts, repondreRenfort, regles: R }} />}
         </main>
       </div>
 
