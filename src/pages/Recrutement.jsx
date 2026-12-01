@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { UserPlus, Mail, Phone, FileText, Check, X, Printer, Settings, Shirt, ClipboardList, AlertTriangle, CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
+import { UserPlus, Mail, Phone, FileText, Check, X, Printer, Settings, Shirt, ClipboardList, AlertTriangle, CheckCircle2, ExternalLink, Loader2, ChevronRight } from "lucide-react";
 import { supabase, RESERVATION_URL } from "../supabase.js";
 import { monthName, pkey, uid } from "../data.js";
 import { PageHead, Panel } from "../ui.jsx";
@@ -120,7 +120,7 @@ function Dossiers({ recrues, docs, ouvrir, inviter, say }) {
               const a = avancement(r, docs);
               return (
                 <tr key={r.id}>
-                  <td><button className="btn btn-quiet btn-sm rec-nom" onClick={() => ouvrir(r.id)}>{nomComplet(r)}</button></td>
+                  <td><button className="btn btn-quiet btn-sm rec-nom" onClick={() => ouvrir(r.id)}>{nomComplet(r)}<span className="rec-ouvrir">Ouvrir le dossier<ChevronRight size={14} /></span></button></td>
                   <td>{FONCTIONS[r.fonction]}</td>
                   <td>{r.mois.map((m) => monthName(m)).join(", ") || "—"}</td>
                   <td>
