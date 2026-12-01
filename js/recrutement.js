@@ -161,6 +161,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     short_taille: 'r-short', tour_tete: 'r-tete', pointure: 'r-pointure', tshirt_coton: 'r-coton', tshirt_antiuv: 'r-antiuv', psc1_date: 'r-psc1-date' };
   Object.keys(CHAMPS_TEXTE).forEach(function (k) { if (dossier[k] != null) $(CHAMPS_TEXTE[k]).value = dossier[k]; });
   if (dossier.psc1_possede !== null) document.querySelector('input[name="psc1"][value="' + (dossier.psc1_possede ? 'oui' : 'non') + '"]').checked = true;
+  $('r-accord-vivier').checked = !!dossier.accord_vivier;
 
   function lire() {
     var d = {};
@@ -169,6 +170,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     var psc1 = document.querySelector('input[name="psc1"]:checked');
     d.psc1_possede = psc1 ? psc1.value === 'oui' : null;
     if (d.psc1_possede !== true) d.psc1_date = null;
+    d.accord_vivier = $('r-accord-vivier').checked;
     return d;
   }
 

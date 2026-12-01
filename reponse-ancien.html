@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Handiplage — Prochaine saison</title>
+  <link rel="icon" type="image/png" sizes="128x128" href="icons/favicon-palmier.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="icons/icone-handiplage.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/public.css">
+</head>
+<body class="legal-page">
+<a href="#contenu" class="lien-evitement">Aller au contenu</a>
+
+<header class="pub-header legal-header">
+  <span class="legal-header-logo"><img src="logo-handiplage-mot-bleu.svg" alt="Handiplage"></span>
+</header>
+
+<main class="pub-container legal-main" id="contenu" tabindex="-1">
+  <h1 class="legal-title" id="titre">Prochaine saison</h1>
+
+  <div class="pub-card" id="carte">
+    <p class="legal-p" id="chargement" role="status">Chargement…</p>
+
+    <div id="question" hidden>
+      <p class="legal-p" id="question-texte"></p>
+      <div class="reponse-choix">
+        <button type="button" class="pub-btn" data-choix="oui">Oui, je suis intéressé·e</button>
+        <button type="button" class="pub-btn pub-btn-secondaire" data-choix="pas_cette_annee">Non, pas cette année</button>
+        <button type="button" class="pub-btn pub-btn-secondaire" data-choix="ne_plus">Non, ne plus me contacter</button>
+      </div>
+      <p class="pub-hint">« Ne plus me contacter » supprime définitivement vos informations de notre liste des anciens.</p>
+    </div>
+
+    <p class="legal-p" id="resultat" role="status" hidden></p>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span>© 2026 CCAS d'Antibes — Handiplage</span>
+    <a href="mentions-legales.html">Mentions légales</a>
+    <a href="politique-confidentialite.html">Politique de confidentialité</a>
+    <a href="accessibilite.html">Accessibilité : non conforme</a>
+  </div>
+</footer>
+
+<style>
+  .reponse-choix { display: flex; flex-direction: column; gap: 10px; margin: 18px 0 10px; }
+  .pub-btn-secondaire { background: #fff; color: var(--blue, #05559b); border: 2px solid currentColor; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/env.js"></script>
+<script src="js/supabase-client.js"></script>
+<script>
+(async function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var jeton = new URLSearchParams(location.search).get('j') || '';
+  var fin = function (texte) { $('chargement').hidden = true; $('question').hidden = true; $('resultat').hidden = false; $('resultat').textContent = texte; $('resultat').focus && $('resultat').setAttribute('tabindex', '-1'); };
+  if (!/^[0-9a-f-]{36}$/i.test(jeton)) { fin('Ce lien n’est pas valide. Utilisez le lien reçu par e-mail, ou contactez le service Handiplage du CCAS d’Antibes.'); return; }
+  var r = await supabaseClient.rpc('relance_ancien', { p_jeton: jeton });
+  if (r.error || !r.data) { fin('Ce lien n’est plus valide (vous avez peut-être déjà répondu). Pour toute question, contactez le service Handiplage du CCAS d’Antibes.'); return; }
+  var d = r.data;
+  $('chargement').hidden = true;
+  $('question').hidden = false;
+  $('question-texte').textContent = 'Bonjour ' + d.prenom + ', souhaitez-vous rejoindre l’équipe Handiplage pour la saison ' + (d.saison || '') + ' ?';
+  if (d.statut === 'oui' || d.statut === 'pas_cette_annee') $('question-texte').textContent += ' (Vous avez déjà répondu « ' + (d.statut === 'oui' ? 'oui' : 'pas cette année') + ' » : vous pouvez changer votre réponse.)';
+  document.querySelectorAll('[data-choix]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      var choix = b.getAttribute('data-choix');
+      if (choix === 'ne_plus' && !confirm('Vos informations seront supprimées de la liste des anciens et vous ne serez plus contacté·e. Confirmer ?')) return;
+      document.querySelectorAll('[data-choix]').forEach(function (x) { x.disabled = true; });
+      var rep = await supabaseClient.rpc('repondre_ancien', { p_jeton: jeton, p_choix: choix });
+      if (rep.error || rep.data === 'introuvable') { fin('Votre réponse n’a pas pu être enregistrée. Réessayez plus tard, ou contactez le service Handiplage.'); return; }
+      fin(choix === 'oui' ? 'Merci ! L’équipe va vous recontacter pour vous envoyer votre dossier de recrutement.'
+        : choix === 'pas_cette_annee' ? 'C’est noté, merci. Nous pourrons vous recontacter pour une prochaine saison.'
+        : 'C’est noté : vos informations ont été supprimées et vous ne serez plus contacté·e.');
+    });
+  });
+})();
+</script>
+</body>
+</html>
