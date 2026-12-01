@@ -677,8 +677,9 @@
           document.getElementById('set-password-form').style.display = 'block';
           history.replaceState(null, '', window.location.pathname);
           // Textes selon le cas : on est déjà invité, l'inscription à la Handiplage n'a pas lieu d'être ici
-          document.querySelector('.login-signup-sep').hidden = true;
-          document.querySelector('.login-signup-link').hidden = true;
+          // (style direct : le CSS de ces deux éléments impose display:flex / display:block, qui l'emporterait sur hidden)
+          document.querySelector('.login-signup-sep').style.display = 'none';
+          document.querySelector('.login-signup-link').style.display = 'none';
           const titre = document.querySelector('.login-title');
           const sousTitre = document.querySelector('.login-sub');
           const intro = document.querySelector('.login-card-intro');
