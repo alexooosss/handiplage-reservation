@@ -39,10 +39,31 @@ export const RESERVATION_URL = import.meta.env.VITE_RESERVATION_URL || `${window
  *   agent               → "agent"   : handiplagiste, son planning (pkey = sa personne)
  *   user / autre        → null      : pas d'accès au Planning
  */
+// Droits d'un compte de l'équipe (profils, réglés dans Réglages › Comptes de l'équipe).
+// Anciens comptes sans profil : « responsable » = tous les droits, sinon Réservations seulement.
+export const TOUS_DROITS = ["reservations", "plans", "levee_suspension", "evenements", "reglement_liens", "export_adresses",
+  "planning_voir", "planning_modifier", "recrutement", "reglages", "mailing", "comptes"];
+export function droitsDe(s) {
+  const m = s?.user?.app_metadata || {};
+  if (m.role !== "staff") return [];
+  if (Array.isArray(m.droits)) return m.droits;
+  return m.responsable ? TOUS_DROITS : ["reservations"];
+}
+// Page du Planning → droit nécessaire (le reste du Planning : « Modifier le Planning »)
+export function pagePermise(page, droits) {
+  if (page === "recrutement") return droits.includes("recrutement");
+  if (page === "reglages") return droits.includes("reglages") || droits.includes("comptes");
+  return droits.includes("planning_modifier");
+}
 export function modeDepuisSession(s) {
   const meta = s?.user?.app_metadata || {};
-  // Compte commun de l'équipe (sans « responsable ») : pas d'accès au Planning, il est renvoyé vers les Réservations
-  if (meta.role === "staff") return meta.responsable ? "admin" : null;
+  // Équipe : gestion (au moins un droit de gestion du Planning) ou lecture seule (« voir le Planning ») ;
+  // sans aucun droit Planning (compte commun), le compte est renvoyé vers les Réservations
+  if (meta.role === "staff") {
+    const d = droitsDe(s);
+    if (["planning_modifier", "recrutement", "reglages", "comptes"].some((x) => d.includes(x))) return "admin";
+    return d.includes("planning_voir") ? "lecture" : null;
+  }
   if (meta.role === "agent" && meta.pkey) return "agent";
   return null;
 }

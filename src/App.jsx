@@ -3,7 +3,7 @@ import {
   Users, LayoutGrid, Activity, Clock, Inbox, CalendarDays, FileDown, IdCard, Archive,
   Wand2, CheckCircle2, Check, LogOut, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight, UserPlus, Settings, Send, Lock, ListChecks, LifeBuoy, Sun,
 } from "lucide-react";
-import { supabase, PLANNING_ID, RESERVATION_URL, modeDepuisSession, ESPACE, ESPACE_TEST, changerEspace } from "./supabase.js";
+import { supabase, PLANNING_ID, RESERVATION_URL, modeDepuisSession, droitsDe, pagePermise, ESPACE, ESPACE_TEST, changerEspace } from "./supabase.js";
 import {
   monthsInSeason, monthDates, monthName, buildPlanning, keyOf, pkey, uid, todayKey, frDate, loadState, emptyState, DATA_VERSION, seasonHours, deM, parseDate, dayLabel, SHIFTS, fmtH,
   monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear,
@@ -73,7 +73,7 @@ export default function App() {
       const meta = s.user.user_metadata || {};
       const name = [meta.prenom || meta.first_name, meta.nom || meta.last_name].filter(Boolean).join(" ") || s.user.email;
       setSession((old) => (old && old.uid === s.user.id && old.mode === m ? old
-        : { id: s.user.email, uid: s.user.id, email: s.user.email, name, mode: m, pkey: s.user.app_metadata.pkey || null }));
+        : { id: s.user.email, uid: s.user.id, email: s.user.email, name, mode: m, pkey: s.user.app_metadata.pkey || null, droits: droitsDe(s) }));
     };
     supabase.auth.getSession().then(({ data }) => appliquer(data.session));
     const { data: sub } = supabase.auth.onAuthStateChange((evt, s) => { if (evt === "SIGNED_OUT" || evt === "TOKEN_REFRESHED" || evt === "USER_UPDATED") appliquer(s); });
@@ -309,6 +309,13 @@ export default function App() {
     const telephone = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches;
     return pages.includes(demandee) ? demandee : telephone ? "aujourdhui" : "planning";
   });
+  // Page non permise par le profil (ex. recrutement seul) : première page autorisée
+  useEffect(() => {
+    if (session?.mode !== "admin" || pagePermise(page, session.droits || [])) return;
+    const ordre = ["planning", "aujourdhui", "recrutement", "reglages"];
+    const p = ordre.find((x) => pagePermise(x, session.droits || []));
+    if (p) setPage(p);
+  }, [session, page]);
   const [month, setMonth] = useState(todayKey().slice(0, 7));
   const [profiles, setProfiles] = useState(() => { try { return JSON.parse(localStorage.getItem(PROFILES_KEY) || "{}"); } catch { return {}; } });
   const [profileOpen, setProfileOpen] = useState(false);
@@ -756,12 +763,16 @@ export default function App() {
   // Renforts : absences signalées à traiter + personnes disponibles à choisir
   const aTraiterRenforts = signalements.filter((s) => s.statut === "nouveau").length
     + renforts.filter((r) => r.statut === "ouvert" && r.reponses.some((x) => x.statut === "dispo")).length;
-  const NAV = [
+  const NAV_TOUT = [
     ["Préparer", [["recrutement", "Recrutement", UserPlus], ["equipe", "Équipe", Users, team.length], ["conditions", "Conditions", ListChecks, souhaitsAttente ? { count: souhaitsAttente } : null], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
     ["Contrôler", [["aujourdhui", "Aujourd’hui", Sun], ["renforts", "Renforts", LifeBuoy, aTraiterRenforts ? { count: aTraiterRenforts } : null], ["couverture", "Couverture", Activity], ["heures", "Heures", Clock]]],
     ["Communiquer", [["demandes", "Demandes", Inbox, pending.length ? { count: pending.length } : null], ["evenements", "Événements", CalendarDays], ["export", "Export", FileDown], ["badges", "Badges", IdCard, badgeTodo ? `${badgeTodo} à faire` : null]]],
     ["Gérer", [["historique", "Historique", Archive], ["reglages", "Réglages", Settings]]],
   ];
+  // Navigation selon les droits du profil
+  const mesDroits = session.droits || [];
+  const peutModifier = mesDroits.includes("planning_modifier");
+  const NAV = NAV_TOUT.map(([g, items]) => [g, items.filter(([id]) => pagePermise(id, mesDroits))]).filter(([, items]) => items.length);
   const ctx = {
     team, setTeam, plan, plans: db.plans, dates, mk, mName, months, season, setSeason, sel, setSel, setCell, swapCells,
     dayNotes: db.dayNotes, setDayNotes, happenings: db.happenings, setHappenings, requests, removeRequest, removeDoneRequests, pending, decide, setPage,
@@ -776,6 +787,7 @@ export default function App() {
     espaceTest: ESPACE_TEST, changerEspace, creerSimulation, creerComptesTest, nettoyerTest,
     ouvrirRenfort: (c) => { setRenfortAOuvrir(c); setPage("renforts"); setSel(null); }, renfortAOuvrir, setRenfortAOuvrir,
     signalements, renforts, confirmerSignalement, refuserSignalement, lancerRenfort, ajouterRemplacants, choisirRenfort, annulerRenfort, nouvelleCaseRenfort, placerDirect,
+    droits: mesDroits,
     covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
   };
   const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions, renforts: Renforts, aujourdhui: Aujourdhui }[page];
@@ -808,7 +820,7 @@ export default function App() {
         )}
         {isAdmin && <span className={`save ${save.s}${loadError ? " error" : ""}`} role="status">{saveLabel}</span>}
         {!isAdmin && loadError && <span className="save error" role="status"><AlertTriangle size={15} />Hors ligne : planning indisponible</span>}
-        {isAdmin && (() => {
+        {isAdmin && peutModifier && (() => {
           const m = mName.toLowerCase();
           const CONF = {
             regen: [`Régénérer ${m} ? Les modifications faites à la main seront perdues.`, "Régénérer", () => generate(true)],

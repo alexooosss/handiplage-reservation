@@ -44,7 +44,11 @@ export default function Reglages(props) {
   const nsOk = validDay(ns.open) && validDay(ns.close) && ns.close >= ns.open && ns.open > season.close;
   const etat = { plans, archives, monthTeams, published: publishedAll };
   const nonClotures = months.filter((m) => monthState(etat, m) !== "cloture");
-  const [rub, setRub] = useState(rubriqueDepart);
+  // Onglets selon les droits du profil : « Comptes de l'équipe » (droit comptes), les autres (droit réglages)
+  const droits = props.droits || ["reglages", "comptes"];
+  const rubriques = RUBRIQUES.filter(([k]) => (k === "comptes" ? droits.includes("comptes") : droits.includes("reglages")));
+  const [rubChoisie, setRub] = useState(rubriqueDepart);
+  const rub = rubriques.some(([k]) => k === rubChoisie) ? rubChoisie : (rubriques[0] || [""])[0];
   const ouvrir = setRub;
 
   return (
@@ -52,7 +56,7 @@ export default function Reglages(props) {
       <PageHead title="Réglages" sub="Ce qui se règle une fois pour toute la saison. Les changements sont enregistrés automatiquement." />
       {props.espaceTest && <EspaceTest {...props} />}
       <div className="seg reg-onglets" role="tablist" aria-label="Rubriques des réglages">
-        {RUBRIQUES.map(([k, l, I]) => <button key={k} role="tab" aria-selected={rub === k} aria-pressed={rub === k} onClick={() => ouvrir(k)}><I size={15} />{l}</button>)}
+        {rubriques.map(([k, l, I]) => <button key={k} role="tab" aria-selected={rub === k} aria-pressed={rub === k} onClick={() => ouvrir(k)}><I size={15} />{l}</button>)}
       </div>
       <div className="reglages" role="tabpanel">
         {rub === "saison" && <>
