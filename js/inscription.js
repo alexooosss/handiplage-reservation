@@ -673,10 +673,9 @@ function _showForm(container, insc) {
     +     '</div></div>'
     + '</div>'
 
-    // ADRESSE
+    // LIEU DE RÉSIDENCE (pas d'adresse postale)
     + '<div class="insc-section">'
-    +   '<div class="insc-section-title">Adresse</div>'
-    +   '<div class="insc-field"><label>Adresse <span class="req">*</span></label><input type="text" id="f-adresse" value="' + _escI(v.adresse) + '" placeholder="N° et nom de la voie"></div>'
+    +   '<div class="insc-section-title">Lieu de résidence</div>'
     +   '<div class="insc-row">'
     +     '<div class="insc-field insc-field-sm"><label>Code postal <span class="req">*</span></label><input type="text" id="f-cp" value="' + _escI(v.codePostal) + '" placeholder="06600"></div>'
     +     '<div class="insc-field"><label>Ville <span class="req">*</span></label><input type="text" id="f-ville" value="' + _escI(v.ville) + '" placeholder="Antibes"></div>'
@@ -732,7 +731,7 @@ function _showForm(container, insc) {
     +   '<div class="insc-engage-block">'
     +     '<div class="insc-engage-label">Communications du CCAS <span class="req">*</span></div>'
     +     '<div class="insc-radio-group insc-radio-col">'
-    +       '<label class="insc-radio"><input type="radio" name="ccas" value="accepte"' + ((!v.ccasCommunications || v.ccasCommunications === 'accepte') ? ' checked' : '') + '> J\'accepte de recevoir par mail des informations de la part du CCAS</label>'
+    +       '<label class="insc-radio"><input type="radio" name="ccas" value="accepte"' + chk(v.ccasCommunications,'accepte') + '> J\'accepte de recevoir par mail des informations de la part du CCAS</label>'
     +       '<label class="insc-radio"><input type="radio" name="ccas" value="refuse"' + chk(v.ccasCommunications,'refuse') + '> Je refuse de recevoir par mail des informations de la part du CCAS</label>'
     +     '</div>'
     +   '</div>'
@@ -1103,7 +1102,6 @@ function _handleSubmit(container, existingId, existingData) {
   const mail    = gv('f-mail');
   const mail2   = gv('f-mail2');
   const contact = ga('contact');
-  const adresse = gv('f-adresse');
   const cp      = gv('f-cp');
   const ville   = gv('f-ville');
   const pays    = gv('f-pays');
@@ -1126,7 +1124,6 @@ function _handleSubmit(container, existingId, existingData) {
   if (!mail)              errors.push('Adresse mail requise');
   if (mail !== mail2)     errors.push('Les deux adresses mail ne correspondent pas');
   if (contact.length === 0) errors.push('Modalité de contact préférée requise');
-  if (!adresse)           errors.push('Adresse requise');
   if (!cp)                errors.push('Code postal requis');
   if (!ville)             errors.push('Ville requise');
   if (!pays)              errors.push('Pays requis');
@@ -1157,7 +1154,7 @@ function _handleSubmit(container, existingId, existingData) {
     mail,
     mailConfirm:       mail2,
     contactPreference: contact,
-    adresse, codePostal: cp, ville, pays,
+    codePostal: cp, ville, pays,
     urgenceNom:        urgNom,
     urgenceTel:        urgTel,
     accompagnement:    accomp,

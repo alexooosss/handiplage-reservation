@@ -124,13 +124,13 @@ async function getUserInscription() {
   var result = await supabaseClient
     .from('inscriptions')
     .select('id,nom,prenom,mail,telephone,statut,pass_actif,pass_activated_at,derniere_saison_validee,'
-      + 'adresse:metadata->>adresse,codePostal:metadata->>codePostal,ville:metadata->>ville,'
+      + 'codePostal:metadata->>codePostal,ville:metadata->>ville,'
       + 'absenceOverrideMonth:metadata->>absenceOverrideMonth')
     .eq('user_id', session.user.id)
     .single();
   if (result.error) throw result.error;
   var obj = _rowToUsagerInscription(result.data);
-  ['adresse', 'codePostal', 'ville', 'absenceOverrideMonth'].forEach(function(k) {
+  ['codePostal', 'ville', 'absenceOverrideMonth'].forEach(function(k) {
     if (result.data[k] != null) obj[k] = result.data[k];
   });
   return obj;

@@ -18,7 +18,6 @@ function validerChampsInscription(data) {
   if (!data.mail2)              err('mail2', 'Écrivez une deuxième fois votre adresse mail.');
   if (data.mail && data.mail2 && data.mail !== data.mail2) err('mail2', 'Les deux adresses mail ne correspondent pas. Vérifiez-les.');
   if (!data.contact || data.contact.length === 0) err('contact', 'Cochez comment vous préférez être contacté : téléphone, mail ou les deux.');
-  if (!data.adresse)            err('adresse', 'Indiquez votre adresse.');
   if (!data.cp)                 err('cp', 'Indiquez votre code postal.');
   if (!data.ville)              err('ville', 'Indiquez votre ville.');
   if (!data.pays)               err('pays', 'Indiquez votre pays.');
@@ -43,7 +42,7 @@ function validatePublicForm(data) {
 // Champ du formulaire correspondant à chaque erreur : id de l'élément, et s'il s'agit d'un groupe
 var _CHAMPS_INSCRIPTION = {
   nom: 'f-nom', prenom: 'f-prenom', dob: 'grp-dob', telephone: 'f-tel', mail: 'f-mail', mail2: 'f-mail2',
-  contact: 'grp-contact', adresse: 'f-adresse', cp: 'f-cp', ville: 'f-ville', pays: 'f-pays',
+  contact: 'grp-contact', cp: 'f-cp', ville: 'f-ville', pays: 'f-pays',
   urgNom: 'f-urg-nom', urgTel: 'f-urg-tel', accomp: 'grp-accomp', at: 'grp-at', gilet: 'grp-gilet',
   rgpd: 'f-rgpd', sante: 'f-sante', ccas: 'grp-ccas', reglement: 'f-reglement',
   signature: 'f-signature', doc1: 'f-doc1',
@@ -135,7 +134,6 @@ function _collectFormData() {
     mail:       gv('f-mail'),
     mail2:      gv('f-mail2'),
     contact:    ga('contact'),
-    adresse:    gv('f-adresse'),
     cp:         gv('f-cp'),
     ville:      gv('f-ville'),
     pays:       gv('f-pays'),
@@ -252,7 +250,6 @@ function initInscriptionPublique() {
             mailConfirm:       data.mail2,
             dateNaissance:     { jour: parseInt(data.dobJ), mois: parseInt(data.dobM), annee: parseInt(data.dobY) },
             contactPreference: data.contact,
-            adresse:           data.adresse,
             codePostal:        data.cp,
             ville:             data.ville,
             pays:              data.pays,

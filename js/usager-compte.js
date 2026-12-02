@@ -29,7 +29,7 @@ function renderCompte(container, inscription, showView) {
     +   _infoRow('Prénom',    inscription.prenom)
     +   _infoRow('Email',     inscription.mail)
     +   _infoRow('Téléphone', inscription.telephone)
-    +   _infoRow('Adresse',   inscription.adresse ? inscription.adresse + ', ' + inscription.codePostal + ' ' + inscription.ville : '—')
+    +   _infoRow('Ville',     inscription.ville ? (inscription.codePostal ? inscription.codePostal + ' ' : '') + inscription.ville : '—')
     + '</div>'
     + securiteHtml;
 
