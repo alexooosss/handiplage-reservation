@@ -9,6 +9,7 @@
 //   « changements » (e-mails regroupés des changements de planning), « signalement » (absence imprévue),
 //   « absences » (3e absence sans prévenir du mois : réservations à venir annulées, l'usager peut répondre).
 //   action « absences_levee » (responsable) : l'usager est prévenu qu'il peut de nouveau réserver.
+//   « evenement_place » (automatique) : une place s'est libérée, l'usager en liste d'attente est inscrit.
 // L'adresse et le nom d'envoi se règlent dans le Planning (Réglages › E-mails), table « reglages ».
 // Secrets à créer dans Supabase (Edge Functions › Secrets) : BREVO_API_KEY (clé API Brevo),
 // BREVO_SMTP_LOGIN et BREVO_SMTP_KEY (identifiant et clé SMTP Brevo, les mêmes que dans Authentication › SMTP).
@@ -265,6 +266,33 @@ async function prevenirLevee(admin: any, inscriptionId: string) {
   return { success: true, envoyes: 1 }
 }
 
+// Événement : la liste d'attente avance, les personnes inscrites à leur tour sont prévenues
+// deno-lint-ignore no-explicit-any
+async function prevenirPlaceEvenement(admin: any, ids: string[]) {
+  const { data: rows } = await admin.from('evenement_inscriptions').select('id, accompagnants, statut, evenement_id, inscription_id').in('id', ids ?? [])
+  const site = (Deno.env.get('SITE_URL') ?? 'https://alexooosss.github.io/handiplage-reservation').replace(/\/$/, '')
+  let envoyes = 0
+  const echecs: string[] = []
+  for (const r of rows ?? []) {
+    if (r.statut !== 'inscrit') continue
+    const [{ data: e }, { data: u }] = await Promise.all([
+      admin.from('evenements').select('titre, lieu, debut').eq('id', r.evenement_id).single(),
+      admin.from('inscriptions').select('prenom, nom, mail').eq('id', r.inscription_id).single(),
+    ])
+    if (!e || !u?.mail) continue
+    const quand = new Date(e.debut).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', 'h')
+    const paragraphes = [`Bonjour ${u.prenom || ''},`.replace(' ,', ','),
+      `Une place s’est libérée : vous êtes maintenant inscrit·e à « ${e.titre} », le ${quand}${e.lieu ? ` (${e.lieu})` : ''}${r.accompagnants ? `, avec ${r.accompagnants} accompagnant${r.accompagnants > 1 ? 's' : ''}` : ''}.`,
+      'Si vous ne pouvez plus venir, désinscrivez-vous depuis votre espace (case « Événements ») : la place ira à la personne suivante.']
+    try {
+      await envoyer(admin, { email: u.mail, name: `${u.prenom || ''} ${u.nom || ''}`.trim() }, `Handiplage : vous êtes inscrit·e à « ${e.titre} »`,
+        paragraphes.join('\n\n'), gabarit('Une place s’est libérée', paragraphes, { texte: 'Mon espace', url: `${site}/login.html` }))
+      envoyes++
+    } catch (x) { echecs.push(`${u.prenom} (${(x as Error).message})`) }
+  }
+  return { success: true, envoyes, echecs }
+}
+
 // Appel à renfort : prévient les remplaçants qui ne l'ont pas encore été
 // deno-lint-ignore no-explicit-any
 async function prevenirRenfort(admin: any, id: string) {
@@ -367,12 +395,13 @@ Deno.serve(async (req) => {
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
     const { data: s } = await admin.from('taches_secret').select('secret').eq('id', 1).single()
     if (!s || s.secret !== secret) return json({ error: 'Non autorisé' }, 401)
-    let c: { action?: string; id?: string; dates?: string[] } = {}
+    let c: { action?: string; id?: string; dates?: string[]; ids?: string[] } = {}
     try { c = await req.json() } catch { /* corps vide : bilan */ }
     try {
       if (c.action === 'changements') return json(await envoyerChangements(admin))
       if (c.action === 'signalement' && c.id) return json(await prevenirSignalement(admin, c.id))
       if (c.action === 'absences' && c.id) return json(await prevenirAbsences(admin, c.id, c.dates ?? []))
+      if (c.action === 'evenement_place') return json(await prevenirPlaceEvenement(admin, c.ids ?? []))
       return json(await bilan(admin))
     } catch (e) { return json({ error: (e as Error).message }, 500) }
   }

@@ -42,6 +42,7 @@
       <button type="button" id="btn-messages-tab" class="planning-tab-btn">
         Messages<span id="messages-badge" class="msg-badge" style="display:none"></span>
       </button>
+      <button type="button" id="btn-evts-tab" class="planning-tab-btn">Événements</button>
       <button type="button" id="btn-stats-tab" class="planning-tab-btn">Stats</button>
       <button type="button" id="btn-plans-tab" class="planning-tab-btn" hidden>Plans</button>
     </nav>
@@ -99,6 +100,7 @@
     <div id="messages-view" style="display:none" class="messages-view"></div>
 
     <!-- Vue Statistiques -->
+    <div id="evts-view" style="display:none" class="evts-view"></div>
     <div id="stats-view" style="display:none" class="stats-view"></div>
 
     <!-- Vue Plans (responsable) -->
@@ -144,6 +146,7 @@
   <script src="js/entretien.js"></script>
   <script src="js/mc.js"></script>
   <script src="js/telephone-pays.js"></script>
+  <script src="js/documents-publics.js"></script>
   <script src="js/gilet-signature.js"></script>
   <script src="js/inscription.js"></script>
   <script src="js/pass.js"></script>
@@ -154,6 +157,7 @@
   <script src="js/annonces.js"></script>
   <script src="js/messages.js"></script>
   <script src="js/reponses-types.js"></script>
+  <script src="js/evenements-staff.js"></script>
   <script src="js/supabase-stats.js"></script>
   <script src="js/stats.js"></script>
   <script src="js/usagers-map.js"></script>
@@ -183,7 +187,7 @@
         App.init();
         // Raccourci depuis l'écran de choix (choix.html) : index.html#inscription ouvre directement l'onglet
         var vueDemandee = location.hash.slice(1);
-        var vuesPossibles = ['planning', 'mc', 'inscription', 'groupes', 'messages', 'stats'].concat(window.HP_RESPONSABLE ? ['plans'] : []);
+        var vuesPossibles = ['planning', 'mc', 'inscription', 'groupes', 'messages', 'evenements', 'stats'].concat(window.HP_RESPONSABLE ? ['plans'] : []);
         if (vuesPossibles.indexOf(vueDemandee) !== -1) {
           history.replaceState(null, '', location.pathname + location.search);
           App.showView(vueDemandee);

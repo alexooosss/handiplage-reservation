@@ -109,6 +109,10 @@ const App = (() => {
       });
     }
 
+    // Événements (handiplongée, ateliers…), règlement et liens utiles de l'espace usager
+    const btnEvts = document.getElementById('btn-evts-tab');
+    if (btnEvts) btnEvts.addEventListener('click', () => showView(_currentView === 'evenements' ? 'carte' : 'evenements'));
+
     // Messages tab button
     const btnMessages = document.getElementById('btn-messages-tab');
     if (btnMessages) {
@@ -170,6 +174,8 @@ const App = (() => {
     const groupesView    = document.getElementById('groupes-view');
     const messagesView   = document.getElementById('messages-view');
     const statsView      = document.getElementById('stats-view');
+    const evtsView       = document.getElementById('evts-view');
+    const btnEvts        = document.getElementById('btn-evts-tab');
     const btnPlanning    = document.getElementById('btn-planning-tab');
     const btnMc          = document.getElementById('btn-mc-tab');
     const btnInsc        = document.getElementById('btn-insc-tab');
@@ -199,6 +205,8 @@ const App = (() => {
     if (groupesView)  groupesView.style.display   = 'none';
     if (messagesView) messagesView.style.display  = 'none';
     if (statsView)    statsView.style.display     = 'none';
+    if (evtsView)     evtsView.style.display      = 'none';
+    if (btnEvts)      btnEvts.classList.remove('active');
     if (profilView)   profilView.style.display    = 'none';
     if (plansView)    plansView.style.display     = 'none';
     if (btnPlans)     btnPlans.classList.remove('active');
@@ -233,6 +241,10 @@ const App = (() => {
       if (messagesView) messagesView.style.display = 'flex';
       if (btnMessages)  btnMessages.classList.add('active');
       renderMessages(messagesView).catch(console.error);
+    } else if (view === 'evenements') {
+      if (evtsView) evtsView.style.display = 'block';
+      if (btnEvts)  btnEvts.classList.add('active');
+      renderEvenementsStaff(evtsView).catch(console.error);
     } else if (view === 'stats') {
       if (statsView) statsView.style.display = 'block';
       if (btnStats)  btnStats.classList.add('active');

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 27.49 27.49">
+  <!-- Événements : un drapeau dans le cercle, même style que les autres icônes de l'espace usager -->
+  <circle cx="13.75" cy="13.75" r="13.25" fill="none" stroke="#1565c0" stroke-miterlimit="10"/>
+  <path d="M9.6,6.9c-.47,0-.85.38-.85.85v13.1c0,.47.38.85.85.85s.85-.38.85-.85v-5.12c1.45-.66,2.83-.42,4.3.06,1.66.54,3.42,1.1,5.4.06.29-.15.47-.45.47-.77v-6.4c0-.63-.68-1.04-1.24-.75-1.42.74-2.73.33-4.21-.15-1.58-.51-3.36-1.08-5.37-.12-.07-.4-.42-.71-.83-.71Z" fill="#312783"/>
+</svg>

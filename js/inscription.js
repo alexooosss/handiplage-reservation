@@ -783,6 +783,7 @@ function _showForm(container, insc) {
 
   // Téléphones : drapeau du pays + indicatif (js/telephone-pays.js)
   if (typeof TelPays !== 'undefined') { TelPays.monter('f-tel'); TelPays.monter('f-urg-tel'); }
+  if (typeof DocumentsPublics !== 'undefined') DocumentsPublics.lierCaseReglement('f-reglement');
   // Gilet : changement d'avis enregistré tout de suite, puis la fiche est rouverte à jour
   if (!isNew && typeof GiletSignature !== 'undefined') GiletSignature.brancher(mainEl, v, function(maj) { _showForm(container, maj); });
 

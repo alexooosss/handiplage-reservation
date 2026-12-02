@@ -1189,3 +1189,35 @@ html, body { overflow-x: clip; }
 .lien-evitement:focus { top: 12px; outline: 3px solid #ee751d; outline-offset: 2px; }
 /* Le contenu principal reçoit le focus via ce lien : pas de cadre */
 main[tabindex="-1"]:focus { outline: none; }
+
+/* ── Lot 2 : case Événements, règlement, liens utiles ── */
+/* 5 cases sous « Réserver » : une rangée de 5 dès la tablette ; sur téléphone, la dernière prend toute la largeur */
+.usager-tiles > .usager-tile:last-child:nth-child(even) { grid-column: 1 / -1; }
+@media (min-width: 720px) {
+  .usager-tiles { grid-template-columns: repeat(5, 1fr); }
+  .usager-tiles > .usager-tile:last-child:nth-child(even) { grid-column: auto; }
+}
+.usager-evt-titre { font-size: 24px; margin: 6px 0 4px; }
+.usager-evt-intro { color: #475569; margin: 0 0 14px; line-height: 1.5; }
+.usager-evt-vide { color: #64748b; }
+.usager-evt-msg { background: #e8f5e9; color: #1b5e20; border-radius: 12px; padding: 12px 14px; font-weight: 600; }
+.usager-evt { display: grid; gap: 8px; }
+.usager-evt.annule { opacity: .7; }
+.usager-evt-quand { margin: 0; font-weight: 700; color: #05559b; }
+.usager-evt-places { margin: 0; color: #334155; font-size: 15px; }
+.usager-evt-chip { display: inline-block; border-radius: 999px; padding: 4px 12px; font-weight: 700; font-size: 14px; }
+.usager-evt-chip.ok { background: #e3f4e8; color: #1b5e20; }
+.usager-evt-chip.att { background: #fff3e0; color: #8a4b00; }
+.usager-evt-chip.ko { background: #fde0e0; color: #b42318; }
+.usager-evt-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.usager-evt-acc { display: grid; gap: 4px; font-size: 14px; font-weight: 700; color: #334155; }
+.usager-evt-acc select { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1.5px solid #cbd5e1; font: inherit; font-size: 16px; background: #fff; }
+.usager-evt-clos { margin: 0; color: #64748b; }
+.usager-evt-desinscrire { justify-self: start; }
+.usager-doc-link { text-decoration: none; color: inherit; }
+.usager-doc-pdf { flex-shrink: 0; font-weight: 800; font-size: 12px; color: #b42318; border: 2px solid #b42318; border-radius: 6px; padding: 4px 6px; }
+.usager-liens { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.usager-liens a { display: grid; gap: 2px; padding: 12px 14px; border: 1.5px solid #e2e8f0; border-radius: 12px; text-decoration: none; color: #05559b; }
+.usager-liens a:hover { background: #f1f6fc; }
+.usager-liens a span { color: #475569; font-size: 14px; }
+.usager-evt .usager-card-title { font-size: 20px; color: #0f1b2e; text-transform: none; letter-spacing: 0; margin: 0; }

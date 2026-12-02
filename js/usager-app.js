@@ -129,7 +129,7 @@ const UsagerApp = (() => {
   }
 
   var TITRES_VUES = {
-    accueil: 'Accueil', reserver: 'Réserver', reservations: 'Mes réservations', compte: 'Mon compte',
+    accueil: 'Accueil', reserver: 'Réserver', reservations: 'Mes réservations', compte: 'Mon compte', evenements: 'Événements',
     infos: 'Infos', equipements: 'Équipements', contact: 'Contact',
   };
   var _premiereVue = true;
@@ -184,6 +184,7 @@ const UsagerApp = (() => {
     else if (view === 'infos')        renderInfos(container, _inscription, showView);
     else if (view === 'equipements')  renderEquipements(container, _inscription, showView);
     else if (view === 'contact')      renderContact(container, _inscription, showView);
+    else if (view === 'evenements')   renderEvenements(container, _inscription, showView);
   }
 
   // Lien « Aller au contenu » : place le focus sur le contenu principal sans toucher

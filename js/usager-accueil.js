@@ -102,6 +102,7 @@ async function renderAccueil(container, inscription, showView) {
       +   '<button type="button" class="usager-tile" data-view="compte"><span class="usager-tile-icon"><img src="icone%20mon%20compte.svg" alt=""></span><span class="usager-tile-label">Mon compte</span></button>'
       +   '<button type="button" class="usager-tile" data-view="infos"><span class="usager-tile-icon"><img src="icone%20infos.svg" alt=""></span><span class="usager-tile-label">Infos</span></button>'
       +   '<button type="button" class="usager-tile" data-view="contact"><span class="usager-tile-icon"><img src="icone%20contact.svg" alt=""></span><span class="usager-tile-label">Contact</span></button>'
+      +   '<button type="button" class="usager-tile" data-view="evenements"><span class="usager-tile-icon"><img src="icone%20evenements.svg" alt=""></span><span class="usager-tile-label">Événements</span></button>'
       + '</nav>';
 
     var annonceToggle = container.querySelector('.usager-annonce-toggle');
