@@ -65,10 +65,11 @@ function renderEvenements(container, inscription, showView) {
         var choix = '';
         for (var a = 0; a <= e.accompagnants_max; a++) {
           choix += '<label class="usager-evt-choix"><input type="radio" name="acc-' + e.id + '" value="' + a + '"' + (a === 0 ? ' checked' : '') + '>'
-            + '<span>' + (a === 0 ? 'Seul·e' : 'Avec ' + a + ' accompagnant' + (a > 1 ? 's' : '')) + '</span></label>';
+            // Texte court à l'écran (« +1 »), phrase complète pour les lecteurs d'écran
+            + '<span>' + (a === 0 ? 'Seul·e' : '<span aria-hidden="true">+' + a + '</span><span class="sr-only">Avec ' + a + ' accompagnant' + (a > 1 ? 's' : '') + '</span>') + '</span></label>';
         }
         actions = '<div class="usager-evt-form">'
-          + (e.accompagnants_max > 0 ? '<fieldset class="usager-evt-qui"><legend>Qui vient ?</legend><div class="usager-evt-choix-liste">' + choix + '</div></fieldset>' : '')
+          + (e.accompagnants_max > 0 ? '<fieldset class="usager-evt-qui"><legend>Qui vient ? <span class="usager-evt-qui-aide">(vous + vos accompagnants)</span></legend><div class="usager-evt-choix-liste">' + choix + '</div></fieldset>' : '')
           + '<button type="button" class="usager-btn usager-btn-primary usager-evt-inscrire" data-evt="' + e.id + '">' + (complet ? 'M\'inscrire sur la liste d\'attente' : 'Je m\'inscris') + '</button></div>';
       }
       return '<article class="usager-card usager-evt' + (e.annule ? ' annule' : '') + (e.mon_statut === 'inscrit' ? ' inscrit' : '') + '" aria-labelledby="evt-t-' + e.id + '">'

@@ -1277,3 +1277,17 @@ main[tabindex="-1"]:focus { outline: none; }
 .usager-evt-conf-retrait { border-color: #c2560a; background: #fff7ef; }
 .usager-evt-retrait-ok { color: #b42318; border: 2px solid #e8a0a0; background: #fff; }
 .usager-evt-desinscrire[hidden] { display: none; }
+/* « Qui vient ? » compact : une rangée de boutons accolés (Seul·e · +1 · +2), toujours sur une ligne */
+.usager-evt-qui legend { margin-bottom: 6px; font-size: 15px; }
+.usager-evt-qui-aide { font-weight: 400; color: #64748b; font-size: 14px; }
+.usager-evt-choix-liste { display: inline-flex; flex-wrap: nowrap; gap: 0; border: 2px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #fff; }
+.usager-evt-choix, .usager-evt-choix { flex: 0 0 auto !important; }
+.usager-evt-choix + .usager-evt-choix span { border-left: 2px solid #cbd5e1; }
+.usager-evt-choix span { min-height: 44px; min-width: 64px; padding: 0 16px !important; border: 0; border-radius: 0; justify-content: center !important; font-size: 16px; }
+.usager-evt-choix input:checked + span { background: #1565c0; color: #fff; box-shadow: none; }
+.usager-evt-choix input:checked + span::before { content: '✓'; margin-right: 6px; }
+.usager-evt-choix input:focus-visible + span { outline: 3px solid #0d47a1; outline-offset: -4px; }
+.usager-evt-form { gap: 12px; }
+.usager-evt-choix > span span { min-height: 0; min-width: 0; padding: 0 !important; border: 0 !important; background: none !important; display: inline; }
+.usager-evt-choix > span .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.usager-evt-choix > span span { color: inherit !important; font: inherit; }
