@@ -1291,3 +1291,22 @@ main[tabindex="-1"]:focus { outline: none; }
 .usager-evt-choix > span span { min-height: 0; min-width: 0; padding: 0 !important; border: 0 !important; background: none !important; display: inline; }
 .usager-evt-choix > span .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .usager-evt-choix > span span { color: inherit !important; font: inherit; }
+/* Aperçus repliés : une ligne par événement, détail au clic */
+.usager-evt { padding: 0 !important; overflow: hidden; gap: 0; }
+.usager-evt-h { margin: 0; font-size: inherit; }
+.usager-evt-tete { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.usager-evt-tete:hover { background: #f7faff; }
+.usager-evt-tete:focus-visible { outline: 3px solid #1565c0; outline-offset: -3px; }
+.usager-evt-resume { flex: 1; min-width: 0; display: grid; gap: 3px; justify-items: start; }
+.usager-evt-resume .usager-card-title { font-size: 19px; }
+.usager-evt-resume .usager-evt-date { margin: 0; font-size: 15px; }
+.usager-evt-ligne { color: #334155; font-size: 15px; }
+.usager-evt-resume .usager-evt-chip { margin-top: 3px; font-size: 13px; padding: 3px 10px; }
+.usager-evt-chip.gris { background: #eef2f6; color: #475569; }
+.usager-evt-chevron { flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #eef4fb; color: #1565c0; transition: transform .2s; }
+.usager-evt.ouvert .usager-evt-chevron { transform: rotate(180deg); }
+.usager-evt-corps { display: grid; gap: 14px; padding: 0 16px 16px; }
+.usager-evt-corps[hidden] { display: none; }
+.usager-evt.ouvert .usager-evt-tete { border-bottom: 1px solid #e8eef5; margin-bottom: 14px; }
+@media (prefers-reduced-motion: reduce) { .usager-evt-chevron { transition: none; } }
+.usager-evt-chip.moyen { background: #fdf0d8; color: #8a4b00; }

@@ -20,6 +20,7 @@ function renderEvenements(container, inscription, showView) {
     + '<div id="evt-liste" aria-live="polite"><p class="usager-evt-vide">Chargement…</p></div>';
   document.getElementById('evt-back').addEventListener('click', function () { showView('accueil'); });
   var liste = document.getElementById('evt-liste');
+  var ouverts = {};   // aperçus dépliés (gardés après une inscription ou une désinscription)
 
   async function charger(message) {
     var r = await supabaseClient.rpc('mes_evenements');
@@ -72,13 +73,23 @@ function renderEvenements(container, inscription, showView) {
           + (e.accompagnants_max > 0 ? '<fieldset class="usager-evt-qui"><legend>Qui vient ? <span class="usager-evt-qui-aide">(vous + vos accompagnants)</span></legend><div class="usager-evt-choix-liste">' + choix + '</div></fieldset>' : '')
           + '<button type="button" class="usager-btn usager-btn-primary usager-evt-inscrire" data-evt="' + e.id + '">' + (complet ? 'M\'inscrire sur la liste d\'attente' : 'Je m\'inscris') + '</button></div>';
       }
-      return '<article class="usager-card usager-evt' + (e.annule ? ' annule' : '') + (e.mon_statut === 'inscrit' ? ' inscrit' : '') + '" aria-labelledby="evt-t-' + e.id + '">'
-        + '<div class="usager-evt-tete">'
-        +   '<div class="usager-evt-cal" aria-hidden="true"><span>' + d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '') + '</span><b>' + d.getDate() + '</b><span>' + d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '') + '</span></div>'
-        +   '<div><h2 class="usager-card-title" id="evt-t-' + e.id + '">' + esc(e.titre) + '</h2>'
-        +   '<p class="usager-evt-date">' + esc(jourLong.charAt(0).toUpperCase() + jourLong.slice(1)) + '</p>'
-        +   (e.annule ? '<span class="usager-evt-chip ko">Événement annulé</span>' : '') + '</div>'
-        + '</div>'
+      // Aperçu replié : date, titre, horaire et lieu, une pastille d'état ; au clic, tout le détail
+      var ouvert = ouverts[e.id] || evts.length === 1;
+      var pastille = e.annule ? ['ko', 'Annulé'] : e.mon_statut === 'inscrit' ? ['ok', '✓ Inscrit·e'] : e.mon_statut === 'attente' ? ['att', 'Liste d\'attente']
+        : clos ? ['gris', 'Inscriptions closes'] : e.places == null ? ['ok', 'Places libres'] : complet ? ['ko', 'Complet']
+        : niveau === 'peu' ? ['ko', e.places_restantes + ' place' + (e.places_restantes > 1 ? 's' : '') + ' : presque complet']
+        : [niveau === 'moitie' ? 'moyen' : 'ok', e.places_restantes + ' place' + (e.places_restantes > 1 ? 's' : '') + ' libre' + (e.places_restantes > 1 ? 's' : '')];
+      return '<article class="usager-card usager-evt' + (ouvert ? ' ouvert' : '') + (e.annule ? ' annule' : '') + (e.mon_statut === 'inscrit' ? ' inscrit' : '') + '" data-evt-carte="' + e.id + '">'
+        + '<h2 class="usager-evt-h"><button type="button" class="usager-evt-tete" aria-expanded="' + ouvert + '" aria-controls="evt-corps-' + e.id + '" data-ouvrir="' + e.id + '">'
+        +   '<span class="usager-evt-cal" aria-hidden="true"><span>' + d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '') + '</span><b>' + d.getDate() + '</b><span>' + d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '') + '</span></span>'
+        +   '<span class="usager-evt-resume"><span class="usager-card-title">' + esc(e.titre) + '</span>'
+        +   '<span class="usager-evt-date">' + esc(jourLong.charAt(0).toUpperCase() + jourLong.slice(1)) + '</span>'
+        +   '<span class="usager-evt-ligne">' + heure(e.debut) + (e.fin ? ' – ' + heure(e.fin) : '') + (e.lieu ? ' · ' + esc(e.lieu) : '') + '</span>'
+        +   '<span class="usager-evt-chip ' + pastille[0] + '">' + esc(pastille[1]) + '</span></span>'
+        +   '<span class="usager-evt-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>'
+        +   '<span class="sr-only">' + (ouvert ? ' (replier)' : ' (voir le détail)') + '</span>'
+        + '</button></h2>'
+        + '<div class="usager-evt-corps" id="evt-corps-' + e.id + '"' + (ouvert ? '' : ' hidden') + '>'
         + '<dl class="usager-evt-infos">'
         +   '<div><dt>' + ICO.heure + 'Horaire</dt><dd>' + heure(e.debut) + (e.fin ? ' – ' + heure(e.fin) : '') + '</dd></div>'
         +   (e.lieu ? '<div><dt>' + ICO.lieu + 'Lieu</dt><dd>' + esc(e.lieu) + '</dd></div>' : '')
@@ -86,8 +97,21 @@ function renderEvenements(container, inscription, showView) {
         +   (e.date_limite && !clos ? '<div><dt>' + ICO.limite + 'Inscription</dt><dd>jusqu\'au ' + new Date(e.date_limite + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + '</dd></div>' : '')
         + '</dl>'
         + (e.description ? '<p class="usager-evt-desc">' + esc(e.description).replace(/\n/g, '<br>') + '</p>' : '')
-        + statut + actions + '</article>';
+        + statut + actions + '</div></article>';
     }).join('');
+
+    // Déplier / replier un aperçu (plusieurs peuvent rester ouverts)
+    liste.querySelectorAll('[data-ouvrir]').forEach(function (t) {
+      t.addEventListener('click', function () {
+        var id = t.dataset.ouvrir, carte = t.closest('.usager-evt'), corps = document.getElementById('evt-corps-' + id);
+        var ouvrir = corps.hidden;
+        corps.hidden = !ouvrir;
+        ouverts[id] = ouvrir;
+        carte.classList.toggle('ouvert', ouvrir);
+        t.setAttribute('aria-expanded', String(ouvrir));
+        t.querySelector('.sr-only').textContent = ouvrir ? ' (replier)' : ' (voir le détail)';
+      });
+    });
 
     // « Je m'inscris » : récapitulatif à valider dans la carte (événement, date, avec qui, places) avant l'inscription
     liste.querySelectorAll('.usager-evt-inscrire').forEach(function (b) {
@@ -113,6 +137,7 @@ function renderEvenements(container, inscription, showView) {
         conf.querySelector('.usager-evt-modifier').addEventListener('click', function () { conf.remove(); form.hidden = false; b.focus(); });
         conf.querySelector('.usager-evt-valider').addEventListener('click', async function () {
           var v = this; v.disabled = true; v.textContent = 'Inscription…';
+          ouverts[e.id] = true;
           var r2 = await supabaseClient.rpc('inscrire_evenement', { p_evenement: e.id, p_accompagnants: acc });
           if (r2.error) { charger('Inscription impossible : ' + r2.error.message); return; }
           charger(r2.data === 'inscrit' ? 'C\'est noté : vous êtes inscrit·e à « ' + e.titre + ' ».' : 'C\'est complet : vous êtes sur la liste d\'attente de « ' + e.titre + ' ». Nous vous préviendrons par e-mail si une place se libère.');
@@ -142,6 +167,7 @@ function renderEvenements(container, inscription, showView) {
         conf.querySelector('.usager-evt-garder').addEventListener('click', function () { conf.remove(); b.hidden = false; b.focus(); });
         conf.querySelector('.usager-evt-retrait-ok').addEventListener('click', async function () {
           var v = this; v.disabled = true; v.textContent = 'Un instant…';
+          ouverts[e.id] = true;
           var r3 = await supabaseClient.rpc('desinscrire_evenement', { p_evenement: e.id });
           charger(r3.error ? 'Désinscription impossible : ' + r3.error.message
             : attente ? 'C\'est noté : vous avez quitté la liste d\'attente de « ' + e.titre + ' ».' : 'C\'est noté : vous êtes désinscrit·e de « ' + e.titre + ' ».');
