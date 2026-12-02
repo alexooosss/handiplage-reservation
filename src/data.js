@@ -68,10 +68,12 @@ function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; l
 /**
  * prior : heures déjà faites plus tôt dans la saison, par id de fiche du mois ({ id: heures }).
  * Sert à équilibrer : repos en plus, coupés et compensations vont en priorité là où il faut.
- * rules : conditions du mois déjà résolues (resoudreConditions). Sans condition, le planning est
- * exactement celui de l'ancien moteur (mêmes tirages au hasard).
+ * rules : conditions du mois déjà résolues (resoudreConditions).
+ * suite : pour chaque fiche, les cases des 7 jours qui précèdent le mois ({ id: [case, …] }, du plus ancien
+ * au plus récent) : le rythme de repos continue celui du mois précédent (jamais plus de 6 jours d'affilée).
+ * Coupés : jamais plus d'un coupé prévu par semaine et par personne (au-delà, plus de 8 h sup dans la semaine).
  */
-export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules = null) {
+export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules = null, suite = null) {
   if (!mDates.length || !team.length) return {};
   const R = rules || RULES_VIDES;
   const rand = seed == null ? Math.random : rng(seed);
@@ -92,6 +94,24 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
   // il revient à ceux qui ont le plus d'heures cumulées (décalage 0 = le plus de repos)
   const ordre = shuffle(agentList).sort((x, y) => P(y.id) - P(x.id));
   ordre.forEach((a, i) => { offset[a.id] = i % 6; });
+  // Suite du mois précédent : k jours travaillés d'affilée juste avant le mois → premier repos au plus tard
+  // au jour 5 − k (jamais plus de 6 jours d'affilée). Si un repos figure dans les 7 derniers jours, le rythme
+  // est connu et continue exactement ; sinon la répartition habituelle est gardée, en avançant le repos si besoin
+  // vers le jour où il y a le moins de repos.
+  if (suite) {
+    const used = [0, 0, 0, 0, 0, 0]; agentList.forEach((a) => used[offset[a.id]]++);
+    agentList.forEach((a) => {
+      const avant = suite[a.id];
+      if (!Array.isArray(avant) || !avant.length) return;
+      let k = 0;
+      for (let i = avant.length - 1; i >= 0 && avant[i] && WORK.includes(avant[i].type); i--) k++;
+      const limite = Math.max(0, 5 - k);
+      let o = offset[a.id];
+      if (avant.some((c) => c?.type === "R")) o = limite;
+      else if (o > limite) o = [...Array(limite + 1).keys()].sort((x, y) => used[x] - used[y] || y - x)[0];
+      used[offset[a.id]]--; offset[a.id] = o; used[o]++;
+    });
+  }
   const dayIndex = (date) => Math.round((date - startDate) / 86400000);
   // Personnes avec des conditions : le rythme de repos est décalé si cela évite un repos un jour de présence
   // obligatoire (ou le place sur un repos demandé), en gardant les repos répartis entre les jours
@@ -184,6 +204,12 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
   team.forEach((a) => { H[a.id] = P(a.id) + mDates.reduce((s, d) => s + (SHIFTS[next[a.id][keyOf(d)]?.type]?.hours || 0), 0); });
   // Coupés prévus : 2 à 3 par mois complet comme avant, mais les coupés « en plus » vont aux moins chargés
   const N = mDates.length, group = [...agentList, ...chefList];
+  // Semaine (du lundi) d'un jour, et coupés d'une personne dans cette semaine
+  const semaineDe = (d) => keyOf(addDays(d, -((d.getDay() + 6) % 7)));
+  // Les jours du mois précédent de la même semaine comptent aussi (semaine à cheval sur deux mois)
+  const joursAvant = Array.from({ length: 7 }, (_, i) => addDays(mDates[0], i - 7));
+  const coupesAvant = (id, s) => (suite?.[id] || []).filter((c, i) => c?.type === "CP" && semaineDe(joursAvant[i]) === s).length;
+  const coupesSemaine = (id, d, sauf) => { const s = semaineDe(d); return coupesAvant(id, s) + mDates.filter((x) => keyOf(x) !== sauf && semaineDe(x) === s && next[id][keyOf(x)]?.type === "CP").length; };
   const minC = Math.round((2 * N) / 28), maxC = Math.max(minC, Math.round((3 * N) / 28));
   const maxCde = (id) => (pr(id).cpMax != null ? pr(id).cpMax : maxC);
   const extra = Math.round(((2.5 * N) / 28 - minC) * group.length);
@@ -195,7 +221,9 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
     if (p.cpMin != null) target[a.id] = Math.max(target[a.id], p.cpMin);
     if (p.hMax != null && !p.hSoft) target[a.id] = Math.min(target[a.id], Math.max(0, Math.floor((p.hMax - (H[a.id] - P(a.id)) + 0.001) / OT_ADD)));
     const neutral = mDates.filter((d) => { const k = keyOf(d), c = next[a.id][k]; return c && (c.type === "M" || c.type === "AM") && prefAt(a, d) == null && !noCP(a.id, k) && !dayRule(a.id, k)?.only; });
-    const picked = shuffle(neutral).slice(0, Math.min(neutral.length, target[a.id]));
+    // Un coupé par semaine au plus : on parcourt les jours possibles au hasard en sautant les semaines déjà prises
+    const picked = [], prises = new Set();
+    for (const d of shuffle(neutral)) { if (picked.length >= target[a.id]) break; if (prises.has(semaineDe(d)) || coupesAvant(a.id, semaineDe(d))) continue; picked.push(d); prises.add(semaineDe(d)); }
     picked.forEach((d) => { const c = next[a.id][keyOf(d)]; c.half = c.type; c.type = "CP"; });
     H[a.id] += picked.length * (SHIFTS.CP.hours - SHIFTS.M.hours);
   });
@@ -217,10 +245,19 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
         // Conditions : d'abord ceux qui ne gênent aucune condition, puis aucune obligatoire ; en dernier recours
         // (personne d'autre), le minimum passe avant : la condition enfreinte est alors signalée
         if (R.any) { const strict = pool.filter((a) => peutCompleter(a.id, dk, true)); const souple = pool.filter((a) => peutCompleter(a.id, dk, false)); pool = strict.length ? strict : souple.length ? souple : pool; }
-        const pick = shuffle(pool).sort((x, y) => wkey(x.id) - wkey(y.id))[0];
+        const pick = shuffle(pool).sort((x, y) => (coupesSemaine(x.id, d, dk) > 0) - (coupesSemaine(y.id, d, dk) > 0) || wkey(x.id) - wkey(y.id))[0];
         if (!pick) break;
         next[pick.id][dk] = { ...next[pick.id][dk], type: "CP", tag: null, comp: true, compHalf: short, ot: (next[pick.id][dk].ot || 0) + OT_ADD };
         H[pick.id] += OT_ADD;
+        // Déjà un coupé prévu cette semaine : il redevient une demi-journée, si ce jour-là garde le minimum
+        if (coupesSemaine(pick.id, d, dk) > 0) {
+          const s = semaineDe(d);
+          const prevu = mDates.find((x) => {
+            const k2 = keyOf(x), c = next[pick.id][k2];
+            return k2 !== dk && semaineDe(x) === s && c.type === "CP" && !c.comp && c.half && team.filter((t) => coversH(t.id, k2, other(c.half))).length > minFor(k2, other(c.half));
+          });
+          if (prevu) { const k2 = keyOf(prevu), c = next[pick.id][k2]; next[pick.id][k2] = { ...c, type: c.half, half: undefined }; H[pick.id] -= OT_ADD; }
+        }
       }
     });
   });
@@ -241,6 +278,7 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
       if (half !== cl.type) continue;
       if (!ch.comp && coupesPrevus(lo) >= maxCde(lo)) continue; // jamais plus de 2 à 3 coupés prévus par mois
       if (!recoit(lo, dk) || (!ch.comp && !cede(hi))) continue;
+      if (coupesSemaine(lo, d, dk) > 0) continue; // un coupé par semaine au plus
       const before = [{ ...ch }, { ...cl }];
       if (ch.comp) {
         next[lo][dk] = { ...cl, type: "CP", tag: null, comp: true, compHalf: ch.compHalf, ot: (cl.ot || 0) + OT_ADD };
@@ -257,7 +295,7 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
     if (coupesPrevus(lo) >= maxCde(lo) || !cede(hi)) return false;
     const covers = (dk, h) => team.filter((a) => { const t = next[a.id][dk]?.type; return t === h || t === "CP"; }).length;
     const fromDays = shuffle(mDates).filter((d) => { const c = next[hi][keyOf(d)]; return c.type === "CP" && !c.comp && covers(keyOf(d), other(c.half)) > minFor(keyOf(d), other(c.half)); });
-    const toDays = shuffle(mDates).filter((d) => { const c = next[lo][keyOf(d)]; return (c.type === "M" || c.type === "AM") && !c.tag && prefAt(byId[lo], d) == null && recoit(lo, keyOf(d)); });
+    const toDays = shuffle(mDates).filter((d) => { const c = next[lo][keyOf(d)]; return (c.type === "M" || c.type === "AM") && !c.tag && prefAt(byId[lo], d) == null && recoit(lo, keyOf(d)) && coupesSemaine(lo, d, keyOf(d)) === 0; });
     for (const dh of fromDays) {
       for (const dl of toDays) {
         const kh = keyOf(dh), kl = keyOf(dl);
@@ -404,7 +442,34 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
             if (s < bestS) { best = { k: "complement", a: a.id }; bestS = s; }
           }
         }
+        // 6. Dernier recours pour une condition « ensemble / jamais ensemble » obligatoire : une personne change
+        //    de demi-journée même si celle qu'elle quitte tombe sous le minimum, et quelqu'un de l'autre
+        //    demi-journée passe en coupé de compensation pour le rétablir (heures sup)
+        if (!best && R.pairs.some((p) => !p.soft)) {
+          for (const a of team) {
+            if (a.role === "adm" || !echangeable(a, dk)) continue;
+            const t = next[a.id][dk].type, va = other(t);
+            next[a.id][dk].type = va;
+            for (const b of team) {
+              if (b.id === a.id || b.role === "adm" || !echangeable(b, dk) || next[b.id][dk].type !== va || (R.any && !peutCompleter(b.id, dk, true))) continue;
+              const cb = next[b.id][dk];
+              next[b.id][dk] = { ...cb, type: "CP", tag: null, comp: true, compHalf: t, ot: (cb.ot || 0) + OT_ADD };
+              const ok = team.filter((x) => coversH(x.id, dk, t)).length >= minFor(dk, t);
+              const s = ok && chefsOk(dk) ? scoreJour(dk) * 100 + wkey(b.id) / 1000 : Infinity;
+              next[b.id][dk] = cb;
+              if (s < bestS * 100) { best = { k: "basculeComp", a: a.id, b: b.id }; bestS = s / 100; }
+            }
+            next[a.id][dk].type = t;
+          }
+        }
         if (!best) break;
+        if (best.k === "basculeComp") {
+          const t = next[best.a][dk].type, cb = next[best.b][dk];
+          next[best.a][dk].type = other(t);
+          next[best.b][dk] = { ...cb, type: "CP", tag: null, comp: true, compHalf: t, ot: (cb.ot || 0) + OT_ADD };
+          H[best.b] += OT_ADD;
+          continue;
+        }
         if (best.k === "complement") { const c = next[best.a][dk]; next[best.a][dk] = { ...c, type: "CP", tag: null, comp: true, compHalf: other(c.type), ot: (c.ot || 0) + OT_ADD }; H[best.a] += OT_ADD; continue; }
         if (best.k === "bascule") { next[best.a][dk].type = other(next[best.a][dk].type); continue; }
         if (best.k === "report") {
@@ -1044,6 +1109,19 @@ export const EQUIPE_TEST = [
   { first: "Yanis", last: "Fournier", role: "agent" },
   { first: "Inès", last: "Lambert", role: "agent" },
 ];
+/** Les 7 jours qui précèdent le mois, pour chaque fiche de l'équipe (retrouvée par son nom dans les autres mois). */
+export function suiteAvant(st, team, mDates) {
+  if (!mDates.length) return null;
+  const parCle = {};
+  const ajoute = (t, plan) => (t || []).forEach((p) => { if (plan?.[p.id]) parCle[pkey(p)] = { ...(parCle[pkey(p)] || {}), ...plan[p.id] }; });
+  Object.entries(st.plans || {}).forEach(([m, plan]) => ajoute(st.monthTeams?.[m], plan));
+  (st.archives || []).forEach((a) => ajoute(a.team || st.monthTeams?.[a.mk], a.snapshot));
+  const jours = Array.from({ length: 7 }, (_, i) => keyOf(addDays(mDates[0], i - 7)));
+  const out = {};
+  team.forEach((a) => { const c = parCle[pkey(a)]; if (c && jours.some((k) => c[k])) out[a.id] = jours.map((k) => c[k] || null); });
+  return out;
+}
+
 /** État complet d'une simulation : saison de 2 mois à partir d'aujourd'hui, mois générés et publiés. */
 export function simulationTest(today = todayKey()) {
   const open = today, close = keyOf(addDays(parseDate(today), 60));
@@ -1056,7 +1134,7 @@ export function simulationTest(today = todayKey()) {
     const ds = monthDates(m, open, close);
     if (!ds.length) return;
     st.monthTeams[m] = team.map((a) => ({ ...a }));
-    st.plans[m] = buildPlanning(team, ds, st.season.minHalf, null, { ...prior }, resoudreConditions([], team, ds, m));
+    st.plans[m] = buildPlanning(team, ds, st.season.minHalf, null, { ...prior }, resoudreConditions([], team, ds, m), suiteAvant(st, team, ds));
     team.forEach((a) => { prior[a.id] += totalsFor(a, ds, st.plans[m]).total; });
     st.published[m] = { at: frDate(today), by: "Simulation" };
   });

@@ -8,7 +8,7 @@ import {
   monthsInSeason, monthDates, monthName, buildPlanning, keyOf, pkey, uid, todayKey, frDate, loadState, emptyState, DATA_VERSION, seasonHours, deM, parseDate, dayLabel, SHIFTS, fmtH,
   monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear,
   resoudreConditions, verifierConditions, conditionDepuisSouhait, conditionsDuMois, fixSeason,
-  regles, definirAbsences, cellulesParPersonne, changementsPublies, OT_ADD, simulationTest } from "./data.js";
+  regles, definirAbsences, cellulesParPersonne, changementsPublies, OT_ADD, simulationTest, suiteAvant } from "./data.js";
 import { Avatar } from "./ui.jsx";
 import Planning from "./pages/Planning.jsx";
 import Equipe from "./pages/Equipe.jsx";
@@ -413,7 +413,7 @@ export default function App() {
     if (!team.length) { say(`L’équipe ${deM(mName)} est vide : ajoutez des personnes dans Équipe.`); setPage("equipe"); return; }
     if (db.plans[mk] && ok !== true) { setConfirm("regen"); return; }
     const before = db.plans[mk];
-    const nouveau = buildPlanning(team, dates, season.minHalf, null, priorFor(mk, team, db.plans), resoudreConditions(db.conditions, team, dates, mk));
+    const nouveau = buildPlanning(team, dates, season.minHalf, null, priorFor(mk, team, db.plans), resoudreConditions(db.conditions, team, dates, mk), suiteAvant(db, team, dates));
     const ecarts = verifierConditions(db.conditions, team, dates, nouveau, season.minHalf, mk);
     const oblig = ecarts.filter((v) => v.force === "obligatoire").length;
     setPlans((p) => ({ ...p, [mk]: nouveau }));
@@ -429,7 +429,7 @@ export default function App() {
     const before = db.plans;
     const next = { ...db.plans };
     // Mois après mois : chaque mois tient compte des heures des mois précédents tout juste générés
-    cibles.forEach((m) => { const t = db.monthTeams[m], ds = monthDates(m, season.open, season.close); next[m] = buildPlanning(t, ds, season.minHalf, null, priorFor(m, t, next), resoudreConditions(db.conditions, t, ds, m)); });
+    cibles.forEach((m) => { const t = db.monthTeams[m], ds = monthDates(m, season.open, season.close); next[m] = buildPlanning(t, ds, season.minHalf, null, priorFor(m, t, next), resoudreConditions(db.conditions, t, ds, m), suiteAvant({ ...db, plans: next }, t, ds)); });
     setPlans(next); noterGeneration(cibles); setPage("planning"); setConfirm(null);
     say("Les brouillons de la saison ont été générés. Les mois publiés et clôturés ne sont pas touchés.", () => setPlans(before));
   };
