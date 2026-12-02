@@ -162,7 +162,7 @@ function Appel({ r, choisir, annuler, suivants }) {
 }
 
 /* Choix des remplaçants : classement, les 5 premiers cochés d'office */
-function Composer({ cible, grille, fermer, lancer, cells, regles, conditions }) {
+function Composer({ cible, grille, fermer, lancer, cells, regles, conditions, placerDirect }) {
   const deja = new Set((cible.renfort?.reponses || []).map((x) => x.uid));
   const liste = useMemo(() => (grille ? candidatsRenfort({ team: grille.team, plan: grille.plan, dates: grille.dates, dk: cible.dk, demi: cible.demi, cells, R: regles, conditions: conditionsDuMois(conditions, cible.mk) }) : []),
     [cible.dk, cible.demi, grille]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -176,7 +176,7 @@ function Composer({ cible, grille, fermer, lancer, cells, regles, conditions }) 
     <Panel className="rf-composer" title={<><LifeBuoy size={16} style={{ verticalAlign: -3 }} /> {cible.renfort ? "Prévenir les suivants" : "Appel à renfort"} : {dayLabel(parseDate(cible.dk))}, {DEMI[cible.demi]}</>}
       right={<button className="icon-btn" aria-label="Fermer" onClick={fermer}><X size={18} /></button>} flush>
       <div className="panel-body" style={{ gap: 8 }}>
-        <p className="hint" style={{ margin: 0 }}>Classement : compétence manquante d’abord, puis sans nouvelle alerte de temps de travail, puis le moins d’heures dans le mois. Les 5 premiers sont cochés ; modifiez si besoin.</p>
+        <p className="hint" style={{ margin: 0 }}>Classement : compétence manquante d’abord, puis sans nouvelle alerte de temps de travail, puis le moins d’heures dans le mois. Les 5 premiers sont cochés ; modifiez si besoin. Quelqu’un a déjà accepté par téléphone ? « Placer directement ».</p>
         {!grille && <p className="muted">Pas de planning pour ce mois.</p>}
       </div>
       <div className="rf-cands">
@@ -191,6 +191,8 @@ function Composer({ cible, grille, fermer, lancer, cells, regles, conditions }) 
                 : c.alertes.length ? <span className="chip warn" title={c.alertes.map((x) => x.texte).join("\n")}><AlertTriangle size={11} /> {c.alertes.length} alerte(s)</span>
                   : <span className="chip ok"><CheckCircle2 size={11} /> aucune alerte</span>}
               {!c.a.uid && <span className="chip neutral"><KeyRound size={11} /> pas de compte : à appeler</span>}
+              {!c.ecarte && placerDirect && <button type="button" className="btn btn-ghost btn-sm" title="La personne a accepté par téléphone : elle est placée tout de suite, sans e-mail"
+                onClick={async (e) => { e.preventDefault(); if (await placerDirect({ mk: cible.mk, dk: cible.dk, demi: cible.demi, personneId: c.a.id, renfort: cible.renfort })) fermer(); }}><Check size={14} />Placer directement</button>}
             </span>
           </label>
         ))}

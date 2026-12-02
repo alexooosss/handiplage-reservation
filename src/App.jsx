@@ -564,6 +564,26 @@ export default function App() {
     fetchRenforts();
     say(`${p.first} est retenu·e : planning mis à jour, les autres personnes prévenues sont remerciées.`);
   };
+  // Placement direct, après un appel téléphonique (personne sans compte, ou réponse orale) : sans e-mail.
+  // Un appel déjà lancé pour cette demi-journée est clos (« pourvu ») et les personnes prévenues sont remerciées.
+  const placerDirect = async ({ mk: m, dk, demi, personneId, renfort }) => {
+    const p = (db.monthTeams[m] || []).find((x) => x.id === personneId);
+    if (!p || !db.plans[m] || db.archives.some((a) => a.mk === m)) { say("Impossible de placer cette personne : elle n’est pas dans l’équipe du mois, ou le mois est clôturé."); return false; }
+    const c = db.plans[m][p.id]?.[dk] || { type: "R", ot: 0 };
+    const nouvelle = nouvelleCaseRenfort(c, demi);
+    if (!nouvelle) { say(`${p.first} n’est pas libre sur cette demi-journée.`); return false; }
+    const avant = db.plans[m];
+    setPlans((pl) => ({ ...pl, [m]: { ...pl[m], [p.id]: { ...(pl[m]?.[p.id] || {}), [dk]: { ...c, ...nouvelle } } } }));
+    journal(m, `Renfort (après appel) : ${p.first} ${p.last.toUpperCase()}, ${dayLabel(parseDate(dk))} ${demi === "M" ? "matin" : "après-midi"} (${SHIFTS[c.type]?.label || c.type} → ${SHIFTS[nouvelle.type].label})`);
+    if (renfort) {
+      await supabase.from("planning_renfort_reponses").update({ statut: "pas_retenu" }).eq("renfort_id", renfort.id);
+      await supabase.from("planning_renforts").update({ statut: "pourvu", choisi_uid: p.uid || null, clos_at: new Date().toISOString() }).eq("id", renfort.id);
+      supabase.functions.invoke("courriel", { body: { action: "renfort_clos", id: renfort.id } });
+      fetchRenforts();
+    }
+    say(`${p.first} placé·e en renfort : planning mis à jour${renfort ? ", l’appel est clos et les personnes prévenues sont remerciées" : ""}.`, renfort ? null : () => setPlans((pl) => ({ ...pl, [m]: avant })));
+    return true;
+  };
   const annulerRenfort = async (r) => {
     await supabase.from("planning_renforts").update({ statut: "annule", clos_at: new Date().toISOString() }).eq("id", r.id);
     await supabase.from("planning_renfort_reponses").update({ statut: "pas_retenu" }).eq("renfort_id", r.id).in("statut", ["prevenu", "dispo", "pas_dispo"]);
@@ -737,7 +757,7 @@ export default function App() {
     regles: R, setRegles, cells, notifs,
     espaceTest: ESPACE_TEST, changerEspace, creerSimulation, creerComptesTest, nettoyerTest,
     ouvrirRenfort: (c) => { setRenfortAOuvrir(c); setPage("renforts"); setSel(null); }, renfortAOuvrir, setRenfortAOuvrir,
-    signalements, renforts, confirmerSignalement, refuserSignalement, lancerRenfort, ajouterRemplacants, choisirRenfort, annulerRenfort, nouvelleCaseRenfort,
+    signalements, renforts, confirmerSignalement, refuserSignalement, lancerRenfort, ajouterRemplacants, choisirRenfort, annulerRenfort, nouvelleCaseRenfort, placerDirect,
     covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
   };
   const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions, renforts: Renforts }[page];
