@@ -4778,3 +4778,29 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
    hébergée avec le site). Graphismes Twemoji © Twitter, licence CC BY 4.0 (mentions légales). */
 @font-face { font-family: "Drapeaux"; src: url("../fonts/TwemojiCountryFlags.woff2") format("woff2"); unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F; font-display: swap; }
 .telp-drapeau, .telp-liste li > span:first-child { font-family: "Drapeaux", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+
+/* ── Gilet : changement d'avis et signature au doigt (js/gilet-signature.js) ── */
+.gilet-chg { margin-top: 6px; }
+.gilet-signe { color: var(--text-muted); font-weight: 400; }
+.gilet-btn { padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.gilet-btn-refus { border-color: #f5b5b5; color: var(--red-dark); background: #fff5f5; }
+.gilet-btn:focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; }
+.gilet-fiche { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 6px 0; }
+.gilet-fond { position: fixed; inset: 0; z-index: 1000; background: rgba(10, 22, 40, .55); display: grid; place-items: center; padding: 12px; }
+.gilet-fenetre { width: min(620px, 100%); max-height: 100%; overflow-y: auto; background: #fff; color: var(--text); border-radius: 18px; padding: 20px; box-shadow: 0 24px 60px -12px rgba(0,0,0,.45); }
+.gilet-fenetre h2 { margin: 0 0 10px; font-size: 19px; }
+.gilet-attestation { margin: 0 0 6px; font-size: 16px; line-height: 1.5; }
+.gilet-date { margin: 0 0 12px; color: var(--text-muted); font-size: 14px; }
+.gilet-zone { position: relative; border: 2px dashed #94a3b8; border-radius: 12px; background: #f8fafc; }
+.gilet-zone canvas { display: block; width: 100%; height: 220px; touch-action: none; cursor: crosshair; }
+.gilet-aide { position: absolute; inset: 0; display: grid; place-items: center; color: #94a3b8; font-size: 15px; pointer-events: none; }
+.gilet-erreur { color: var(--red-dark); min-height: 1em; margin: 8px 0 0; font-size: 14px; }
+.gilet-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.gilet-esp { flex: 1; }
+.gilet-actions button { min-height: 44px; padding: 0 16px; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; border: 1.5px solid var(--border); background: #fff; color: var(--text); }
+.gilet-actions .gilet-valider { background: var(--blue); border-color: var(--blue); color: #fff; }
+.gilet-actions .gilet-valider:disabled { opacity: .45; cursor: not-allowed; }
+:root[data-theme="dark"] .gilet-fenetre { background: #14213a; color: #e7ecf5; }
+:root[data-theme="dark"] .gilet-zone { background: #f8fafc; }
+:root[data-theme="dark"] .gilet-btn, :root[data-theme="dark"] .gilet-actions button:not(.gilet-valider) { background: #1b2a44; color: #e7ecf5; border-color: #2c3d5c; }
+.gilet-aide[hidden] { display: none; }

@@ -715,10 +715,14 @@ function _showForm(container, insc) {
     +   '<div class="insc-section-title">Engagements</div>'
     +   '<div class="insc-engage-block">'
     +     '<div class="insc-engage-label">Port du gilet de sauvetage <span class="req">*</span></div>'
-    +     '<div class="insc-radio-group insc-radio-col">'
-    +       '<label class="insc-radio"><input type="radio" name="gilet" value="oui"' + ((!v.gilet || v.gilet === 'oui') ? ' checked' : '') + '> J\'accepte le port du gilet de sauvetage, obligatoire dans le cadre de ma baignade</label>'
-    +       '<label class="insc-radio"><input type="radio" name="gilet" value="non"' + chk(v.gilet,'non') + '> Je n\'accepte pas, et j\'atteste dégager le CCAS d\'Antibes Juan-les-Pins de toutes responsabilités</label>'
-    +     '</div>'
+    + (!isNew && typeof GiletSignature !== 'undefined'
+        // Fiche existante : changement d'avis seulement par le bouton (refus = signature au doigt)
+        ? '<div class="gilet-fiche"><input type="radio" name="gilet" value="' + (v.gilet === 'non' ? 'non' : 'oui') + '" checked hidden>'
+          + '<span>' + GiletSignature.statutHtml(v) + '</span>' + GiletSignature.boutonHtml(v) + '</div>'
+        : '<div class="insc-radio-group insc-radio-col">'
+          + '<label class="insc-radio"><input type="radio" name="gilet" value="oui"' + ((!v.gilet || v.gilet === 'oui') ? ' checked' : '') + '> J\'accepte le port du gilet de sauvetage, obligatoire dans le cadre de ma baignade</label>'
+          + '<label class="insc-radio"><input type="radio" name="gilet" value="non"' + chk(v.gilet,'non') + '> Je n\'accepte pas, et j\'atteste dégager le CCAS d\'Antibes Juan-les-Pins de toutes responsabilités</label>'
+          + '</div>')
     +   '</div>'
     +   '<div class="insc-engage-block">'
     +     '<div class="insc-engage-label">Traitement des données personnelles <span class="req">*</span></div>'
@@ -779,6 +783,8 @@ function _showForm(container, insc) {
 
   // Téléphones : drapeau du pays + indicatif (js/telephone-pays.js)
   if (typeof TelPays !== 'undefined') { TelPays.monter('f-tel'); TelPays.monter('f-urg-tel'); }
+  // Gilet : changement d'avis enregistré tout de suite, puis la fiche est rouverte à jour
+  if (!isNew && typeof GiletSignature !== 'undefined') GiletSignature.brancher(mainEl, v, function(maj) { _showForm(container, maj); });
 
   // Exclusivité "aucun besoin" aides techniques
   const atAucun = document.getElementById('at-aucun');
@@ -1187,7 +1193,7 @@ function _handleSubmit(container, existingId, existingData) {
           prenom:    data.prenom,
           mail:      data.mail,
           telephone: data.telephone,
-          metadata:  _buildMetadata(data),
+          metadata:  Object.assign({}, _buildMetadata(existingData || {}), _buildMetadata(data)),
         });
       } else {
         await createInscription(data);

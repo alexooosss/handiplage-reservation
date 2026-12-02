@@ -412,7 +412,9 @@ async function telProfil(container, id) {
   if (insc.ville) kv.push(['Ville', _telEsc(insc.ville)]);
   kv.push(['Aide', _telEsc(accomp.length ? accomp.join(', ') : 'Non précisée')]);
   kv.push(['Matériel', _telEsc(aides.length ? aides.join(', ') : 'Aucun')]);
-  if (insc.gilet) kv.push(['Gilet', insc.gilet === 'non' ? '<strong class="rouge">Refusé</strong>' : 'Accepté']);
+  // Gilet : statut, et changement d'avis à l'arrivée (signature au doigt pour un refus)
+  if (typeof GiletSignature !== 'undefined') kv.push(['Gilet', GiletSignature.statutHtml(insc) + '<div class="gilet-chg">' + GiletSignature.boutonHtml(insc) + '</div>']);
+  else if (insc.gilet) kv.push(['Gilet', insc.gilet === 'non' ? '<strong class="rouge">Refusé</strong>' : 'Accepté']);
 
   // Venues de la saison
   var annee = saison ? String(saison) : String(new Date().getFullYear());
@@ -462,6 +464,7 @@ async function telProfil(container, id) {
         : '')
     + '<p class="tel-note">Validation des dossiers et justificatifs : sur la tablette ou l\'ordinateur.</p>';
   el.querySelector('.tel-profil-corps').innerHTML = html;
+  if (typeof GiletSignature !== 'undefined') GiletSignature.brancher(el, insc, function() { telProfil(container, id); });
 
   var bResa = el.querySelector('#tel-reserver');
   if (bResa) bResa.addEventListener('click', function() {
