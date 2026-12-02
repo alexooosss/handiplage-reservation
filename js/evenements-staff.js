@@ -8,7 +8,9 @@
 var _evtOnglet = 'evenements', _evtOuvert = null, _evtPasses = false;
 
 function _evtEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-function _evtResp() { return typeof window === 'undefined' || window.HP_RESPONSABLE !== false; }
+// Droits du profil : « evenements » (créer, modifier, retirer un inscrit), « reglement_liens » (sous-onglet)
+function _evtResp() { return typeof hpDroit !== 'function' || hpDroit('evenements'); }
+function _evtInfos() { return typeof hpDroit !== 'function' || hpDroit('reglement_liens'); }
 function _evtQuand(e) {
   var d = new Date(e.debut);
   var t = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
@@ -21,7 +23,7 @@ function _evtHeure(iso) { return iso ? new Date(iso).toLocaleTimeString('fr-FR',
 function _evtVersIso(jour, heure) { return jour && heure ? new Date(jour + 'T' + heure + ':00').toISOString() : null; }
 
 async function renderEvenementsStaff(container) {
-  var resp = _evtResp();
+  var resp = _evtInfos();
   container.innerHTML = '<div class="evs-page">'
     + '<div class="evs-tete"><h2>Événements</h2>'
     +   (resp ? '<div class="evs-seg" role="tablist" aria-label="Rubriques">'

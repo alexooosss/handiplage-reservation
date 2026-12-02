@@ -5,10 +5,9 @@ function _escCap(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-// Réglage des places usagers / groupes : responsable administratif uniquement.
-// window.HP_RESPONSABLE est posé au démarrage de index.html ; la base vérifie aussi ce droit.
+// Réglage des places usagers / groupes : droit « Plans de la plage » (profil du compte ; la base vérifie aussi)
 function peutReglerPlaces() {
-  return typeof window === 'undefined' || window.HP_RESPONSABLE !== false;
+  return typeof hpDroit !== 'function' || hpDroit('plans');
 }
 
 // opts : { date, creneauId?, portee: 'creneau'|'matin'|'apresmidi'|'journee', depart: {totale, groupes, groupeId}, onDone }

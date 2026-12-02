@@ -84,8 +84,8 @@ async function _renderMessagesBody(container) {
     +     '<div class="mx-seg" role="tablist" aria-label="Filtrer les messages" id="mx-seg"></div>'
     +   '</div>'
     +   '<div class="mx-list" id="mx-list"></div>'
-    // Export des adresses des usagers d'accord pour recevoir les informations du CCAS (responsables)
-    +   (window.HP_RESPONSABLE !== false
+    // Export des adresses des usagers d'accord pour recevoir les informations du CCAS (droit du profil)
+    +   ((typeof hpDroit !== 'function' || hpDroit('export_adresses'))
           ? '<div class="mx-side-ft"><button type="button" class="mx-export" id="mx-export">⬇ Exporter les adresses (accord CCAS)</button>'
             + '<span class="mx-export-etat" id="mx-export-etat" role="status"></span></div>'
           : '')

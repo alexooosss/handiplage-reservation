@@ -50,4 +50,14 @@ assert.strictEqual(pageApresConnexion(null), null, 'pas de session → rien');
 assert.strictEqual(estResponsable(sess({ role: 'agent', responsable: true })), false, "un agent n'est jamais responsable");
 console.log('✓ pageApresConnexion : 4 rôles');
 
+// 7. Profils : droits du compte
+const { droitsDe, aDroit, accesPlanning } = require("../js/auth.js");
+assert.deepStrictEqual(droitsDe(sess({ role: "staff", responsable: false })), ["reservations"], "ancien compte sans profil → Réservations");
+assert.ok(aDroit(sess({ role: "staff", responsable: true }), "comptes"), "ancien responsable → tous les droits");
+assert.ok(!aDroit(sess({ role: "agent", droits: ["plans"] }), "plans"), "un handiplagiste n'a aucun droit d'équipe");
+assert.strictEqual(pageApresConnexion(sess({ role: "staff", droits: ["reservations", "planning_voir"] })), "choix.html", "profil avec Planning en lecture → écran de choix");
+assert.strictEqual(pageApresConnexion(sess({ role: "staff", droits: ["reservations", "plans", "evenements"] })), "index.html", "profil Réservations (même étendu) → Réservations");
+assert.ok(!accesPlanning(sess({ role: "staff", droits: ["reservations", "export_adresses"] })), "export seul : pas de Planning");
+console.log("✓ profils : droits");
+
 console.log('✓ test-auth.js OK');

@@ -179,17 +179,19 @@
         document.getElementById('btn-logout').addEventListener('click', signOut);
         // Responsable administratif : onglet « Plans » et réglage des places usagers / groupes.
         // Administratif plage : ni l'un ni l'autre (la base vérifie aussi ces droits).
+        // Droits du profil du compte (hpDroit) ; la base les vérifie aussi
+        window.HP_DROITS = droitsDe(session);
         window.HP_RESPONSABLE = estResponsable(session);
-        if (window.HP_RESPONSABLE) document.getElementById('btn-plans-tab').hidden = false;
-        // Compte commun : pas de « Changer d'espace » (le Planning est réservé aux responsables)
-        if (!window.HP_RESPONSABLE) { var lc = document.getElementById('lien-choix'); if (lc) lc.hidden = true; }
+        if (hpDroit('plans')) document.getElementById('btn-plans-tab').hidden = false;
+        // Sans accès au Planning : pas de « Changer d'espace »
+        if (!accesPlanning(session)) { var lc = document.getElementById('lien-choix'); if (lc) lc.hidden = true; }
         var mapEl = document.getElementById('beach-map');
         await chargerPlanDuJour();   // plan en service aujourd'hui (sinon plan de secours)
         renderMapStatic(mapEl);
         App.init();
         // Raccourci depuis l'écran de choix (choix.html) : index.html#inscription ouvre directement l'onglet
         var vueDemandee = location.hash.slice(1);
-        var vuesPossibles = ['planning', 'mc', 'inscription', 'groupes', 'messages', 'evenements', 'stats'].concat(window.HP_RESPONSABLE ? ['plans'] : []);
+        var vuesPossibles = ['planning', 'mc', 'inscription', 'groupes', 'messages', 'evenements', 'stats'].concat(hpDroit('plans') ? ['plans'] : []);
         if (vuesPossibles.indexOf(vueDemandee) !== -1) {
           history.replaceState(null, '', location.pathname + location.search);
           App.showView(vueDemandee);

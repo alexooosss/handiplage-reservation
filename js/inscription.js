@@ -1335,8 +1335,8 @@ function _renderAbsenceBlock(insc, absentsCount) {
   var inner = blocked
     ? '<div class="absence-block-hd">⚠️ Absences — <span style="color:#c00">' + absentsCount + '/3 ce mois · Réservations suspendues</span></div>'
       + '<p class="pass-meta">L\'usager ne peut plus réserver ce mois (' + monthLbl + ') et ses réservations à venir du mois ont été annulées. Il peut venir sans réservation.</p>'
-      // Levée réservée aux responsables (Marie, Valérie) ; l'usager est prévenu par e-mail
-      + (window.HP_RESPONSABLE !== false
+      // Levée : droit « Lever une suspension » du profil ; l'usager est prévenu par e-mail
+      + ((typeof hpDroit !== 'function' || hpDroit('levee_suspension'))
           ? '<div class="pass-actions"><button type="button" class="btn-primary" id="absence-reactivate">✓ Réactiver les réservations</button></div>'
           : '<p class="pass-meta">Seul un responsable peut lever la suspension.</p>')
     : '<div class="absence-block-hd">Absences — <span style="color:' + (absentsCount >= 2 ? '#e65100' : '#2e7d32') + '">' + absentsCount + '/3 ce mois</span></div>'

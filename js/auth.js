@@ -13,6 +13,27 @@ function estResponsable(session) {
   return getUserRole(session) === 'staff' && !!(session.user.app_metadata && session.user.app_metadata.responsable);
 }
 
+// Droits d'un compte de l'équipe (profils, réglés dans Planning › Réglages › Comptes de l'équipe).
+// Anciens comptes sans profil : « responsable » = tous les droits, sinon Réservations seulement.
+var HP_TOUS_DROITS = ['reservations', 'plans', 'levee_suspension', 'evenements', 'reglement_liens', 'export_adresses',
+  'planning_voir', 'planning_modifier', 'recrutement', 'reglages', 'mailing', 'comptes'];
+function droitsDe(session) {
+  var m = (session && session.user && session.user.app_metadata) || {};
+  if (m.role !== 'staff') return [];
+  if (Array.isArray(m.droits)) return m.droits;
+  return m.responsable ? HP_TOUS_DROITS.slice() : ['reservations'];
+}
+function aDroit(session, d) { return droitsDe(session).indexOf(d) !== -1; }
+// Accès au Planning des équipes (lecture ou gestion)
+function accesPlanning(session) {
+  return ['planning_voir', 'planning_modifier', 'recrutement', 'reglages', 'comptes'].some(function (d) { return aDroit(session, d); });
+}
+// Dans les pages de l'équipe : window.HP_DROITS est posé au démarrage (index.html) ; la base vérifie aussi
+function hpDroit(d) {
+  if (typeof window === 'undefined' || !window.HP_DROITS) return true;
+  return window.HP_DROITS.indexOf(d) !== -1;
+}
+
 // Adresse du site Planning : même origine (alexooosss.github.io), donc même session Supabase.
 // window.PLANNING_URL permet de la changer (tests en local).
 function urlPlanning() {
@@ -30,7 +51,7 @@ function urlPlanning() {
 //   user (usager)                              → son espace usager
 function pageApresConnexion(session) {
   var role = getUserRole(session);
-  if (role === 'staff') return estResponsable(session) ? 'choix.html' : 'index.html';
+  if (role === 'staff') return accesPlanning(session) ? 'choix.html' : 'index.html';
   if (role === 'agent') return urlPlanning();
   if (role === 'recrue') return 'recrutement.html';
   if (role === 'user')  return 'usager.html';
@@ -103,5 +124,5 @@ async function inviteUser(email, inscriptionId) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { getUserRole, estResponsable, urlPlanning, pageApresConnexion, signIn, signOut, getSession, requireStaffAuth, inviteUser };
+  module.exports = { getUserRole, estResponsable, droitsDe, aDroit, accesPlanning, hpDroit, urlPlanning, pageApresConnexion, signIn, signOut, getSession, requireStaffAuth, inviteUser };
 }

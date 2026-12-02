@@ -10,7 +10,8 @@
 //   « absences » (3e absence sans prévenir du mois : réservations à venir annulées, l'usager peut répondre).
 //   action « absences_levee » (responsable) : l'usager est prévenu qu'il peut de nouveau réserver.
 //   « evenement_place » (automatique) : une place s'est libérée, l'usager en liste d'attente est inscrit.
-//   Comptes de l'équipe (responsables) : « comptes_liste », « compte_inviter », « compte_role », « compte_retirer », « compte_reactiver ».
+//   Comptes et profils (droit « comptes ») : « comptes_liste », « profil_enregistrer », « profil_supprimer »,
+//   « compte_inviter », « compte_profil », « compte_retirer », « compte_reactiver ».
 // L'adresse et le nom d'envoi se règlent dans le Planning (Réglages › E-mails), table « reglages ».
 // Secrets à créer dans Supabase (Edge Functions › Secrets) : BREVO_API_KEY (clé API Brevo),
 // BREVO_SMTP_LOGIN et BREVO_SMTP_KEY (identifiant et clé SMTP Brevo, les mêmes que dans Authentication › SMTP).
@@ -342,9 +343,20 @@ async function cloreRenfort(admin: any, id: string) {
   return { success: true, envoyes }
 }
 
-/* ───────── Comptes de l'équipe administrative ───────── */
-// Deux sortes de comptes : responsable (Planning + Réservations + mailing) et compte commun (Réservations seulement).
-// Un compte retiré est bloqué à la connexion (rôle « retire ») et peut être réactivé.
+/* ───────── Comptes et profils de l'équipe administrative ───────── */
+// Un profil = un nom et une liste de droits. Chaque compte de l'équipe a un profil ; ses droits sont recopiés
+// dans son compte (app_metadata.droits, lus par la base avec auth_droit). Un compte retiré est bloqué à la connexion.
+export const DROITS = ['reservations', 'plans', 'levee_suspension', 'evenements', 'reglement_liens', 'export_adresses',
+  'planning_voir', 'planning_modifier', 'recrutement', 'reglages', 'mailing', 'comptes']
+// deno-lint-ignore no-explicit-any
+export function droitsDe(u: any): string[] {
+  const m = u?.app_metadata ?? {}
+  if (m.role !== 'staff') return []
+  if (Array.isArray(m.droits)) return m.droits
+  return m.responsable ? DROITS : ['reservations']   // anciens comptes sans profil
+}
+// deno-lint-ignore no-explicit-any
+const aDroit = (u: any, d: string) => droitsDe(u).includes(d)
 // deno-lint-ignore no-explicit-any
 async function tousLesComptes(admin: any) {
   // deno-lint-ignore no-explicit-any
@@ -357,48 +369,88 @@ async function tousLesComptes(admin: any) {
   }
   return tous
 }
+// Métadonnées d'un compte pour un profil (responsable = droit de modifier le Planning, pour les anciens écrans)
 // deno-lint-ignore no-explicit-any
-const estResponsable = (u: any) => u.app_metadata?.role === 'staff' && !!u.app_metadata?.responsable
+const metaProfil = (p: any) => ({ role: 'staff', profil: p.id, droits: p.droits, responsable: p.droits.includes('planning_modifier') })
+// Garde-fou : il reste toujours au moins un compte actif qui peut gérer les comptes
+// deno-lint-ignore no-explicit-any
+async function gestionnairesRestants(admin: any, sauf: string | null, profilsSansComptes: string[] = []) {
+  return (await tousLesComptes(admin)).filter((u) => u.id !== sauf && aDroit(u, 'comptes') && !profilsSansComptes.includes(u.app_metadata?.profil)).length
+}
+
 // deno-lint-ignore no-explicit-any
 async function comptesListe(admin: any) {
+  const { data: profils } = await admin.from('profils').select('*').order('systeme', { nullsFirst: false }).order('nom')
   const comptes = (await tousLesComptes(admin)).filter((u) => ['staff', 'retire'].includes(u.app_metadata?.role))
     .map((u) => ({ id: u.id, email: u.email, prenom: u.user_metadata?.prenom ?? '', nom: u.user_metadata?.nom ?? '',
-      sorte: u.app_metadata?.role === 'retire' ? 'retire' : estResponsable(u) ? 'responsable' : 'commun',
-      derniere_connexion: u.last_sign_in_at ?? null, invitation_acceptee: !!u.email_confirmed_at || !!u.last_sign_in_at, cree_le: u.created_at }))
-  comptes.sort((a, b) => ({ responsable: 0, commun: 1, retire: 2 } as Record<string, number>)[a.sorte] - ({ responsable: 0, commun: 1, retire: 2 } as Record<string, number>)[b.sorte] || String(a.email).localeCompare(String(b.email)))
-  return { success: true, comptes }
+      retire: u.app_metadata?.role === 'retire', profil: u.app_metadata?.profil ?? null, ancien_profil: u.app_metadata?.ancien_profil ?? null,
+      derniere_connexion: u.last_sign_in_at ?? null, invitation_acceptee: !!u.email_confirmed_at || !!u.last_sign_in_at }))
+  comptes.sort((a, b) => Number(a.retire) - Number(b.retire) || String(a.email).localeCompare(String(b.email)))
+  return { success: true, comptes, profils: profils ?? [], droits: DROITS }
 }
 // deno-lint-ignore no-explicit-any
-async function compteInviter(admin: any, site: string, email: string, prenom: string, nom: string, sorte: string) {
+async function profilEnregistrer(admin: any, id: string | undefined, nom: string, droits: string[]) {
+  const n = String(nom || '').trim()
+  if (!n || n.length > 60) return { error: 'Donnez un nom au profil (60 caractères au plus)' }
+  const ds = [...new Set((droits ?? []).filter((d) => DROITS.includes(d)))]
+  if (!ds.length) return { error: 'Cochez au moins un droit' }
+  if (id) {
+    const { data: p } = await admin.from('profils').select('*').eq('id', id).single()
+    if (!p) return { error: 'Profil introuvable' }
+    if (p.systeme === 'responsable' && !ds.includes('comptes')) return { error: 'Le profil Responsable garde toujours la gestion des comptes' }
+    if (!ds.includes('comptes') && p.droits.includes('comptes') && !(await gestionnairesRestants(admin, null, [id]))) return { error: 'Il doit rester au moins un compte qui gère les comptes' }
+    const { error } = await admin.from('profils').update({ nom: n, droits: ds, updated_at: new Date().toISOString() }).eq('id', id)
+    if (error) return { error: error.message.includes('duplicate') ? 'Un profil porte déjà ce nom' : error.message }
+    // Les comptes de ce profil reçoivent leurs nouveaux droits (pris en compte à leur prochaine connexion, au plus tard dans l'heure)
+    let maj = 0
+    for (const u of (await tousLesComptes(admin)).filter((x) => x.app_metadata?.role === 'staff' && x.app_metadata?.profil === id)) {
+      await admin.auth.admin.updateUserById(u.id, { app_metadata: metaProfil({ id, droits: ds }) }); maj++
+    }
+    return { success: true, comptes_mis_a_jour: maj }
+  }
+  const { data, error } = await admin.from('profils').insert({ nom: n, droits: ds }).select('id').single()
+  if (error) return { error: error.message.includes('duplicate') ? 'Un profil porte déjà ce nom' : error.message }
+  return { success: true, id: data.id }
+}
+// deno-lint-ignore no-explicit-any
+async function profilSupprimer(admin: any, id: string) {
+  const { data: p } = await admin.from('profils').select('*').eq('id', id).single()
+  if (!p) return { error: 'Profil introuvable' }
+  if (p.systeme) return { error: 'Les profils Responsable et Compte commun ne se suppriment pas' }
+  const n = (await tousLesComptes(admin)).filter((u) => u.app_metadata?.profil === id || u.app_metadata?.ancien_profil === id).length
+  if (n) return { error: `Ce profil est utilisé par ${n} compte(s) : donnez-leur d'abord un autre profil` }
+  await admin.from('profils').delete().eq('id', id)
+  return { success: true }
+}
+// deno-lint-ignore no-explicit-any
+async function compteInviter(admin: any, site: string, email: string, prenom: string, nom: string, profil: string) {
   const mail = String(email || '').trim().toLowerCase()
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return { error: 'Adresse e-mail invalide' }
-  if (!['responsable', 'commun'].includes(sorte)) return { error: 'Choisissez « Responsable » ou « Compte commun »' }
-  const meta = { role: 'staff', responsable: sorte === 'responsable' }
+  const { data: p } = await admin.from('profils').select('*').eq('id', profil).single()
+  if (!p) return { error: 'Choisissez un profil' }
   const existant = (await tousLesComptes(admin)).find((u) => (u.email || '').toLowerCase() === mail)
   if (existant) {
     const role = existant.app_metadata?.role
     if (role && !['staff', 'retire'].includes(role)) return { error: 'Cette adresse est déjà celle d’un compte usager, handiplagiste ou recrue : utilisez une autre adresse' }
-    await admin.auth.admin.updateUserById(existant.id, { app_metadata: meta, ban_duration: 'none' })
+    await admin.auth.admin.updateUserById(existant.id, { app_metadata: metaProfil(p), ban_duration: 'none' })
     return { success: true, etat: 'compte existant : accès mis à jour' }
   }
   const { data, error } = await admin.auth.admin.inviteUserByEmail(mail, { data: { prenom: String(prenom || '').trim(), nom: String(nom || '').trim() }, redirectTo: site + '/login.html' })
   if (error || !data?.user) return { error: 'Invitation impossible : ' + (error?.message ?? 'erreur inconnue') }
-  await admin.auth.admin.updateUserById(data.user.id, { app_metadata: meta })
+  await admin.auth.admin.updateUserById(data.user.id, { app_metadata: metaProfil(p) })
   return { success: true, etat: 'invitation envoyée' }
 }
-// Garde-fou : il reste toujours au moins un responsable actif
 // deno-lint-ignore no-explicit-any
-async function autresResponsables(admin: any, sauf: string) {
-  return (await tousLesComptes(admin)).filter((u) => u.id !== sauf && estResponsable(u)).length
-}
-// deno-lint-ignore no-explicit-any
-async function compteRole(admin: any, moi: string, id: string, sorte: string) {
-  if (!['responsable', 'commun'].includes(sorte)) return { error: 'Rôle inconnu' }
+async function compteProfil(admin: any, moi: string, id: string, profil: string) {
+  const { data: p } = await admin.from('profils').select('*').eq('id', profil).single()
+  if (!p) return { error: 'Profil introuvable' }
   const { data } = await admin.auth.admin.getUserById(id)
   if (!data?.user || data.user.app_metadata?.role !== 'staff') return { error: 'Compte introuvable' }
-  if (sorte === 'commun' && estResponsable(data.user) && !(await autresResponsables(admin, id))) return { error: 'Il doit rester au moins un responsable' }
-  if (sorte === 'commun' && id === moi) return { error: 'Vous ne pouvez pas retirer vos propres droits de responsable : demandez-le à un autre responsable' }
-  await admin.auth.admin.updateUserById(id, { app_metadata: { role: 'staff', responsable: sorte === 'responsable' } })
+  if (!p.droits.includes('comptes') && aDroit(data.user, 'comptes')) {
+    if (id === moi) return { error: 'Vous ne pouvez pas retirer votre propre gestion des comptes : demandez-le à un autre responsable' }
+    if (!(await gestionnairesRestants(admin, id))) return { error: 'Il doit rester au moins un compte qui gère les comptes' }
+  }
+  await admin.auth.admin.updateUserById(id, { app_metadata: metaProfil(p) })
   return { success: true }
 }
 // deno-lint-ignore no-explicit-any
@@ -406,16 +458,20 @@ async function compteRetirer(admin: any, moi: string, id: string) {
   if (id === moi) return { error: 'Vous ne pouvez pas retirer votre propre accès' }
   const { data } = await admin.auth.admin.getUserById(id)
   if (!data?.user || data.user.app_metadata?.role !== 'staff') return { error: 'Compte introuvable' }
-  if (estResponsable(data.user) && !(await autresResponsables(admin, id))) return { error: 'Il doit rester au moins un responsable' }
-  // Bloqué à la connexion (environ 100 ans) et sans rôle d'équipe ; ses sessions en cours expirent sous une heure
-  await admin.auth.admin.updateUserById(id, { app_metadata: { role: 'retire', responsable: false, ancien_responsable: estResponsable(data.user) }, ban_duration: '876000h' })
+  if (aDroit(data.user, 'comptes') && !(await gestionnairesRestants(admin, id))) return { error: 'Il doit rester au moins un compte qui gère les comptes' }
+  // Bloqué à la connexion (environ 100 ans), sans droits ; ses sessions en cours expirent sous une heure
+  await admin.auth.admin.updateUserById(id, { app_metadata: { role: 'retire', responsable: false, droits: [], profil: null, ancien_profil: data.user.app_metadata?.profil ?? null }, ban_duration: '876000h' })
   return { success: true }
 }
 // deno-lint-ignore no-explicit-any
 async function compteReactiver(admin: any, id: string) {
   const { data } = await admin.auth.admin.getUserById(id)
   if (!data?.user || data.user.app_metadata?.role !== 'retire') return { error: 'Compte introuvable' }
-  await admin.auth.admin.updateUserById(id, { app_metadata: { role: 'staff', responsable: !!data.user.app_metadata?.ancien_responsable }, ban_duration: 'none' })
+  const { data: profils } = await admin.from('profils').select('*')
+  // deno-lint-ignore no-explicit-any
+  const p = (profils ?? []).find((x: any) => x.id === data.user.app_metadata?.ancien_profil) ?? (profils ?? []).find((x: any) => x.systeme === 'commun')
+  if (!p) return { error: 'Profil introuvable' }
+  await admin.auth.admin.updateUserById(id, { app_metadata: { ...metaProfil(p), ancien_profil: null }, ban_duration: 'none' })
   return { success: true }
 }
 
@@ -489,10 +545,14 @@ Deno.serve(async (req) => {
   // Réservé aux responsables
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '')
   const { data: { user } } = await createClient(url, anon).auth.getUser(token)
-  if (!user || user.app_metadata?.role !== 'staff' || !user.app_metadata?.responsable) return json({ error: 'Réservé aux responsables' }, 403)
+  // Équipe avec un droit de gestion (profils) ; chaque action vérifie ensuite son propre droit
+  const mesDroits = droitsDe(user)
+  const peut = (d: string) => mesDroits.includes(d)
+  if (!user || !mesDroits.some((d) => d !== 'reservations')) return json({ error: 'Réservé aux responsables' }, 403)
+  const refus = json({ error: 'Votre profil ne donne pas accès à cette action' }, 403)
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
 
-  let corps: { action?: string; ids?: string[]; saison?: number; id?: string; base?: string; personnes?: { prenom: string; nom: string; pkey: string }[]; comptes?: boolean; email?: string; prenom?: string; nom?: string; sorte?: string }
+  let corps: { action?: string; ids?: string[]; saison?: number; id?: string; base?: string; personnes?: { prenom: string; nom: string; pkey: string }[]; comptes?: boolean; email?: string; prenom?: string; nom?: string; profil?: string; droits?: string[] }
   try { corps = await req.json() } catch { return json({ error: 'Requête invalide' }, 400) }
 
   try {
@@ -505,13 +565,17 @@ Deno.serve(async (req) => {
 
     if (corps.action === 'bilan') return json(await bilan(admin))
     if (corps.action === 'renfort' && corps.id) return json(await prevenirRenfort(admin, corps.id))
-    if (corps.action === 'absences_levee' && corps.id) return json(await prevenirLevee(admin, corps.id))
+    if (corps.action === 'absences_levee' && corps.id) return peut('levee_suspension') ? json(await prevenirLevee(admin, corps.id)) : refus
     if (corps.action === 'renfort_clos' && corps.id) return json(await cloreRenfort(admin, corps.id))
     if (corps.action === 'comptes_test') return json(await creerComptesTest(admin, corps.base ?? '', corps.personnes ?? []))
     if (corps.action === 'nettoyer_test') return json(await nettoyerTest(admin, !!corps.comptes))
+    // Comptes et profils : droit « comptes »
+    if (['comptes_liste', 'profil_enregistrer', 'profil_supprimer', 'compte_inviter', 'compte_profil', 'compte_retirer', 'compte_reactiver'].includes(corps.action ?? '') && !peut('comptes')) return refus
     if (corps.action === 'comptes_liste') return json(await comptesListe(admin))
-    if (corps.action === 'compte_inviter') return json(await compteInviter(admin, site, corps.email ?? '', corps.prenom ?? '', corps.nom ?? '', corps.sorte ?? ''))
-    if (corps.action === 'compte_role' && corps.id) return json(await compteRole(admin, user.id, corps.id, corps.sorte ?? ''))
+    if (corps.action === 'profil_enregistrer') return json(await profilEnregistrer(admin, corps.id, corps.nom ?? '', corps.droits ?? []))
+    if (corps.action === 'profil_supprimer' && corps.id) return json(await profilSupprimer(admin, corps.id))
+    if (corps.action === 'compte_inviter') return json(await compteInviter(admin, site, corps.email ?? '', corps.prenom ?? '', corps.nom ?? '', corps.profil ?? ''))
+    if (corps.action === 'compte_profil' && corps.id) return json(await compteProfil(admin, user.id, corps.id, corps.profil ?? ''))
     if (corps.action === 'compte_retirer' && corps.id) return json(await compteRetirer(admin, user.id, corps.id))
     if (corps.action === 'compte_reactiver' && corps.id) return json(await compteReactiver(admin, corps.id))
 
