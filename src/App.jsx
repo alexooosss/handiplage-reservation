@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import {
   Users, LayoutGrid, Activity, Clock, Inbox, CalendarDays, FileDown, IdCard, Archive,
-  Wand2, CheckCircle2, Check, LogOut, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight, UserPlus, Settings, Send, Lock, ListChecks, LifeBuoy,
+  Wand2, CheckCircle2, Check, LogOut, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight, UserPlus, Settings, Send, Lock, ListChecks, LifeBuoy, Sun,
 } from "lucide-react";
 import { supabase, PLANNING_ID, RESERVATION_URL, modeDepuisSession, ESPACE, ESPACE_TEST, changerEspace } from "./supabase.js";
 import {
@@ -25,6 +25,7 @@ import Recrutement from "./pages/Recrutement.jsx";
 import Profile from "./pages/Profile.jsx";
 import Reglages from "./pages/Reglages.jsx";
 import Renforts from "./pages/Renforts.jsx";
+import Aujourdhui from "./pages/Aujourdhui.jsx";
 import Conditions from "./pages/Conditions.jsx";
 
 const BASE = import.meta.env.BASE_URL;
@@ -42,6 +43,13 @@ const DOT = { vide: "empty", brouillon: "draft", publie: "pub", cloture: "ok" };
 // Ce que voit l'équipe (handiplagistes, administratif plage)
 const TEAM_LABEL = { publie: "publié", cloture: "clôturé", brouillon: "en préparation", vide: "en préparation" };
 const allerA = (page) => { window.location.href = RESERVATION_URL + page; };
+// « Changer d'espace » : même bouton rond (quatre carrés) que sur le site Réservations
+const EspaceBtn = () => (
+  <a className="hp-espace" href={`${RESERVATION_URL}choix.html`} title="Changer d’espace (Réservations / Planning des équipes)">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.6" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.6" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" /></svg>
+    <span className="sr-only">Changer d’espace</span>
+  </a>
+);
 
 export default function App() {
   /* ---------- Connexion : session Supabase partagée avec le site Réservation ---------- */
@@ -287,9 +295,11 @@ export default function App() {
   // Raccourci depuis l'écran de choix du site Réservation : ?page=demandes ouvre directement la page
   const [page, setPage] = useState(() => {
     const demandee = new URLSearchParams(window.location.search).get("page");
-    const pages = ["recrutement", "equipe", "conditions", "planning", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique", "reglages"];
+    const pages = ["aujourdhui", "recrutement", "equipe", "conditions", "planning", "renforts", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique", "reglages"];
     if (demandee) window.history.replaceState(null, "", window.location.pathname);
-    return pages.includes(demandee) ? demandee : "planning";
+    // Sur téléphone, les responsables arrivent sur « Aujourd'hui »
+    const telephone = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches;
+    return pages.includes(demandee) ? demandee : telephone ? "aujourdhui" : "planning";
   });
   const [month, setMonth] = useState(todayKey().slice(0, 7));
   const [profiles, setProfiles] = useState(() => { try { return JSON.parse(localStorage.getItem(PROFILES_KEY) || "{}"); } catch { return {}; } });
@@ -740,7 +750,7 @@ export default function App() {
     + renforts.filter((r) => r.statut === "ouvert" && r.reponses.some((x) => x.statut === "dispo")).length;
   const NAV = [
     ["Préparer", [["recrutement", "Recrutement", UserPlus], ["equipe", "Équipe", Users, team.length], ["conditions", "Conditions", ListChecks, souhaitsAttente ? { count: souhaitsAttente } : null], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
-    ["Contrôler", [["renforts", "Renforts", LifeBuoy, aTraiterRenforts ? { count: aTraiterRenforts } : null], ["couverture", "Couverture", Activity], ["heures", "Heures", Clock]]],
+    ["Contrôler", [["aujourdhui", "Aujourd’hui", Sun], ["renforts", "Renforts", LifeBuoy, aTraiterRenforts ? { count: aTraiterRenforts } : null], ["couverture", "Couverture", Activity], ["heures", "Heures", Clock]]],
     ["Communiquer", [["demandes", "Demandes", Inbox, pending.length ? { count: pending.length } : null], ["evenements", "Événements", CalendarDays], ["export", "Export", FileDown], ["badges", "Badges", IdCard, badgeTodo ? `${badgeTodo} à faire` : null]]],
     ["Gérer", [["historique", "Historique", Archive], ["reglages", "Réglages", Settings]]],
   ];
@@ -760,7 +770,7 @@ export default function App() {
     signalements, renforts, confirmerSignalement, refuserSignalement, lancerRenfort, ajouterRemplacants, choisirRenfort, annulerRenfort, nouvelleCaseRenfort, placerDirect,
     covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
   };
-  const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions, renforts: Renforts }[page];
+  const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions, renforts: Renforts, aujourdhui: Aujourdhui }[page];
   const moi = mode === "agent" ? findPerson(team, session.uid, session.pkey) || findPerson(Object.values(db.monthTeams).flat(), session.uid, session.pkey) : null;
   const nomAffiche = moi ? `${moi.first} ${(moi.last || "").toUpperCase()}`.trim() : session.name;
   const me = { id: session.id, name: nomAffiche, first: nomAffiche.split(" ")[0], last: nomAffiche.split(" ").slice(1).join(" ") };
@@ -789,16 +799,11 @@ export default function App() {
                 ))}
               </div>
             ))}
-            <div className="nav-group">
-              <p>Autre espace</p>
-              <a className="nav-item" href={`${RESERVATION_URL}choix.html`}><ArrowLeftRight size={18} strokeWidth={1.9} />Changer d’espace</a>
-            </div>
           </nav>
           <div className="side-foot">
             <button className="profile-btn" onClick={() => setProfileOpen(true)} aria-label="Mon profil">
               <Avatar a={me} size={32} photo={profile.photo} /><span className="who">{nomAffiche}<span>Mon profil</span></span>
             </button>
-            <button className="icon-btn" title="Se déconnecter" aria-label="Se déconnecter" onClick={deconnexion}><LogOut size={17} /></button>
           </div>
         </aside>
       )}
@@ -853,10 +858,11 @@ export default function App() {
             if (state === "publie") return <span className="chip ok lg"><CheckCircle2 size={15} />Publié le {published.at}</span>;
             return <button className="btn btn-primary" onClick={() => setConfirm("publish")}><Send size={16} />Publier {m}</button>;
           })()}
+          {isAdmin && <span className="hp-actions admin"><EspaceBtn /><button className="hp-deco" onClick={deconnexion}><LogOut size={15} /><span>Déconnexion</span></button></span>}
           {!isAdmin && <>
-            {mode === "lecture" && <a className="btn btn-ghost btn-sm" href={`${RESERVATION_URL}choix.html`}><ArrowLeftRight size={15} /><span>Changer d’espace</span></a>}
+            {mode === "lecture" && <EspaceBtn />}
             <button className="profile-btn light" onClick={() => setProfileOpen(true)} aria-label="Mon profil"><Avatar a={me} size={32} photo={profile.photo} /><span className="who">{nomAffiche}<span>Mon profil</span></span></button>
-            <button className="btn btn-ghost btn-sm quit" onClick={deconnexion} aria-label="Se déconnecter"><LogOut size={15} /><span>Quitter</span></button>
+            <button className="hp-deco" onClick={deconnexion} aria-label="Déconnexion"><LogOut size={15} /><span>Déconnexion</span></button>
           </>}
         </header>
 
@@ -875,8 +881,8 @@ export default function App() {
       </div>
 
       {isAdmin && (() => {
-        // Téléphone : les 4 écrans du quotidien à portée du pouce, le reste dans « Plus »
-        const MAIN = ["planning", "equipe", "demandes", "heures"];
+        // Téléphone : les 4 écrans du quotidien à portée du pouce (Aujourd’hui d’abord), le reste dans « Plus »
+        const MAIN = ["aujourdhui", "planning", "renforts", "demandes"];
         const all = NAV.flatMap(([, items]) => items), byId = Object.fromEntries(all.map((x) => [x[0], x]));
         const go = (id) => { setPage(id); setSel(null); setMoreOpen(false); window.scrollTo(0, 0); };
         const inMore = !MAIN.includes(page);

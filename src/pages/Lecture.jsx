@@ -66,6 +66,8 @@ export default function Lecture({ team, plan, dates, mk, mName, season, dayNotes
   const matin = aujourdhui ? parRole(team.filter((a) => ["M", "CP"].includes(typeDe(a)))) : [];
   const apresMidi = aujourdhui ? parRole(team.filter((a) => ["AM", "CP"].includes(typeDe(a)))) : [];
   const chefsPresents = presents.filter((a) => a.role === "chef");
+  // Absents du jour (maladie, congé, formation…), sans les repos
+  const absents = aujourdhui ? parRole(team.filter((a) => SHIFTS[typeDe(a)]?.absence && typeDe(a) !== "R")) : [];
   const ligne = (a) => {
     const c = contacts[pkey(a)];
     return (
@@ -116,6 +118,7 @@ export default function Lecture({ team, plan, dates, mk, mName, season, dayNotes
                 {apresMidi.length ? <ul className="lect-liste">{apresMidi.map(ligne)}</ul> : <p className="muted">Personne.</p>}
               </div>
             </div>
+            {absents.length > 0 && <p style={{ margin: "8px 0 0" }}><b>Absents aujourd’hui :</b> {absents.map((a) => `${a.first} ${a.last.toUpperCase()} (${(SHIFTS[typeDe(a)]?.label || typeDe(a)).toLowerCase()})`).join(", ")}</p>}
           </div>
         </section>
       )}

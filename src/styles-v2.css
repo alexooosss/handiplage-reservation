@@ -509,3 +509,38 @@ table.data.compact td, table.data.compact th { padding: 6px 8px; }
 .bandeau-test button { border: 0; border-radius: 999px; padding: 4px 10px; background: #1b1300; color: #fff; font-weight: 700; cursor: pointer; }
 @media (max-width: 600px) { .bandeau-test span { display: none; } }
 .espace-test-panel { border: 2px solid #f08c00; grid-column: 1 / -1; }
+
+/* Aujourd'hui / Semaine (responsables, surtout sur téléphone) */
+.auj-nav { max-width: 760px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.auj-fleches { display: flex; align-items: center; gap: 6px; }
+.auj { display: grid; gap: 12px; max-width: 760px; }
+.auj-alerte { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.auj-alerte > span { flex: 1; }
+.auj-liste { list-style: none; margin: 0; padding: 4px 0; }
+.auj-liste li { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--line); }
+.auj-liste li:first-child { border-top: 0; }
+.auj-liste li > span:nth-child(2) { flex: 1; }
+.auj-lien { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.auj-lien:hover { background: var(--sunk); }
+.auj-semaine { display: grid; gap: 8px; max-width: 760px; }
+.auj-sjour { display: grid; grid-template-columns: 56px auto auto 1fr; align-items: center; gap: 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.auj-sjour.today { border-color: var(--brand); box-shadow: inset 3px 0 0 var(--brand); }
+.auj-sjour:hover { background: var(--sunk); }
+.auj-sdate { display: grid; line-height: 1.1; }
+.auj-sdate span { font-size: 12px; color: var(--ink-3); text-transform: uppercase; }
+.auj-sdate b { font-size: 20px; }
+.auj-scov { display: inline-flex; align-items: center; gap: 6px; }
+.auj-smarks { display: flex; gap: 6px; justify-content: flex-end; }
+
+/* En-tête : repères communs avec le site Réservations (bleu #05559b, bouton rond « Changer d'espace », pilule « Déconnexion ») */
+.hp-actions { display: inline-flex; align-items: center; gap: 8px; }
+.hp-espace { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex: none; border-radius: 50%; border: 1.5px solid rgb(5 85 155 / .35); background: #fff; color: #05559b; }
+.hp-espace:hover { background: #eaf2fb; border-color: #05559b; }
+.hp-deco { display: inline-flex; align-items: center; gap: 6px; flex: none; border: 0; border-radius: 50px; padding: 9px 18px; background: #05559b; color: #fff; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 2px 8px rgb(5 85 155 / .25); }
+.hp-deco:hover { background: #03437a; }
+:root[data-theme="dark"] .hp-espace { background: transparent; color: #9cc6f0; border-color: rgb(156 198 240 / .5); }
+@media (max-width: 760px) {
+  .hp-actions.admin { display: none; }           /* téléphone : menu « Plus » */
+  .hp-deco span { display: none; }
+  .hp-deco { padding: 9px 11px; }
+}
