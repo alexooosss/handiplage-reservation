@@ -4879,3 +4879,23 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
   header#app-header .header-logout-btn { padding: 8px 16px; }
 }
 @media (max-width: 1400px) and (min-width: 641px) { .datetime #date-label { display: none; } }
+/* La zone principale est une grille à deux colonnes (plan + créneaux) : l'onglet Événements prend toute la largeur */
+.evts-view { grid-column: 1 / -1; min-width: 0; }
+.evs-page { width: 100%; }
+/* Aucun événement : un seul bloc centré, sans panneau de détail vide */
+.evs-mise.vide { grid-template-columns: 1fr; }
+.evs-vide { text-align: center; padding: 36px 20px; background: #fff; border: 1px dashed var(--border); border-radius: 16px; display: grid; gap: 10px; justify-items: center; }
+.evs-vide b { font-size: 17px; }
+@media (max-width: 640px) { .evts-view { padding: 12px 12px 32px; } .evs-tete h2 { font-size: 20px; } .evs-seg, .evs-filtre { flex-wrap: wrap; } }
+/* Tablettes (9 onglets) : onglets plus serrés, heure masquée (elle reste sur la plage), pour garder l'en-tête sur une ligne */
+@media (max-width: 1200px) and (min-width: 641px) {
+  header#app-header .staff-tabs { gap: 0; }
+  header#app-header .staff-tabs .planning-tab-btn { padding: 0 7px; font-size: 12px; }
+  header#app-header .datetime { display: none; }
+}
+@media (max-width: 900px) and (min-width: 641px) {
+  header#app-header .staff-tabs .planning-tab-btn { padding: 0 5px; font-size: 11.5px; letter-spacing: -.1px; }
+  header#app-header .header-logout-btn { padding: 7px 10px; font-size: 12px; }
+  .logo-img.logo-mot { height: 18px; }
+}
+.evs-mise[hidden], .evs-vide[hidden] { display: none; }

@@ -54,7 +54,10 @@ async function _evtRenderListe(corps) {
     + '<div class="evs-filtre"><button type="button" data-p="0" aria-pressed="' + !_evtPasses + '">À venir</button><button type="button" data-p="1" aria-pressed="' + _evtPasses + '">Passés</button></div>'
     + (resp ? '<button type="button" class="evs-btn-pri" id="evs-nouveau">＋ Nouvel événement</button>' : '')
     + '</div>'
-    + '<div class="evs-mise">'
+    + (evts.length ? '' : '<div class="evs-vide"><b>' + (_evtPasses ? 'Aucun événement passé' : 'Aucun événement à venir') + '</b>'
+        + '<span class="evs-note">' + (_evtPasses ? 'Les événements terminés apparaîtront ici.' : resp ? 'Handiplongée, atelier, sortie : créez-le, puis publiez-le pour que les usagers puissent s\x27inscrire depuis leur espace.' : 'Les responsables créent les événements ; ils apparaîtront ici avec leurs inscrits.') + '</span>'
+        + (resp && !_evtPasses ? '<button type="button" class="evs-btn-pri" id="evs-nouveau-vide">＋ Créer un événement</button>' : '') + '</div>')
+    + '<div class="evs-mise"' + (evts.length ? '' : ' hidden') + '>'
     +   '<div class="evs-liste">' + (evts.length ? evts.map(function (e) {
           var s = stats[e.id] || { pers: 0, insc: 0, att: 0 };
           var etat = e.annule ? '<span class="evs-chip ko">Annulé</span>' : !e.publie ? '<span class="evs-chip gris">Brouillon</span>' : '<span class="evs-chip ok">Publié</span>';
@@ -67,7 +70,10 @@ async function _evtRenderListe(corps) {
     + '</div>';
   corps.querySelectorAll('.evs-filtre button').forEach(function (b) { b.addEventListener('click', function () { _evtPasses = b.dataset.p === '1'; _evtOuvert = null; _evtRenderListe(corps); }); });
   var bNouv = document.getElementById('evs-nouveau');
-  if (bNouv) bNouv.addEventListener('click', function () { _evtOuvert = null; _evtRenderFiche(corps, null); });
+  var nouvelle = function () { _evtOuvert = null; var mise = corps.querySelector('.evs-mise'), vide = corps.querySelector('.evs-vide'); if (mise) { mise.hidden = false; mise.classList.toggle('vide', !evts.length); } if (vide) vide.hidden = true; _evtRenderFiche(corps, null); };
+  if (bNouv) bNouv.addEventListener('click', nouvelle);
+  var bNouvV = document.getElementById('evs-nouveau-vide');
+  if (bNouvV) bNouvV.addEventListener('click', nouvelle);
   corps.querySelectorAll('.evs-ligne').forEach(function (b) {
     b.addEventListener('click', function () { _evtOuvert = b.dataset.id; corps.querySelectorAll('.evs-ligne').forEach(function (x) { x.classList.toggle('on', x === b); }); _evtRenderFiche(corps, (r.data || []).find(function (e) { return e.id === b.dataset.id; })); });
   });
