@@ -100,3 +100,9 @@
   .agent-space .panel-head { flex-wrap: wrap; row-gap: 10px; }
   .bandeau-test { bottom: calc(82px + env(safe-area-inset-bottom)); right: 10px; padding: 6px 10px; }
 }
+
+/* Absence imprévue (espace agent) : une seule ligne, bouton + signalements en cours */
+.abs-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.abs-chip { display: inline-flex; align-items: center; gap: 4px; }
+.abs-chip button { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.abs-chip button:hover { background: rgb(0 0 0 / .08); }

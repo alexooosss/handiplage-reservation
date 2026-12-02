@@ -91,7 +91,7 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
             <button className="icon-btn" aria-label="Mois suivant" disabled={idx >= months.length - 1} onClick={() => setMonth(months[idx + 1])}><ChevronRight size={20} /></button>
           </div>
           <RenfortsDemandes renforts={mesRenforts} repondre={repondreRenfort} />
-          <MesChangements notifs={mesNotifs} nonVus={nonVus} marquerVus={marquerVus} />
+          <MesChangements nonVus={nonVus} marquerVus={marquerVus} />
           {signalerAbsence && <SignalerAbsence nom={me ? `${me.first} ${me.last.toUpperCase()}` : ""} today={TODAY} mes={signalements.filter((s) => s.de_uid === myUid)} signaler={signalerAbsence} retirer={retirerSignalement} />}
           {monthStatus(mk) === "en préparation" ? (
             <Panel title={`Planning ${deM(mName)} en préparation`}><p className="muted">Les responsables préparent ce planning. Il apparaîtra ici dès sa publication.</p></Panel>
@@ -171,7 +171,8 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
         </div>
       </div>
 
-      <div className={`sec sec-past${past.length ? "" : " mobile-only"}`}>
+      <div className={`sec sec-past${past.length || mesNotifs.some((n) => n.vu_at) ? "" : " mobile-only"}`}>
+        <HistoriqueChangements notifs={mesNotifs} />
         <Panel title={<><Archive size={15} style={{ verticalAlign: -2 }} /> Plannings passés</>} flush>
           {past.length === 0 && <p className="panel-body muted">Aucun planning validé avant {mName.toLowerCase()}.</p>}
           {past.map((arc) => {
@@ -189,26 +190,32 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
   );
 }
 
-/* Changements de mon planning (mois publié) : les nouveaux en premier, « J'ai vu » les marque comme lus */
-function MesChangements({ notifs, nonVus, marquerVus }) {
-  const vus = notifs.filter((n) => n.vu_at).slice(0, 5);
-  if (!notifs.length) return null;
-  const ligne = (n) => (
-    <div key={n.id} className={`chg${n.vu_at ? "" : " nouveau"}`}>
-      <div>
-        {!n.vu_at && <span className="chip magenta">Nouveau</span>}
-        <b>{n.jour}</b> : {n.avant} <span aria-hidden="true">→</span><span className="sr-only">devient</span> <b>{n.apres}</b>
-        <span className="block muted small">{n.par ? `par ${n.par} · ` : ""}{since(Date.parse(n.updated_at || n.created_at))}{n.email === "envoye" ? " · e-mail envoyé" : ""}</span>
-      </div>
+/* Changements de mon planning : affichés seulement tant qu'il y en a de nouveaux (« J'ai vu » les marque comme lus) ;
+   les changements déjà vus sont dans l'onglet Passés (HistoriqueChangements) */
+const ligneChangement = (n) => (
+  <div key={n.id} className={`chg${n.vu_at ? "" : " nouveau"}`}>
+    <div>
+      {!n.vu_at && <span className="chip magenta">Nouveau</span>}
+      <b>{n.jour}</b> : {n.avant} <span aria-hidden="true">→</span><span className="sr-only">devient</span> <b>{n.apres}</b>
+      <span className="block muted small">{n.par ? `par ${n.par} · ` : ""}{since(Date.parse(n.updated_at || n.created_at))}{n.email === "envoye" ? " · e-mail envoyé" : ""}</span>
     </div>
-  );
+  </div>
+);
+function MesChangements({ nonVus, marquerVus }) {
+  if (!nonVus.length) return null;
   return (
-    <Panel title={<><BellRing size={15} style={{ verticalAlign: -2 }} /> Changements de mon planning{nonVus.length ? ` · ${nonVus.length} nouveau${nonVus.length > 1 ? "x" : ""}` : ""}</>}
-      right={nonVus.length ? <button className="btn btn-primary btn-sm" onClick={() => marquerVus?.(nonVus.map((n) => n.id))}><Check size={15} />J’ai vu</button> : null} flush>
-      <div className="chg-liste">
-        {nonVus.map(ligne)}
-        {vus.length > 0 && <details className="chg-vus"><summary className="muted small">Déjà vus ({vus.length} derniers)</summary>{vus.map(ligne)}</details>}
-      </div>
+    <Panel title={<><BellRing size={15} style={{ verticalAlign: -2 }} /> Changements de mon planning · {nonVus.length} nouveau{nonVus.length > 1 ? "x" : ""}</>}
+      right={<button className="btn btn-primary btn-sm" onClick={() => marquerVus?.(nonVus.map((n) => n.id))}><Check size={15} />J’ai vu</button>} flush>
+      <div className="chg-liste">{nonVus.map(ligneChangement)}</div>
+    </Panel>
+  );
+}
+function HistoriqueChangements({ notifs }) {
+  const vus = notifs.filter((n) => n.vu_at).slice(0, 10);
+  if (!vus.length) return null;
+  return (
+    <Panel title={<><BellRing size={15} style={{ verticalAlign: -2 }} /> Changements déjà vus</>} flush>
+      <div className="chg-liste">{vus.map(ligneChangement)}</div>
     </Panel>
   );
 }
@@ -246,43 +253,46 @@ function SignalerAbsence({ nom, today, mes, signaler, retirer }) {
   const [ouvert, setOuvert] = useState(false);
   const [f, setF] = useState({ du: today, au: "", type: "MAL", mot: "" });
   const [envoi, setEnvoi] = useState(false);
-  const STATUT = { nouveau: ["warn", "envoyé, à confirmer"], confirme: ["ok", "confirmé"], refuse: ["neutral", "classé"] };
-  const recents = mes.slice(0, 4);
+  const STATUT = { nouveau: ["warn", "en attente"], confirme: ["ok", "confirmé"], refuse: ["neutral", "classé"] };
   const valide = f.du && f.du >= today && (!f.au || f.au >= f.du);
-  return (
-    <Panel title={<><UserX size={15} style={{ verticalAlign: -2 }} /> Absence imprévue</>}
-      right={!ouvert ? <button className="btn btn-ghost btn-sm" onClick={() => setOuvert(true)}>Je ne pourrai pas venir</button> : null}>
-      {ouvert && (
-        <div className="stack" style={{ gap: 10 }}>
-          <div className="note warn"><Phone size={16} /><span>Si c’est pour <b>aujourd’hui ou demain</b>, appelez aussi votre responsable : un e-mail peut ne pas être lu à temps.</span></div>
-          <div className="form-row">
-            <Field label="Jour"><input className="input" type="date" min={today} value={f.du} onChange={(e) => setF({ ...f, du: e.target.value })} /></Field>
-            <Field label="Jusqu’au (facultatif)"><input className="input" type="date" min={f.du || today} value={f.au} onChange={(e) => setF({ ...f, au: e.target.value })} /></Field>
-          </div>
-          <Field label="Motif">
-            <select className="select" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
-              <option value="MAL">Maladie</option><option value="IN">Autre empêchement</option>
-            </select>
-          </Field>
-          <Field label="Message (facultatif)"><textarea className="input" rows={2} maxLength={500} value={f.mot} placeholder="ex. arrêt de travail jusqu’à vendredi" onChange={(e) => setF({ ...f, mot: e.target.value })} /></Field>
-          <div className="rf-acts">
-            <button className="btn btn-primary" disabled={!valide || envoi} onClick={async () => { setEnvoi(true); const ok = await signaler({ ...f, nom, au: f.au || f.du }); setEnvoi(false); if (ok) { setOuvert(false); setF({ du: today, au: "", type: "MAL", mot: "" }); } }}><Send size={15} />Prévenir les responsables</button>
-            <button className="btn btn-quiet" onClick={() => setOuvert(false)}>Annuler</button>
-          </div>
-        </div>
-      )}
-      {!ouvert && !recents.length && <p className="muted small" style={{ margin: 0 }}>Malade ou empêché·e ? Prévenez les responsables ici ; ils confirment et organisent le remplacement.</p>}
-      {recents.map((s) => {
+  // Fermé : une ligne compacte. Visibles seulement les signalements à confirmer et ceux classés encore à venir
+  // (une absence confirmée apparaît déjà dans le planning).
+  const enCours = mes.filter((s) => s.statut === "nouveau" || (s.statut === "refuse" && (s.au || s.du) >= today)).slice(0, 4);
+  const jours = (s) => s.du === s.au || !s.au ? shortDay(parseDate(s.du)) : `${shortDay(parseDate(s.du))} → ${shortDay(parseDate(s.au))}`;
+  if (!ouvert) return (
+    <div className="abs-ligne">
+      <button className="btn btn-ghost btn-sm" onClick={() => setOuvert(true)}><UserX size={15} />Je ne pourrai pas venir</button>
+      {enCours.map((s) => {
         const [ton, txt] = STATUT[s.statut] || ["neutral", s.statut];
         return (
-          <div key={s.id} className="myreq">
-            <div><b>{s.du === s.au ? dayLabel(parseDate(s.du)) : `du ${dayLabel(parseDate(s.du))} au ${dayLabel(parseDate(s.au))}`}</b> · {s.type === "MAL" ? "maladie" : "empêchement"}
-              {s.mot && <span className="block muted small">« {s.mot} »</span>}{s.reponse && <span className="block small reply-txt">Réponse : {s.reponse}</span>}</div>
-            <span className={`chip ${ton}`}>{txt}</span>
-            {s.statut === "nouveau" && <button className="icon-btn" aria-label="Retirer ce signalement" onClick={() => retirer(s.id)}><X size={15} /></button>}
-          </div>
+          <span key={s.id} className={`chip ${ton} abs-chip`} title={[s.mot && `« ${s.mot} »`, s.reponse && `Réponse : ${s.reponse}`].filter(Boolean).join(" · ") || undefined}>
+            {jours(s)} · {txt}
+            {s.statut === "nouveau" && <button aria-label="Retirer ce signalement" onClick={() => retirer(s.id)}><X size={13} /></button>}
+          </span>
         );
       })}
+    </div>
+  );
+  return (
+    <Panel title={<><UserX size={15} style={{ verticalAlign: -2 }} /> Absence imprévue</>}>
+      <div className="stack" style={{ gap: 10 }}>
+        <p className="muted small" style={{ margin: 0 }}>Malade ou empêché·e ? Prévenez les responsables ici ; ils confirment et organisent le remplacement.</p>
+        <div className="note warn"><Phone size={16} /><span>Si c’est pour <b>aujourd’hui ou demain</b>, appelez aussi votre responsable : un e-mail peut ne pas être lu à temps.</span></div>
+        <div className="form-row">
+          <Field label="Jour"><input className="input" type="date" min={today} value={f.du} onChange={(e) => setF({ ...f, du: e.target.value })} /></Field>
+          <Field label="Jusqu’au (facultatif)"><input className="input" type="date" min={f.du || today} value={f.au} onChange={(e) => setF({ ...f, au: e.target.value })} /></Field>
+        </div>
+        <Field label="Motif">
+          <select className="select" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
+            <option value="MAL">Maladie</option><option value="IN">Autre empêchement</option>
+          </select>
+        </Field>
+        <Field label="Message (facultatif)"><textarea className="input" rows={2} maxLength={500} value={f.mot} placeholder="ex. arrêt de travail jusqu’à vendredi" onChange={(e) => setF({ ...f, mot: e.target.value })} /></Field>
+        <div className="rf-acts">
+          <button className="btn btn-primary" disabled={!valide || envoi} onClick={async () => { setEnvoi(true); const ok = await signaler({ ...f, nom, au: f.au || f.du }); setEnvoi(false); if (ok) { setOuvert(false); setF({ du: today, au: "", type: "MAL", mot: "" }); } }}><Send size={15} />Prévenir les responsables</button>
+          <button className="btn btn-quiet" onClick={() => setOuvert(false)}>Annuler</button>
+        </div>
+      </div>
     </Panel>
   );
 }
