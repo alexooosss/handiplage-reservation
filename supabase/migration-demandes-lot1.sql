@@ -70,6 +70,29 @@ DROP TRIGGER IF EXISTS trg_annuler_apres_absences ON public.reservations;
 CREATE TRIGGER trg_annuler_apres_absences AFTER UPDATE OF statut ON public.reservations
   FOR EACH ROW EXECUTE FUNCTION public._annuler_apres_absences();
 
+-- 3. Réponses types de l'onglet Messages : une liste commune à toute l'équipe, modifiable par tous
+CREATE TABLE IF NOT EXISTS public.reponses_types (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  titre       text NOT NULL CHECK (length(trim(titre)) BETWEEN 1 AND 80),
+  texte       text NOT NULL CHECK (length(trim(texte)) BETWEEN 1 AND 4000),
+  ordre       int  NOT NULL DEFAULT 0,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.reponses_types ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "staff_reponses_types" ON public.reponses_types;
+CREATE POLICY "staff_reponses_types" ON public.reponses_types
+  FOR ALL TO authenticated
+  USING (public.auth_user_role() = 'staff') WITH CHECK (public.auth_user_role() = 'staff');
+-- Les trois réponses écrites jusqu'ici dans le code, reprises une seule fois
+INSERT INTO public.reponses_types (titre, texte, ordre)
+SELECT * FROM (VALUES
+  ('Dossier bien reçu', 'Nous avons bien reçu votre message et les éléments transmis. Votre dossier va être examiné dans les meilleurs délais.', 1),
+  ('Inscription validée', 'Votre inscription à la Handiplage est validée. Vous allez recevoir un e-mail pour activer votre espace et réserver vos créneaux.', 2),
+  ('Justificatif encore illisible', 'Le justificatif transmis n''est malheureusement pas lisible. Pourriez-vous nous envoyer une photo nette, recto et verso, de votre carte en cours de validité ?', 3)
+) AS v(titre, texte, ordre)
+WHERE NOT EXISTS (SELECT 1 FROM public.reponses_types);
+
 COMMIT;
 
 -- ── Vérification (doit renvoyer 1 ligne : trg_annuler_apres_absences) ──

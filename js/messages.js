@@ -5,7 +5,8 @@ var _msgAll        = [];
 var _msgFilter     = 'todo';   // 'todo' | 'done' | 'all'
 var _msgSelectedId = null;
 
-// Débuts de réponse prêts à l'emploi (modifiables avant envoi)
+// Réponses d'origine : reprises dans la table « reponses_types » par la migration ; servent seulement
+// tant que la table n'existe pas (voir js/reponses-types.js)
 var MSG_MODELES = [
   { label: 'Dossier bien reçu',
     texte: 'Nous avons bien reçu votre message et les éléments transmis. Votre dossier va être examiné dans les meilleurs délais.' },
@@ -83,6 +84,11 @@ async function _renderMessagesBody(container) {
     +     '<div class="mx-seg" role="tablist" aria-label="Filtrer les messages" id="mx-seg"></div>'
     +   '</div>'
     +   '<div class="mx-list" id="mx-list"></div>'
+    // Export des adresses des usagers d'accord pour recevoir les informations du CCAS (responsables)
+    +   (window.HP_RESPONSABLE !== false
+          ? '<div class="mx-side-ft"><button type="button" class="mx-export" id="mx-export">⬇ Exporter les adresses (accord CCAS)</button>'
+            + '<span class="mx-export-etat" id="mx-export-etat" role="status"></span></div>'
+          : '')
     + '</aside>'
     + '<section class="mx-detail" id="mx-detail"></section>'
     + '</div>';
@@ -90,6 +96,40 @@ async function _renderMessagesBody(container) {
   _msgRenderSeg();
   _msgRenderList();
   _msgRenderDetail();
+  var bExp = document.getElementById('mx-export');
+  if (bExp) bExp.addEventListener('click', function() { _msgExporterAdresses(bExp); });
+}
+
+// Fichier CSV (Excel) des usagers qui ont accepté de recevoir par mail les informations du CCAS :
+// nom, prénom, e-mail, date d'inscription. Séparateur « ; » et BOM UTF-8 pour Excel en français.
+async function _msgExporterAdresses(bouton) {
+  var etat = document.getElementById('mx-export-etat');
+  bouton.disabled = true;
+  if (etat) etat.textContent = 'Préparation…';
+  try {
+    var r = await supabaseClient.from('inscriptions').select('nom,prenom,mail,created_at')
+      .eq('metadata->>ccasCommunications', 'accepte').not('mail', 'is', null).order('nom');
+    if (r.error) throw r.error;
+    var vus = {};
+    var lignes = (r.data || []).filter(function(u) {
+      var m = String(u.mail || '').trim().toLowerCase();
+      if (!m || vus[m]) return false;
+      vus[m] = 1; return true;
+    });
+    var cel = function(v) { var t = String(v == null ? '' : v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    var csv = '\uFEFF' + ['Nom;Prénom;E-mail;Inscrit le'].concat(lignes.map(function(u) {
+      return [u.nom, u.prenom, String(u.mail).trim(), u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : ''].map(cel).join(';');
+    })).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'adresses-accord-ccas-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function() { URL.revokeObjectURL(a.href); }, 2000);
+    if (etat) etat.textContent = lignes.length + ' adresse' + (lignes.length > 1 ? 's' : '') + ' exportée' + (lignes.length > 1 ? 's' : '') + '.';
+  } catch (e) {
+    if (etat) etat.textContent = 'Export impossible : ' + (e.message || e);
+  }
+  bouton.disabled = false;
 }
 
 function _msgRenderSeg() {
@@ -212,9 +252,7 @@ function _msgRenderDetail() {
     + '<div class="mx-acts">' + actions + '</div>'
     + '<div class="mx-card mx-comp" id="mx-comp" hidden>'
     +   '<div class="mx-lab">Répondre à ' + _escM(msg.prenom || '') + ' ' + _escM(msg.nom || '') + '</div>'
-    +   '<div class="mx-modeles">' + MSG_MODELES.map(function(t, i) {
-          return '<button type="button" class="mx-modele" data-i="' + i + '">' + _escM(t.label) + '</button>';
-        }).join('') + '</div>'
+    +   '<div class="mx-modeles" id="mx-modeles"></div>'
     +   '<label class="sr-only" for="mx-reply-text">Votre réponse</label>'
     +   '<textarea id="mx-reply-text" rows="5" placeholder="Votre réponse… (ou choisissez un début de réponse ci-dessus)"></textarea>'
     +   '<p class="mx-hint">La formule de politesse et la signature « L\'équipe Handiplage — CCAS d\'Antibes » sont ajoutées automatiquement.</p>'
@@ -279,12 +317,8 @@ function _msgRenderDetail() {
     comp.hidden = !comp.hidden;
     if (!comp.hidden) { comp.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); txt.focus(); }
   });
-  comp.querySelectorAll('.mx-modele').forEach(function(b) {
-    b.addEventListener('click', function() {
-      txt.value = MSG_MODELES[parseInt(b.dataset.i)].texte;
-      txt.focus();
-    });
-  });
+  // Réponses types : liste commune, modifiable sur place (js/reponses-types.js)
+  if (typeof ReponsesTypes !== 'undefined') ReponsesTypes.monter(document.getElementById('mx-modeles'), txt);
   document.getElementById('mx-cancel').addEventListener('click', function() { comp.hidden = true; });
   document.getElementById('mx-send').addEventListener('click', function() {
     var t = txt.value.trim();
