@@ -41,14 +41,16 @@ function renderEvenements(container, inscription, showView) {
       var clos = e.annule || d < new Date() || (e.date_limite && e.date_limite < auj);
       var complet = e.places != null && e.places_restantes <= 0;
       var jourLong = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      // Places : phrase claire + jauge (part déjà prise)
-      var pris = e.places != null ? e.places - e.places_restantes : 0;
+      // Places : phrase claire + jauge des places RESTANTES : pleine au départ, elle diminue et change de couleur
+      // quand les places se raréfient (vert au-delà de la moitié, orange jusqu'au quart, rouge en dessous)
+      var part = e.places ? Math.max(0, Math.min(1, e.places_restantes / e.places)) : 0;
+      var niveau = part > 0.5 ? 'beaucoup' : part > 0.25 ? 'moitie' : 'peu';
       var placesTxt = e.annule ? 'Événement annulé'
         : e.places == null ? 'Sans limite de places'
         : complet ? 'Complet : liste d\'attente ouverte'
         : e.places_restantes + ' place' + (e.places_restantes > 1 ? 's' : '') + ' libre' + (e.places_restantes > 1 ? 's' : '') + ' sur ' + e.places;
       var jauge = e.places != null && !e.annule
-        ? '<span class="usager-evt-jauge' + (complet ? ' pleine' : '') + '" aria-hidden="true"><span style="width:' + Math.min(100, Math.round(pris / e.places * 100)) + '%"></span></span>' : '';
+        ? '<span class="usager-evt-jauge ' + niveau + '" aria-hidden="true"><span style="width:' + Math.round(part * 100) + '%"></span></span>' : '';
       var statut = e.mon_statut === 'inscrit' ? '<p class="usager-evt-etat ok">✓ Vous êtes inscrit·e' + (e.mes_accompagnants ? ', avec ' + e.mes_accompagnants + ' accompagnant' + (e.mes_accompagnants > 1 ? 's' : '') : '') + '</p>'
         : e.mon_statut === 'attente' ? '<p class="usager-evt-etat att">Vous êtes sur la liste d\'attente : ' + e.mon_rang + (e.mon_rang === 1 ? 're' : 'e') + ' position. Nous vous préviendrons par e-mail.</p>' : '';
       var actions = '';
@@ -116,12 +118,33 @@ function renderEvenements(container, inscription, showView) {
         });
       });
     });
+    // « Me désinscrire » / « Quitter la liste d'attente » : même récapitulatif à valider dans la carte
     liste.querySelectorAll('.usager-evt-desinscrire').forEach(function (b) {
-      b.addEventListener('click', async function () {
-        if (!confirm('Confirmer ? Votre place ira à la personne suivante.')) return;
-        b.disabled = true;
-        var r3 = await supabaseClient.rpc('desinscrire_evenement', { p_evenement: b.dataset.evt });
-        charger(r3.error ? 'Désinscription impossible : ' + r3.error.message : 'C\'est noté : vous êtes désinscrit·e.');
+      b.addEventListener('click', function () {
+        var e = evts.find(function (x) { return x.id === b.dataset.evt; });
+        var attente = e.mon_statut === 'attente';
+        var conf = document.createElement('div');
+        conf.className = 'usager-evt-conf usager-evt-conf-retrait';
+        conf.setAttribute('role', 'group');
+        conf.setAttribute('aria-label', attente ? 'Confirmer : quitter la liste d\'attente' : 'Confirmer la désinscription');
+        conf.innerHTML = '<p class="usager-evt-conf-titre">' + (attente ? 'Quitter la liste d\'attente ?' : 'Vous désinscrire de cet événement ?') + '</p>'
+          + '<ul><li><b>' + esc(e.titre) + '</b></li><li>' + esc(quand(e)) + (e.lieu ? ' · ' + esc(e.lieu) : '') + '</li>'
+          + (attente ? '<li>Vous êtes en ' + e.mon_rang + (e.mon_rang === 1 ? 're' : 'e') + ' position</li>'
+                     : '<li>' + (e.mes_accompagnants ? 'Vous et ' + e.mes_accompagnants + ' accompagnant' + (e.mes_accompagnants > 1 ? 's' : '') + ' : ' + (1 + e.mes_accompagnants) + ' places libérées' : '1 place libérée') + '</li>') + '</ul>'
+          + '<p class="usager-evt-conf-note">' + (attente ? 'Vous perdrez votre position. Pour revenir, il faudra vous réinscrire en fin de liste.'
+                                                         : 'Votre place ira à la personne suivante sur la liste d\'attente. Si vous changez d\'avis, vous pourrez vous réinscrire s\'il reste de la place.') + '</p>'
+          + '<div class="usager-evt-conf-acts"><button type="button" class="usager-btn usager-evt-retrait-ok">' + (attente ? 'Oui, quitter la liste' : 'Oui, me désinscrire') + '</button>'
+          + '<button type="button" class="usager-btn usager-btn-primary usager-evt-garder">' + (attente ? 'Rester sur la liste' : 'Garder ma place') + '</button></div>';
+        b.hidden = true;
+        b.after(conf);
+        conf.querySelector('.usager-evt-garder').focus();
+        conf.querySelector('.usager-evt-garder').addEventListener('click', function () { conf.remove(); b.hidden = false; b.focus(); });
+        conf.querySelector('.usager-evt-retrait-ok').addEventListener('click', async function () {
+          var v = this; v.disabled = true; v.textContent = 'Un instant…';
+          var r3 = await supabaseClient.rpc('desinscrire_evenement', { p_evenement: e.id });
+          charger(r3.error ? 'Désinscription impossible : ' + r3.error.message
+            : attente ? 'C\'est noté : vous avez quitté la liste d\'attente de « ' + e.titre + ' ».' : 'C\'est noté : vous êtes désinscrit·e de « ' + e.titre + ' ».');
+        });
       });
     });
   }

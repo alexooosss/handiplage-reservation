@@ -1268,3 +1268,12 @@ main[tabindex="-1"]:focus { outline: none; }
 .usager-evt-form { display: grid; gap: 14px; }
 .usager-evt-inscrire { width: 100%; }
 @media (max-width: 480px) { .usager-evt-choix { flex-basis: 100%; } .usager-evt-choix span { justify-content: flex-start; padding-left: 16px; } }
+/* Jauge des places restantes : la couleur suit la rareté (le texte « X places libres sur Y » dit la même chose) */
+.usager-evt-jauge.beaucoup span { background: #2e7d32; }
+.usager-evt-jauge.moitie span { background: #e08a00; }
+.usager-evt-jauge.peu span { background: #c62828; }
+.usager-evt-jauge.peu { background: #f6dede; }
+/* Récapitulatif de désinscription : bordure orange, « Garder ma place » mis en avant (le choix sans risque) */
+.usager-evt-conf-retrait { border-color: #c2560a; background: #fff7ef; }
+.usager-evt-retrait-ok { color: #b42318; border: 2px solid #e8a0a0; background: #fff; }
+.usager-evt-desinscrire[hidden] { display: none; }
