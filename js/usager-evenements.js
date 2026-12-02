@@ -27,36 +27,63 @@ function renderEvenements(container, inscription, showView) {
     var evts = r.data || [];
     if (!evts.length) { liste.innerHTML = '<p class="usager-evt-vide">Aucun événement à venir pour l\'instant. Revenez bientôt !</p>'; return; }
     var valide = inscription && inscription.statut === 'valide';
+    // Petites icônes (traits, couleur du texte) : horaire, lieu, places, date limite
+    var ico = function (d) { return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+    var ICO = {
+      heure: ico('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+      lieu: ico('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+      places: ico('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.7.7 2.8 2.5 3 5.2"/>'),
+      limite: ico('<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+    };
+    var heure = function (iso) { return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h'); };
     liste.innerHTML = (message ? '<p class="usager-evt-msg" role="status">' + esc(message) + '</p>' : '') + evts.map(function (e) {
-      var clos = e.annule || new Date(e.debut) < new Date() || (e.date_limite && e.date_limite < auj);
+      var d = new Date(e.debut);
+      var clos = e.annule || d < new Date() || (e.date_limite && e.date_limite < auj);
       var complet = e.places != null && e.places_restantes <= 0;
-      var statut = e.mon_statut === 'inscrit' ? '<span class="usager-evt-chip ok">Vous êtes inscrit·e' + (e.mes_accompagnants ? ' · ' + e.mes_accompagnants + ' accompagnant' + (e.mes_accompagnants > 1 ? 's' : '') : '') + '</span>'
-        : e.mon_statut === 'attente' ? '<span class="usager-evt-chip att">Liste d\'attente · ' + e.mon_rang + (e.mon_rang === 1 ? 're' : 'e') + ' position</span>' : '';
-      var places = e.annule ? '<span class="usager-evt-chip ko">Événement annulé</span>'
-        : e.places == null ? 'Places sans limite'
-        : complet ? '<strong>Complet</strong> · liste d\'attente ouverte'
-        : e.places_restantes + ' place' + (e.places_restantes > 1 ? 's' : '') + ' restante' + (e.places_restantes > 1 ? 's' : '') + ' sur ' + e.places;
+      var jourLong = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      // Places : phrase claire + jauge (part déjà prise)
+      var pris = e.places != null ? e.places - e.places_restantes : 0;
+      var placesTxt = e.annule ? 'Événement annulé'
+        : e.places == null ? 'Sans limite de places'
+        : complet ? 'Complet : liste d\'attente ouverte'
+        : e.places_restantes + ' place' + (e.places_restantes > 1 ? 's' : '') + ' libre' + (e.places_restantes > 1 ? 's' : '') + ' sur ' + e.places;
+      var jauge = e.places != null && !e.annule
+        ? '<span class="usager-evt-jauge' + (complet ? ' pleine' : '') + '" aria-hidden="true"><span style="width:' + Math.min(100, Math.round(pris / e.places * 100)) + '%"></span></span>' : '';
+      var statut = e.mon_statut === 'inscrit' ? '<p class="usager-evt-etat ok">✓ Vous êtes inscrit·e' + (e.mes_accompagnants ? ', avec ' + e.mes_accompagnants + ' accompagnant' + (e.mes_accompagnants > 1 ? 's' : '') : '') + '</p>'
+        : e.mon_statut === 'attente' ? '<p class="usager-evt-etat att">Vous êtes sur la liste d\'attente : ' + e.mon_rang + (e.mon_rang === 1 ? 're' : 'e') + ' position. Nous vous préviendrons par e-mail.</p>' : '';
       var actions = '';
       if (e.mon_statut === 'inscrit' || e.mon_statut === 'attente') {
-        if (!e.annule && new Date(e.debut) > new Date()) actions = '<button type="button" class="usager-btn usager-evt-desinscrire" data-evt="' + e.id + '">' + (e.mon_statut === 'attente' ? 'Quitter la liste d\'attente' : 'Me désinscrire') + '</button>';
+        if (!e.annule && d > new Date()) actions = '<button type="button" class="usager-btn usager-evt-desinscrire" data-evt="' + e.id + '">' + (e.mon_statut === 'attente' ? 'Quitter la liste d\'attente' : 'Me désinscrire') + '</button>';
       } else if (clos) {
-        actions = e.annule ? '' : '<p class="usager-evt-clos">Inscriptions closes.</p>';
+        actions = e.annule ? '' : '<p class="usager-evt-clos">Les inscriptions sont closes.</p>';
       } else if (!valide) {
         actions = '<p class="usager-evt-clos">L\'inscription aux événements est ouverte une fois votre inscription à la Handiplage validée.</p>';
       } else {
-        var opts = '';
-        for (var a = 0; a <= e.accompagnants_max; a++) opts += '<option value="' + a + '">' + (a === 0 ? 'Seul·e' : a + ' accompagnant' + (a > 1 ? 's' : '')) + '</option>';
+        // « Qui vient ? » : gros boutons à cocher, plus lisibles qu'une liste déroulante
+        var choix = '';
+        for (var a = 0; a <= e.accompagnants_max; a++) {
+          choix += '<label class="usager-evt-choix"><input type="radio" name="acc-' + e.id + '" value="' + a + '"' + (a === 0 ? ' checked' : '') + '>'
+            + '<span>' + (a === 0 ? 'Seul·e' : 'Avec ' + a + ' accompagnant' + (a > 1 ? 's' : '')) + '</span></label>';
+        }
         actions = '<div class="usager-evt-form">'
-          + (e.accompagnants_max > 0 ? '<label class="usager-evt-acc">Je viens<select data-acc="' + e.id + '">' + opts + '</select></label>' : '')
+          + (e.accompagnants_max > 0 ? '<fieldset class="usager-evt-qui"><legend>Qui vient ?</legend><div class="usager-evt-choix-liste">' + choix + '</div></fieldset>' : '')
           + '<button type="button" class="usager-btn usager-btn-primary usager-evt-inscrire" data-evt="' + e.id + '">' + (complet ? 'M\'inscrire sur la liste d\'attente' : 'Je m\'inscris') + '</button></div>';
       }
-      return '<article class="usager-card usager-evt' + (e.annule ? ' annule' : '') + '">'
-        + '<h2 class="usager-card-title">' + esc(e.titre) + '</h2>'
-        + '<p class="usager-evt-quand">' + esc(quand(e)) + (e.lieu ? ' · ' + esc(e.lieu) : '') + '</p>'
-        + (e.description ? '<p class="usager-infos-text">' + esc(e.description).replace(/\n/g, '<br>') + '</p>' : '')
-        + '<p class="usager-evt-places">' + places + (e.date_limite && !clos ? ' · inscription jusqu\'au ' + new Date(e.date_limite + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '') + '</p>'
-        + (statut ? '<p>' + statut + '</p>' : '')
-        + actions + '</article>';
+      return '<article class="usager-card usager-evt' + (e.annule ? ' annule' : '') + (e.mon_statut === 'inscrit' ? ' inscrit' : '') + '" aria-labelledby="evt-t-' + e.id + '">'
+        + '<div class="usager-evt-tete">'
+        +   '<div class="usager-evt-cal" aria-hidden="true"><span>' + d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '') + '</span><b>' + d.getDate() + '</b><span>' + d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '') + '</span></div>'
+        +   '<div><h2 class="usager-card-title" id="evt-t-' + e.id + '">' + esc(e.titre) + '</h2>'
+        +   '<p class="usager-evt-date">' + esc(jourLong.charAt(0).toUpperCase() + jourLong.slice(1)) + '</p>'
+        +   (e.annule ? '<span class="usager-evt-chip ko">Événement annulé</span>' : '') + '</div>'
+        + '</div>'
+        + '<dl class="usager-evt-infos">'
+        +   '<div><dt>' + ICO.heure + 'Horaire</dt><dd>' + heure(e.debut) + (e.fin ? ' – ' + heure(e.fin) : '') + '</dd></div>'
+        +   (e.lieu ? '<div><dt>' + ICO.lieu + 'Lieu</dt><dd>' + esc(e.lieu) + '</dd></div>' : '')
+        +   '<div><dt>' + ICO.places + 'Places</dt><dd>' + placesTxt + jauge + '</dd></div>'
+        +   (e.date_limite && !clos ? '<div><dt>' + ICO.limite + 'Inscription</dt><dd>jusqu\'au ' + new Date(e.date_limite + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + '</dd></div>' : '')
+        + '</dl>'
+        + (e.description ? '<p class="usager-evt-desc">' + esc(e.description).replace(/\n/g, '<br>') + '</p>' : '')
+        + statut + actions + '</article>';
     }).join('');
 
     // « Je m'inscris » : récapitulatif à valider dans la carte (événement, date, avec qui, places) avant l'inscription
@@ -64,8 +91,8 @@ function renderEvenements(container, inscription, showView) {
       b.addEventListener('click', function () {
         var e = evts.find(function (x) { return x.id === b.dataset.evt; });
         var form = b.closest('.usager-evt-form');
-        var sel = liste.querySelector('select[data-acc="' + b.dataset.evt + '"]');
-        var acc = sel ? Number(sel.value) : 0;
+        var coche = liste.querySelector('input[name="acc-' + b.dataset.evt + '"]:checked');
+        var acc = coche ? Number(coche.value) : 0;
         var complet = e.places != null && e.places_restantes < 1 + acc;
         var conf = document.createElement('div');
         conf.className = 'usager-evt-conf';
