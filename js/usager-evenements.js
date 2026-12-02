@@ -59,13 +59,34 @@ function renderEvenements(container, inscription, showView) {
         + actions + '</article>';
     }).join('');
 
+    // « Je m'inscris » : récapitulatif à valider dans la carte (événement, date, avec qui, places) avant l'inscription
     liste.querySelectorAll('.usager-evt-inscrire').forEach(function (b) {
-      b.addEventListener('click', async function () {
+      b.addEventListener('click', function () {
+        var e = evts.find(function (x) { return x.id === b.dataset.evt; });
+        var form = b.closest('.usager-evt-form');
         var sel = liste.querySelector('select[data-acc="' + b.dataset.evt + '"]');
-        b.disabled = true;
-        var r2 = await supabaseClient.rpc('inscrire_evenement', { p_evenement: b.dataset.evt, p_accompagnants: sel ? Number(sel.value) : 0 });
-        if (r2.error) { b.disabled = false; charger('Inscription impossible : ' + r2.error.message); return; }
-        charger(r2.data === 'inscrit' ? 'C\'est noté : vous êtes inscrit·e.' : 'C\'est complet : vous êtes sur la liste d\'attente. Nous vous préviendrons par e-mail si une place se libère.');
+        var acc = sel ? Number(sel.value) : 0;
+        var complet = e.places != null && e.places_restantes < 1 + acc;
+        var conf = document.createElement('div');
+        conf.className = 'usager-evt-conf';
+        conf.setAttribute('role', 'group');
+        conf.setAttribute('aria-label', 'Confirmer l\'inscription');
+        conf.innerHTML = '<p class="usager-evt-conf-titre">' + (complet ? 'Confirmez-vous votre place sur la liste d\'attente ?' : 'Confirmez-vous votre inscription ?') + '</p>'
+          + '<ul><li><b>' + esc(e.titre) + '</b></li><li>' + esc(quand(e)) + (e.lieu ? ' · ' + esc(e.lieu) : '') + '</li>'
+          + '<li>' + (acc ? 'Avec ' + acc + ' accompagnant' + (acc > 1 ? 's' : '') + ' : ' + (1 + acc) + ' places' : 'Seul·e : 1 place') + '</li></ul>'
+          + (complet ? '<p class="usager-evt-conf-note">Il ne reste pas assez de places : vous serez prévenu·e par e-mail si une place se libère.</p>' : '')
+          + '<div class="usager-evt-conf-acts"><button type="button" class="usager-btn usager-btn-primary usager-evt-valider">' + (complet ? 'Oui, me mettre sur la liste' : 'Confirmer mon inscription') + '</button>'
+          + '<button type="button" class="usager-btn usager-evt-modifier">Modifier</button></div>';
+        form.hidden = true;
+        form.after(conf);
+        conf.querySelector('.usager-evt-valider').focus();
+        conf.querySelector('.usager-evt-modifier').addEventListener('click', function () { conf.remove(); form.hidden = false; b.focus(); });
+        conf.querySelector('.usager-evt-valider').addEventListener('click', async function () {
+          var v = this; v.disabled = true; v.textContent = 'Inscription…';
+          var r2 = await supabaseClient.rpc('inscrire_evenement', { p_evenement: e.id, p_accompagnants: acc });
+          if (r2.error) { charger('Inscription impossible : ' + r2.error.message); return; }
+          charger(r2.data === 'inscrit' ? 'C\'est noté : vous êtes inscrit·e à « ' + e.titre + ' ».' : 'C\'est complet : vous êtes sur la liste d\'attente de « ' + e.titre + ' ». Nous vous préviendrons par e-mail si une place se libère.');
+        });
       });
     });
     liste.querySelectorAll('.usager-evt-desinscrire').forEach(function (b) {
