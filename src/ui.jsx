@@ -22,7 +22,10 @@ export function Shift({ c, t, size }) {
   );
 }
 export function Avatar({ a, size = 32, photo }) {
-  if (photo) return <img src={photo} alt="" className="avatar" style={{ width: size, height: size, objectFit: "cover" }} />;
+  // Photo : seulement une adresse http(s) qui se charge ; sinon les initiales (jamais d'image cassée)
+  const [rate, setRate] = React.useState(null);
+  const ok = photo && /^https?:\/\//i.test(String(photo).trim()) && rate !== photo;
+  if (ok) return <img src={photo} alt="" className="avatar" style={{ width: size, height: size, objectFit: "cover" }} onError={() => setRate(photo)} />;
   return <span className="avatar" style={{ width: size, height: size, background: avatarBg(a), color: "oklch(24% 0.062 266)", fontSize: size * 0.38 }}>{initials(a)}</span>;
 }
 export function PersonName({ a }) { return <span className="who-name">{a.first} <b>{a.last.toUpperCase()}</b></span>; }
