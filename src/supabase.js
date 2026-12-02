@@ -41,7 +41,8 @@ export const RESERVATION_URL = import.meta.env.VITE_RESERVATION_URL || `${window
  */
 export function modeDepuisSession(s) {
   const meta = s?.user?.app_metadata || {};
-  if (meta.role === "staff") return meta.responsable ? "admin" : "lecture";
+  // Compte commun de l'équipe (sans « responsable ») : pas d'accès au Planning, il est renvoyé vers les Réservations
+  if (meta.role === "staff") return meta.responsable ? "admin" : null;
   if (meta.role === "agent" && meta.pkey) return "agent";
   return null;
 }

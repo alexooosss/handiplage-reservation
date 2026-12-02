@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { CalendarRange, Database, Download, Upload, UserPlus, AlertTriangle, Sparkles, Check, X, Mail, FlaskConical } from "lucide-react";
+import { CalendarRange, Database, Download, Upload, UserPlus, AlertTriangle, Sparkles, Check, X, Mail, FlaskConical, UserCog } from "lucide-react";
+import ReglagesComptes from "./ReglagesComptes.jsx";
 import { validDay, fixSeason, monthDates, monthName, monthState, STATE_LABEL, frDate } from "../data.js";
 import { PageHead, Panel, Stepper, Field } from "../ui.jsx";
 import { EmailsEtConservation, SauvegardesAuto } from "./ReglagesServeur.jsx";
@@ -13,6 +14,7 @@ const RUBRIQUES = [
   ["saison", "Saison et planning", CalendarRange],
   ["recrutement", "Recrutement", UserPlus],
   ["emails", "E-mails", Mail],
+  ["comptes", "Comptes de l'équipe", UserCog],
   ["donnees", "Données", Database],
   ["outils", "Outils et fin de saison", FlaskConical],
 ];
@@ -72,6 +74,7 @@ export default function Reglages(props) {
         </>}
         {rub === "recrutement" && <ReglagesRecrutement say={say} />}
         {rub === "emails" && <EmailsEtConservation say={say} partie="emails" />}
+        {rub === "comptes" && <ReglagesComptes say={say} />}
         {rub === "donnees" && <>
           <Panel title={<><Database size={16} style={{ verticalAlign: -3 }} /> Sauvegardes</>}>
             <p className="hint" style={{ marginTop: 0 }}>Le site enregistre tout seul en ligne. Une sauvegarde est une copie complète de la saison, à garder en lieu sûr ou à transférer.</p>

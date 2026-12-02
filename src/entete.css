@@ -146,3 +146,21 @@
   .reg-onglets button { flex-shrink: 0; min-height: 44px; }
 }
 .reglages > .panel, .reglages > .reg-danger { width: 100%; }
+
+/* Réglages › Comptes de l'équipe */
+.cpt-choix { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.cpt-choix legend { margin-bottom: 6px; }
+.cpt-carte { position: relative; display: block; cursor: pointer; }
+.cpt-carte input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.cpt-carte > span { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); }
+.cpt-carte > span .muted { grid-column: 2; }
+.cpt-carte.on > span { border-color: #05559b; background: #eef4fb; }
+.cpt-carte input:focus-visible + span { outline: 3px solid #05559b; outline-offset: 2px; }
+.cpt-liste { list-style: none; margin: 0; padding: 0; display: grid; }
+.cpt-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.cpt-ligne:last-child { border-bottom: 0; }
+.cpt-qui { display: grid; gap: 2px; min-width: 0; }
+.cpt-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cpt-sorte { min-width: 170px; }
+.cpt-retirer { color: var(--danger); }
+.cpt-retires { margin-top: 8px; }

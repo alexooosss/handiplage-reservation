@@ -66,7 +66,8 @@ export default function App() {
     const appliquer = (s) => {
       const m = modeDepuisSession(s);
       if (!s) { allerA("login.html"); return; }                                   // pas connecté : connexion commune
-      if (!m) { allerA(s.user?.app_metadata?.role === "user" ? "usager.html" : "login.html"); return; } // usager : son espace
+      const r0 = s.user?.app_metadata?.role;
+      if (!m) { allerA(r0 === "user" ? "usager.html" : r0 === "staff" ? "index.html" : "login.html"); return; } // usager : son espace ; compte commun : Réservations
       const doitEtreTest = m === "agent" ? !!s.user.app_metadata?.test : m === "lecture" ? false : ESPACE_TEST;
       if (doitEtreTest !== ESPACE_TEST) { changerEspace(doitEtreTest); return; }
       const meta = s.user.user_metadata || {};
