@@ -7,6 +7,13 @@ function _escP(s) {
 
 // Validation détaillée : chaque erreur indique le champ concerné (pour l'afficher sous ce champ)
 // et un message simple, qui dit quoi faire.
+// Numéro plausible : 6 à 15 chiffres en tout (indicatif compris) ; un numéro français doit en avoir 9 après le +33
+function _telPlausible(t) {
+  var d = String(t || '').replace(/\D/g, '');
+  if (/^\+33/.test(String(t).trim())) return d.length === 11;
+  return d.length >= 6 && d.length <= 15;
+}
+
 function validerChampsInscription(data) {
   var errors = [];
   function err(champ, msg) { errors.push({ champ: champ, msg: msg }); }
@@ -14,6 +21,7 @@ function validerChampsInscription(data) {
   if (!data.prenom)             err('prenom', 'Indiquez votre prénom.');
   if (!data.dobJ || !data.dobM || !data.dobY) err('dob', 'Choisissez le jour, le mois et l\'année de votre date de naissance.');
   if (!data.telephone)          err('telephone', 'Indiquez votre numéro de téléphone.');
+  else if (!_telPlausible(data.telephone)) err('telephone', 'Votre numéro de téléphone semble incomplet : vérifiez-le, ainsi que le pays choisi.');
   if (!data.mail)               err('mail', 'Indiquez votre adresse mail.');
   if (!data.mail2)              err('mail2', 'Écrivez une deuxième fois votre adresse mail.');
   if (data.mail && data.mail2 && data.mail !== data.mail2) err('mail2', 'Les deux adresses mail ne correspondent pas. Vérifiez-les.');
@@ -23,6 +31,7 @@ function validerChampsInscription(data) {
   if (!data.pays)               err('pays', 'Indiquez votre pays.');
   if (!data.urgNom)             err('urgNom', 'Indiquez le nom et le prénom de la personne à contacter en cas d\'urgence.');
   if (!data.urgTel)             err('urgTel', 'Indiquez le téléphone de la personne à contacter en cas d\'urgence.');
+  else if (!_telPlausible(data.urgTel)) err('urgTel', 'Le téléphone du contact d\'urgence semble incomplet : vérifiez-le, ainsi que le pays choisi.');
   if (!data.accomp || data.accomp.length === 0) err('accomp', 'Cochez au moins une case pour l\'accompagnement, ou « Aucun besoin ».');
   if (!data.at || data.at.length === 0) err('at', 'Cochez au moins une case pour les aides techniques, ou « Aucun besoin ».');
   if (!data.gilet)              err('gilet', 'Choisissez une réponse pour le gilet de sauvetage.');
@@ -122,6 +131,8 @@ function _afficherErreursInscription(errors, errEl, avecFocus) {
 function _collectFormData() {
   var g  = function(id) { return document.getElementById(id); };
   var gv = function(id) { var el = g(id); return el ? el.value.trim() : ''; };
+  // Téléphones : format international avec l'indicatif du pays choisi (js/telephone-pays.js)
+  var _tel = function(id) { return typeof TelPays !== 'undefined' ? TelPays.valeur(id) : gv(id); };
   var gr = function(name) { var el = document.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : ''; };
   var ga = function(name) { return Array.from(document.querySelectorAll('input[name="' + name + '"]:checked')).map(function(el) { return el.value; }); };
   return {
@@ -130,7 +141,7 @@ function _collectFormData() {
     dobJ:       gv('f-dob-j'),
     dobM:       gv('f-dob-m'),
     dobY:       gv('f-dob-y'),
-    telephone:  gv('f-tel'),
+    telephone:  _tel('f-tel'),
     mail:       gv('f-mail'),
     mail2:      gv('f-mail2'),
     contact:    ga('contact'),
@@ -138,7 +149,7 @@ function _collectFormData() {
     ville:      gv('f-ville'),
     pays:       gv('f-pays'),
     urgNom:     gv('f-urg-nom'),
-    urgTel:     gv('f-urg-tel'),
+    urgTel:     _tel('f-urg-tel'),
     accomp:     ga('accomp'),
     at:         ga('at'),
     gilet:      gr('gilet'),
@@ -171,6 +182,7 @@ function initInscriptionPublique() {
   var succEl  = document.getElementById('pub-success');
   var submitBtn = document.getElementById('pub-submit');
   if (!form) return;
+  if (typeof TelPays !== 'undefined') { TelPays.monter('f-tel'); TelPays.monter('f-urg-tel'); }
 
   // Exclusivité "aucun" accompagnement
   var accompAucun = document.getElementById('accomp-aucun');

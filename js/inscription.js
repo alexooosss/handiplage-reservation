@@ -660,7 +660,7 @@ function _showForm(container, insc) {
     +   '</div>'
     +   '<div class="insc-row">'
     +     '<div class="insc-field"><label>Date de naissance <span class="req">*</span></label><div class="insc-dob"><select id="f-dob-j">' + dayOpts + '</select><span>/</span><select id="f-dob-m">' + monthOpts + '</select><span>/</span><select id="f-dob-y">' + yearOpts + '</select></div></div>'
-    +     '<div class="insc-field"><label>Téléphone <span class="req">*</span></label><input type="text" id="f-tel" value="' + _escI(v.telephone) + '" placeholder="Ex : 06 00 00 00 00, +39 …"></div>'
+    +     '<div class="insc-field"><label>Téléphone <span class="req">*</span></label><input type="text" id="f-tel" value="' + _escI(v.telephone) + '" placeholder="6 12 34 56 78"></div>'
     +   '</div>'
     +   '<div class="insc-row">'
     +     '<div class="insc-field"><label>Adresse mail <span class="req">*</span></label><input type="email" id="f-mail" value="' + _escI(v.mail) + '" placeholder="adresse@mail.fr"></div>'
@@ -688,7 +688,7 @@ function _showForm(container, insc) {
     +   '<div class="insc-section-title">Contact d\'urgence</div>'
     +   '<div class="insc-row">'
     +     '<div class="insc-field"><label>Nom et prénom <span class="req">*</span></label><input type="text" id="f-urg-nom" value="' + _escI(v.urgenceNom) + '" placeholder="Prénom NOM"></div>'
-    +     '<div class="insc-field"><label>Téléphone <span class="req">*</span></label><input type="text" id="f-urg-tel" value="' + _escI(v.urgenceTel) + '" placeholder="Ex : 06 00 00 00 00, +39 …"></div>'
+    +     '<div class="insc-field"><label>Téléphone <span class="req">*</span></label><input type="text" id="f-urg-tel" value="' + _escI(v.urgenceTel) + '" placeholder="6 12 34 56 78"></div>'
     +   '</div>'
     + '</div>'
 
@@ -776,6 +776,9 @@ function _showForm(container, insc) {
     + '</div>';
 
   if (!isNew && v.id) _loadHistory(v.id);
+
+  // Téléphones : drapeau du pays + indicatif (js/telephone-pays.js)
+  if (typeof TelPays !== 'undefined') { TelPays.monter('f-tel'); TelPays.monter('f-urg-tel'); }
 
   // Exclusivité "aucun besoin" aides techniques
   const atAucun = document.getElementById('at-aucun');
@@ -1098,7 +1101,7 @@ function _handleSubmit(container, existingId, existingData) {
   const dobJ    = gv('f-dob-j');
   const dobM    = gv('f-dob-m');
   const dobY    = gv('f-dob-y');
-  const tel     = gv('f-tel');
+  const tel     = typeof TelPays !== 'undefined' ? TelPays.valeur('f-tel') : gv('f-tel');
   const mail    = gv('f-mail');
   const mail2   = gv('f-mail2');
   const contact = ga('contact');
@@ -1106,7 +1109,7 @@ function _handleSubmit(container, existingId, existingData) {
   const ville   = gv('f-ville');
   const pays    = gv('f-pays');
   const urgNom  = gv('f-urg-nom');
-  const urgTel  = gv('f-urg-tel');
+  const urgTel  = typeof TelPays !== 'undefined' ? TelPays.valeur('f-urg-tel') : gv('f-urg-tel');
   const accomp  = ga('accomp');
   const gilet   = gr('gilet');
   const ccas    = gr('ccas');

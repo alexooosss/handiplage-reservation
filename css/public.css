@@ -636,3 +636,30 @@ body.rec-page { background: #f6f8fb; }
 .rec-envoi p { margin-bottom: 14px; color: #2f3b52; line-height: 1.6; }
 .rec-rgpd { margin-top: 18px; font-size: .875rem; color: #4a5568; line-height: 1.6; }
 .rec-rgpd a { color: #05559b; }
+
+/* ── Téléphone avec choix du pays (js/telephone-pays.js) ── */
+.telp { position: relative; display: flex; align-items: stretch; gap: 0; width: 100%; }
+.telp > input { flex: 1; min-width: 0; border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
+.telp-pays { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 0 10px; min-height: 44px; border: 1.5px solid #e2e8f0; border-right: 0; border-radius: 10px 0 0 10px; background: #f8fafc; color: #1a2340; font: inherit; font-weight: 700; cursor: pointer; }
+.telp-pays:hover { background: #eef2f6; }
+.telp-pays:focus-visible { outline: 3px solid #1565c0; outline-offset: 1px; }
+.telp-drapeau { font-size: 20px; line-height: 1; }
+.telp-ind { font-size: 14px; }
+.telp-fl { font-size: 11px; color: #64748b; }
+.telp-menu { position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; width: min(340px, 92vw); background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 12px 30px -8px rgba(10,22,40,.3); padding: 8px; }
+.telp-cherche { width: 100%; padding: 10px 12px; border: 1.5px solid #e2e8f0; border-radius: 8px; font: inherit; font-size: 16px; margin-bottom: 6px; }
+.telp-liste { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.telp-liste li { padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.telp-liste li:hover, .telp-liste li.actif { background: #eef4fb; }
+.telp-liste li[aria-selected="true"] { font-weight: 700; }
+.telp-liste li.telp-fin-freq { border-bottom: 1px solid #e2e8f0; border-radius: 8px 8px 0 0; margin-bottom: 4px; padding-bottom: 10px; }
+.telp-li-ind { margin-left: auto; color: #64748b; font-size: 13px; }
+.telp-vide { color: #64748b; cursor: default !important; }
+:root[data-theme="dark"] .telp-pays { background: #1b2a44; border-color: #2c3d5c; color: #e7ecf5; }
+:root[data-theme="dark"] .telp-menu { background: #14213a; border-color: #2c3d5c; color: #e7ecf5; }
+:root[data-theme="dark"] .telp-liste li:hover, :root[data-theme="dark"] .telp-liste li.actif { background: #1f3050; }
+
+/* Drapeaux : Windows n affiche pas les émojis de drapeaux ; police Twemoji Country Flags (drapeaux seulement,
+   hébergée avec le site). Graphismes Twemoji © Twitter, licence CC BY 4.0 (mentions légales). */
+@font-face { font-family: "Drapeaux"; src: url("../fonts/TwemojiCountryFlags.woff2") format("woff2"); unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F; font-display: swap; }
+.telp-drapeau, .telp-liste li > span:first-child { font-family: "Drapeaux", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
