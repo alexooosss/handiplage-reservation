@@ -1,0 +1,77 @@
+/* ═══ En-tête : même forme que le site Réservations (header#app-header) ═══
+   Bandeau en verre blanc, pleine largeur, coins arrondis en bas, logo « Handiplage » bleu,
+   onglets en pastilles (l'onglet ouvert en bleu plein), puis bouton rond « Changer d'espace »,
+   profil, « Déconnexion » en pilule bleue et l'heure. */
+.shell { grid-template-rows: auto 1fr; }
+.shell:not(.agent-shell) { grid-template-areas: "hdr hdr" "side main"; }
+.shell.agent-shell { grid-template-areas: "hdr" "main"; }
+.shell > .hp-header { grid-area: hdr; }
+.shell > .side { grid-area: side; top: 84px; height: calc(100dvh - 84px); border-radius: 0 16px 0 0; }
+.shell > .main { grid-area: main; }
+
+.topbar.hp-header, .agent-shell .topbar.hp-header {
+  position: sticky; top: 0; z-index: 40;
+  margin: 0 8px 8px; padding: 10px 20px; min-height: 0; gap: 10px 20px;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #1f2a3d;
+  border-radius: 0 0 22px 22px;
+  background: linear-gradient(180deg, rgba(255,255,255,.72) 0%, rgba(255,255,255,.55) 100%);
+  backdrop-filter: blur(24px) saturate(190%); -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border: 1px solid rgba(255,255,255,.65); border-top: none;
+  box-shadow: inset 0 -1px 0 rgba(255,255,255,.9), inset 0 1px 0 rgba(255,255,255,.5), 0 10px 30px -8px rgba(10,22,40,.28), 0 2px 6px rgba(10,22,40,.06);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .topbar.hp-header { background: rgba(255,255,255,.97); } }
+
+/* Logo des Réservations */
+.hp-header .hp-logo, .hp-header .hp-logo.m-only { display: flex; align-items: center; flex-shrink: 0; margin-right: 14px; padding: 0; }
+.hp-header .hp-logo .logo { height: 30px; width: auto !important; display: block; }
+
+/* Mois : pastilles comme les onglets des Réservations */
+.hp-header .months, .agent-shell .hp-header .months { background: transparent; padding: 0; gap: 4px; border-radius: 0; }
+.hp-header .month, .agent-shell .hp-header .month {
+  flex-direction: row; align-items: center; gap: 7px; min-height: 0; height: 38px; padding: 0 14px;
+  border-radius: 999px; background: transparent; color: #1a2340; font-weight: 700; box-shadow: none;
+}
+.hp-header .month strong { font-size: 13.5px; font-weight: 700; }
+.hp-header .month span { font-size: 0; gap: 0; }
+.hp-header .month span .mdot { width: 8px; height: 8px; }
+.hp-header .month:hover { background: rgba(5,85,155,.08); color: #1a2340; }
+.hp-header .month[aria-pressed="true"], .agent-shell .hp-header .month[aria-pressed="true"] { background: #05559b; color: #fff; box-shadow: 0 2px 8px rgba(5,85,155,.25); }
+.hp-header .month[aria-pressed="true"] .mdot { box-shadow: none; outline: 0; border-color: #fff; }
+
+/* Actions à droite */
+.hp-header .hp-actions { display: inline-flex; align-items: center; gap: 10px; margin-left: 0; }
+.hp-header .hp-espace { width: 38px; height: 38px; background: rgba(255,255,255,.7); border: 1.5px solid #cfd8e3; }
+.hp-profil { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex: none; padding: 0; border-radius: 50%; border: 1.5px solid #cfd8e3; background: rgba(255,255,255,.7); cursor: pointer; }
+.hp-profil:hover { background: #eaf2fb; border-color: #05559b; }
+.hp-profil img { width: 20px; height: 20px; display: block; }
+.hp-header .hp-deco { padding: 8px 20px; font-size: 14px; }
+.hp-heure { text-align: right; color: #5b6576; font-size: 11px; flex-shrink: 0; padding-left: 12px; border-left: 1px solid #dfe6ee; line-height: 1.3; }
+.hp-heure span { display: block; font-size: 20px; font-weight: 800; color: #05559b; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hp-heure::first-letter { text-transform: uppercase; }
+.hp-header .save, .hp-header .presence-chip { font-family: inherit; }
+
+/* Barre latérale : le logo est dans l'en-tête */
+.side-saison { padding: 4px 10px 16px; }
+
+/* Thème sombre */
+:root[data-theme="dark"] .topbar.hp-header { background: rgba(20,30,52,.9); border-color: rgba(255,255,255,.08); color: #e7ecf5; }
+:root[data-theme="dark"] .hp-header .month { color: #e7ecf5; }
+:root[data-theme="dark"] .hp-header .hp-logo .logo { filter: brightness(0) invert(1); }
+
+/* Moyens écrans : l'heure se masque d'abord */
+@media (max-width: 1360px) { .hp-heure { display: none; } }
+
+/* Téléphone et tablette */
+@media (max-width: 860px) {
+  .shell:not(.agent-shell) { grid-template-areas: "hdr" "main"; }
+  .topbar.hp-header, .agent-shell .topbar.hp-header { margin: 0 6px 6px; padding: max(8px, env(safe-area-inset-top)) 12px 10px; border-radius: 0 0 18px 18px; }
+  .hp-header .hp-logo .logo { height: 24px; }
+  .hp-header .hp-actions { gap: 6px; }
+  .hp-header .hp-actions.admin { display: none; }   /* responsables : menu « Plus » */
+  .hp-header .hp-espace, .hp-profil { width: 34px; height: 34px; }
+  .shell:not(.agent-shell) .topbar.hp-header .hp-logo { grid-column: 1; grid-row: 1; }
+  .shell:not(.agent-shell) .topbar.hp-header .month { height: 36px; justify-content: center; }
+  .agent-shell .topbar.hp-header { grid-template-columns: 1fr auto; }
+  .agent-shell .topbar.hp-header .hp-logo { grid-column: 1; grid-row: 1; }
+  .agent-shell .topbar.hp-header .hp-actions { grid-column: 2; grid-row: 1; }
+}

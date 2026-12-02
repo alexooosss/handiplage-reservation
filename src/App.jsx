@@ -43,6 +43,13 @@ const DOT = { vide: "empty", brouillon: "draft", publie: "pub", cloture: "ok" };
 // Ce que voit l'équipe (handiplagistes, administratif plage)
 const TEAM_LABEL = { publie: "publié", cloture: "clôturé", brouillon: "en préparation", vide: "en préparation" };
 const allerA = (page) => { window.location.href = RESERVATION_URL + page; };
+// Heure et date, comme sur le site Réservations (rafraîchies chaque minute)
+function Horloge() {
+  const [t, setT] = useState(() => new Date());
+  useEffect(() => { const i = setInterval(() => setT(new Date()), 30000); return () => clearInterval(i); }, []);
+  const date = t.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return <div className="hp-heure" aria-hidden="true"><span>{t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>{date}</div>;
+}
 // « Changer d'espace » : même bouton rond (quatre carrés) que sur le site Réservations
 const EspaceBtn = () => (
   <a className="hp-espace" href={`${RESERVATION_URL}choix.html`} title="Changer d’espace (Réservations / Planning des équipes)">
@@ -781,12 +788,67 @@ export default function App() {
 
   return (
     <div className={`shell${isAdmin ? "" : " agent-shell"}${ESPACE_TEST ? " espace-test" : ""}`}>
+      <header className="topbar hp-header">
+        <div className={`side-brand compact hp-logo${isAdmin ? " m-only" : ""}`}><img className="logo" src={`${BASE}logo-handiplage-mot-bleu.svg`} alt="Handiplage" title="Handiplage · Planning des équipes" /></div>
+        <div className="months" role="group" aria-label="Mois de la saison">
+          {months.map((m) => (
+            <button key={m} className="month" aria-pressed={m === mk} title={`${monthName(m)} : ${isAdmin ? STATE_LABEL[status(m)] : TEAM_LABEL[status(m)]} · ${monthDates(m, season.open, season.close).length} jours`} onClick={() => { setMonth(m); setSel(null); setConfirm(null); setCovDay(0); }}>
+              <strong>{monthName(m)}</strong>
+              <span><i className={`mdot ${DOT[status(m)]}`} />{isAdmin ? STATE_LABEL[status(m)] : TEAM_LABEL[status(m)]} · {monthDates(m, season.open, season.close).length} j</span>
+            </button>
+          ))}
+        </div>
+        <div className="top-spacer" />
+        {isAdmin && presents.length > 0 && (
+          <span className="presence" title="Autres responsables connectés en ce moment">
+            {presents.slice(0, 3).map((p, i) => <span key={i} className="presence-chip"><i />{(p.name || "Responsable").split("@")[0]}{months.includes(p.month) ? ` · ${monthName(p.month).toLowerCase()}` : ""}</span>)}
+            {presents.length > 3 && <span className="presence-chip">+{presents.length - 3}</span>}
+          </span>
+        )}
+        {isAdmin && <span className={`save ${save.s}${loadError ? " error" : ""}`} role="status">{saveLabel}</span>}
+        {!isAdmin && loadError && <span className="save error" role="status"><AlertTriangle size={15} />Hors ligne : planning indisponible</span>}
+        {isAdmin && (() => {
+          const m = mName.toLowerCase();
+          const CONF = {
+            regen: [`Régénérer ${m} ? Les modifications faites à la main seront perdues.`, "Régénérer", () => generate(true)],
+            regenAll: ["Régénérer tous les brouillons de la saison ? Les mois publiés et clôturés ne sont pas touchés.", "Régénérer", () => generateAll(true)],
+            publish: [`Publier ${m} ? L’équipe le verra dans son espace.${(() => {
+              const ob = plan ? verifierConditions(db.conditions, team, dates, plan, season.minHalf, mk).filter((v) => v.force === "obligatoire").length : 0;
+              const t = [lowCount && `${lowCount} demi-journée(s) sous le minimum`, ob && `${ob} condition(s) obligatoire(s) non respectée(s)`].filter(Boolean);
+              return t.length ? ` Attention : ${t.join(" et ")}.` : "";
+            })()}`, "Publier", publish],
+            unpublish: [`Repasser ${m} en brouillon ? L’équipe ne le verra plus.`, "Repasser en brouillon", unpublish],
+            close: [`Clôturer ${m} ? Il sera figé pour la paie et ne pourra plus être modifié.`, "Clôturer", close],
+          };
+          if (confirm && CONF[confirm]) {
+            const [q, l, act] = CONF[confirm];
+            return (
+              <span className="confirm" role="group" aria-label="Confirmer">
+                <span>{q}</span>
+                <button className="btn btn-primary btn-sm" onClick={act}><Check size={15} />{l}</button>
+                <button className="icon-btn" aria-label="Annuler" onClick={() => setConfirm(null)}><X size={16} /></button>
+              </span>
+            );
+          }
+          if (archived) return <span className="chip ok lg"><Lock size={14} />Clôturé le {archived.validatedAt}</span>;
+          if (!plan) return <button className="btn btn-primary" onClick={generate}><Wand2 size={17} />Générer {m}</button>;
+          if (ended) return <button className="btn btn-primary" onClick={() => setConfirm("close")}><Lock size={16} />Clôturer {m}</button>;
+          if (state === "publie") return <span className="chip ok lg"><CheckCircle2 size={15} />Publié le {published.at}</span>;
+          return <button className="btn btn-primary" onClick={() => setConfirm("publish")}><Send size={16} />Publier {m}</button>;
+        })()}
+        {isAdmin && <span className="hp-actions admin"><EspaceBtn /><button className="hp-profil" onClick={() => setProfileOpen(true)} aria-label="Mon profil" title="Mon profil"><img src={`${BASE}icone-mon-compte.svg`} alt="" /></button><button className="hp-deco" onClick={deconnexion}><LogOut size={15} /><span>Déconnexion</span></button><Horloge /></span>}
+        {!isAdmin && <>
+          <span className="hp-actions">
+            {mode === "lecture" && <EspaceBtn />}
+            <button className="hp-profil" onClick={() => setProfileOpen(true)} aria-label="Mon profil" title="Mon profil"><img src={`${BASE}icone-mon-compte.svg`} alt="" /></button>
+            <button className="hp-deco" onClick={deconnexion} aria-label="Déconnexion"><LogOut size={15} /><span>Déconnexion</span></button>
+            <Horloge />
+          </span>
+        </>}
+      </header>
       {isAdmin && (
         <aside className="side" aria-label="Navigation">
-          <div className="side-brand">
-            <img className="logo" src={`${BASE}logo.svg`} alt="Handiplage Planning" />
-            <div className="side-sub">CCAS Antibes · saison {seasonYear(season)}</div>
-          </div>
+          <div className="side-sub side-saison">CCAS Antibes · saison {seasonYear(season)}</div>
           <nav className="nav">
             {NAV.map(([g, items]) => (
               <div className="nav-group" key={g}>
@@ -809,62 +871,6 @@ export default function App() {
       )}
 
       <div className="main">
-        <header className="topbar">
-          {!isAdmin && <div className="side-brand compact"><img className="logo" src={`${BASE}logo.svg`} alt="Handiplage Planning" /></div>}
-          {isAdmin && <div className="side-brand compact m-only"><img className="logo" src={`${BASE}logo-light.svg`} alt="Handiplage Planning" /></div>}
-          <div className="months" role="group" aria-label="Mois de la saison">
-            {months.map((m) => (
-              <button key={m} className="month" aria-pressed={m === mk} onClick={() => { setMonth(m); setSel(null); setConfirm(null); setCovDay(0); }}>
-                <strong>{monthName(m)}</strong>
-                <span><i className={`mdot ${DOT[status(m)]}`} />{isAdmin ? STATE_LABEL[status(m)] : TEAM_LABEL[status(m)]} · {monthDates(m, season.open, season.close).length} j</span>
-              </button>
-            ))}
-          </div>
-          <div className="top-spacer" />
-          {isAdmin && presents.length > 0 && (
-            <span className="presence" title="Autres responsables connectés en ce moment">
-              {presents.slice(0, 3).map((p, i) => <span key={i} className="presence-chip"><i />{(p.name || "Responsable").split("@")[0]}{months.includes(p.month) ? ` · ${monthName(p.month).toLowerCase()}` : ""}</span>)}
-              {presents.length > 3 && <span className="presence-chip">+{presents.length - 3}</span>}
-            </span>
-          )}
-          {isAdmin && <span className={`save ${save.s}${loadError ? " error" : ""}`} role="status">{saveLabel}</span>}
-          {!isAdmin && loadError && <span className="save error" role="status"><AlertTriangle size={15} />Hors ligne : planning indisponible</span>}
-          {isAdmin && (() => {
-            const m = mName.toLowerCase();
-            const CONF = {
-              regen: [`Régénérer ${m} ? Les modifications faites à la main seront perdues.`, "Régénérer", () => generate(true)],
-              regenAll: ["Régénérer tous les brouillons de la saison ? Les mois publiés et clôturés ne sont pas touchés.", "Régénérer", () => generateAll(true)],
-              publish: [`Publier ${m} ? L’équipe le verra dans son espace.${(() => {
-                const ob = plan ? verifierConditions(db.conditions, team, dates, plan, season.minHalf, mk).filter((v) => v.force === "obligatoire").length : 0;
-                const t = [lowCount && `${lowCount} demi-journée(s) sous le minimum`, ob && `${ob} condition(s) obligatoire(s) non respectée(s)`].filter(Boolean);
-                return t.length ? ` Attention : ${t.join(" et ")}.` : "";
-              })()}`, "Publier", publish],
-              unpublish: [`Repasser ${m} en brouillon ? L’équipe ne le verra plus.`, "Repasser en brouillon", unpublish],
-              close: [`Clôturer ${m} ? Il sera figé pour la paie et ne pourra plus être modifié.`, "Clôturer", close],
-            };
-            if (confirm && CONF[confirm]) {
-              const [q, l, act] = CONF[confirm];
-              return (
-                <span className="confirm" role="group" aria-label="Confirmer">
-                  <span>{q}</span>
-                  <button className="btn btn-primary btn-sm" onClick={act}><Check size={15} />{l}</button>
-                  <button className="icon-btn" aria-label="Annuler" onClick={() => setConfirm(null)}><X size={16} /></button>
-                </span>
-              );
-            }
-            if (archived) return <span className="chip ok lg"><Lock size={14} />Clôturé le {archived.validatedAt}</span>;
-            if (!plan) return <button className="btn btn-primary" onClick={generate}><Wand2 size={17} />Générer {m}</button>;
-            if (ended) return <button className="btn btn-primary" onClick={() => setConfirm("close")}><Lock size={16} />Clôturer {m}</button>;
-            if (state === "publie") return <span className="chip ok lg"><CheckCircle2 size={15} />Publié le {published.at}</span>;
-            return <button className="btn btn-primary" onClick={() => setConfirm("publish")}><Send size={16} />Publier {m}</button>;
-          })()}
-          {isAdmin && <span className="hp-actions admin"><EspaceBtn /><button className="hp-deco" onClick={deconnexion}><LogOut size={15} /><span>Déconnexion</span></button></span>}
-          {!isAdmin && <>
-            {mode === "lecture" && <EspaceBtn />}
-            <button className="profile-btn light" onClick={() => setProfileOpen(true)} aria-label="Mon profil"><Avatar a={me} size={32} photo={profile.photo} /><span className="who">{nomAffiche}<span>Mon profil</span></span></button>
-            <button className="hp-deco" onClick={deconnexion} aria-label="Déconnexion"><LogOut size={15} /><span>Déconnexion</span></button>
-          </>}
-        </header>
 
         {conflict && (
           <div className="conflict-bar" role="alert">
