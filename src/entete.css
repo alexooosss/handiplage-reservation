@@ -75,3 +75,17 @@
   .agent-shell .topbar.hp-header .hp-logo { grid-column: 1; grid-row: 1; }
   .agent-shell .topbar.hp-header .hp-actions { grid-column: 2; grid-row: 1; }
 }
+
+/* Espace agent sur téléphone : onglets en bas, à portée du pouce (comme la barre des responsables) */
+@media (max-width: 860px) {
+  .agent-tabs {
+    position: fixed; z-index: 35; top: auto; left: 0; right: 0; bottom: 0; margin: 0;
+    padding: 6px 6px max(6px, env(safe-area-inset-bottom));
+    background: rgb(243 242 241 / 0.96); backdrop-filter: saturate(1.4) blur(10px);
+    border-bottom: 0; border-top: 1px solid var(--line);
+  }
+  .agent-tabs button { font-size: 11.5px; }
+  :root[data-theme="dark"] .agent-tabs { background: rgb(5 20 51 / 0.96); }
+  .agent-shell .page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .agent-shell .toast, .agent-shell .conflict-bar { bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
