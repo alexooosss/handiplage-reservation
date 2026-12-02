@@ -106,3 +106,12 @@
 .abs-chip { display: inline-flex; align-items: center; gap: 4px; }
 .abs-chip button { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
 .abs-chip button:hover { background: rgb(0 0 0 / .08); }
+
+/* Verre plus neutre : le fond beige et le liseré orange de l'espace de test ne doivent pas teinter l'en-tête */
+.topbar.hp-header, .agent-shell .topbar.hp-header {
+  background: linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.84) 100%);
+  backdrop-filter: blur(20px) saturate(110%); -webkit-backdrop-filter: blur(20px) saturate(110%);
+}
+/* Espace de test : le liseré orange passe sur le bord haut de l'en-tête, au lieu d'être flouté dessous */
+.shell.espace-test { box-shadow: none; }
+.shell.espace-test > .hp-header { border-top: 4px solid #f08c00; }
