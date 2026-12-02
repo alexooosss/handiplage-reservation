@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox, BellRing, Check, UserX, LifeBuoy, Phone, X } from "lucide-react";
 import { SHIFTS, OFF, WD, MONTHS_ABBR, keyOf, parseDate, fmtH, shortDay, dayLabel, monthName, totalsFor, pkey, deM, findPerson, since } from "../data.js";
 import { Panel, Shift, RoleDot, Field } from "../ui.jsx";
+import { supabase } from "../supabase.js";
 import AgentSouhaits from "./AgentSouhaits.jsx";
 
 const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return keyOf(x); };
@@ -139,6 +140,7 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
               })}
             </Panel>
           )}
+          <MonAgenda />
         </div>
 
         <div className="stack sec sec-requests">
@@ -281,6 +283,43 @@ function SignalerAbsence({ nom, today, mes, signaler, retirer }) {
           </div>
         );
       })}
+    </Panel>
+  );
+}
+
+/* Mon planning dans l'agenda du téléphone : abonnement par lien personnel secret, renouvelable */
+function MonAgenda() {
+  const [lien, setLien] = useState(null);
+  const [etat, setEtat] = useState(null); // null | "charge" | "copie" | "renouveler" | message d'erreur
+  const base = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/calendrier?j=`;
+  const obtenir = async (renouveler) => {
+    setEtat("charge");
+    const { data, error } = await supabase.rpc("mon_calendrier", { p_renouveler: !!renouveler });
+    if (error || !data) { setEtat("Le lien n’a pas pu être créé. Vérifiez la connexion internet."); return; }
+    setLien(base + data); setEtat(null);
+  };
+  const webcal = lien ? lien.replace(/^https:/, "webcal:") : "";
+  const copier = async () => { try { await navigator.clipboard.writeText(lien); setEtat("copie"); } catch { setEtat("Copie impossible : sélectionnez le lien et copiez-le."); } };
+  return (
+    <Panel title={<><CalendarDays size={15} style={{ verticalAlign: -2 }} /> Mon planning dans mon agenda</>}>
+      <p className="hint" style={{ marginTop: 0 }}>Vos journées apparaissent dans l’agenda de votre téléphone et se mettent à jour toutes seules (mois publiés seulement, sans les noms des collègues).</p>
+      {!lien ? (
+        <button className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} disabled={etat === "charge"} onClick={() => obtenir(false)}><CalendarDays size={15} />Ajouter à mon agenda</button>
+      ) : (
+        <div className="stack" style={{ gap: 8 }}>
+          <div className="rf-acts">
+            <a className="btn btn-primary btn-sm" href={webcal}>iPhone : s’abonner</a>
+            <a className="btn btn-ghost btn-sm" href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`} target="_blank" rel="noopener noreferrer">Google Agenda (Android)</a>
+            <button className="btn btn-ghost btn-sm" onClick={copier}>{etat === "copie" ? <><Check size={14} />Lien copié</> : "Copier le lien"}</button>
+          </div>
+          <input className="input small" readOnly value={lien} onFocus={(e) => e.target.select()} aria-label="Lien de mon calendrier" />
+          <p className="muted small" style={{ margin: 0 }}>Ce lien est personnel : ne le partagez pas. S’il a circulé (ou téléphone perdu), créez-en un nouveau : l’ancien cesse aussitôt de fonctionner.</p>
+          {etat === "renouveler"
+            ? <div className="rf-acts"><span className="small">Créer un nouveau lien ? Il faudra se réabonner.</span><button className="btn btn-ghost btn-sm" onClick={() => obtenir(true)}>Oui, nouveau lien</button><button className="btn btn-quiet btn-sm" onClick={() => setEtat(null)}>Non</button></div>
+            : <button className="btn btn-quiet btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setEtat("renouveler")}>Renouveler le lien</button>}
+        </div>
+      )}
+      {etat && !["charge", "copie", "renouveler"].includes(etat) && <p className="small" style={{ color: "var(--danger)", margin: 0 }}>{etat}</p>}
     </Panel>
   );
 }
