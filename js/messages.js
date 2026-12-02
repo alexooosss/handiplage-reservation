@@ -41,6 +41,9 @@ function _msgDepuis(iso) {
 }
 
 function _msgIsUsager(m)    { return !!(m.motifRefus && m.motifRefus.startsWith('[USAGER]')); }
+// Suspension automatique après 3 absences sans prévenir (déclencheur en base, e-mail avec lien de réponse)
+function _msgIsAbsences(m)  { return !!(m.motifRefus && m.motifRefus.startsWith('[ABSENCES]')); }
+function _msgTexteAbsences(m) { return (m.motifRefus || '').replace(/^\[ABSENCES\]\s*/, ''); }
 function _msgIsReponse(m)   { return !_msgIsUsager(m) && !!m.contenu; }        // réponse à un refus
 function _msgIsSansRep(m)   { return !_msgIsUsager(m) && !m.contenu; }         // refus resté sans réponse
 function _msgATraiter(m)    { return (_msgIsUsager(m) || _msgIsReponse(m)) && !m.lu; }
@@ -125,6 +128,10 @@ function _msgRenderList() {
       tag = '<span class="mx-tag mx-tag-u">Message</span>';
       apercu = m.sujet || (m.contenu || '').slice(0, 80);
       quand = _msgDepuis(m.createdAt);
+    } else if (_msgIsAbsences(m)) {
+      tag = m.contenu ? '<span class="mx-tag mx-tag-r">Réponse à une suspension</span>' : '<span class="mx-tag mx-tag-n">Suspension (3 absences)</span>';
+      apercu = m.contenu ? (m.contenu || '').replace(/\s+/g, ' ').slice(0, 80) : _msgTexteAbsences(m).slice(0, 80);
+      quand = _msgDepuis(m.createdAt);
     } else if (_msgIsReponse(m)) {
       tag = '<span class="mx-tag mx-tag-r">Réponse à un refus</span>';
       apercu = (m.contenu || '').replace(/\s+/g, ' ').slice(0, 80);
@@ -171,8 +178,10 @@ function _msgRenderDetail() {
     corps = '<div><div class="mx-lab">' + _escM(msg.sujet || 'Message de l\'usager') + ' · reçu le ' + _formatDate(msg.createdAt) + '</div>'
       + '<div class="mx-bubble">' + _escM(msg.contenu).replace(/\n/g, '<br>') + '</div></div>';
   } else {
-    corps = '<div class="mx-card mx-sent"><div class="mx-lab">Refus envoyé le ' + _formatDate(msg.createdAt) + '</div>'
-      + '<div class="mx-sent-txt">' + _escM(msg.motifRefus || '').replace(/\n/g, '<br>') + '</div></div>'
+    var absences = _msgIsAbsences(msg);
+    corps = '<div class="mx-card mx-sent"><div class="mx-lab">' + (absences ? 'Suspension envoyée automatiquement le ' : 'Refus envoyé le ') + _formatDate(msg.createdAt) + '</div>'
+      + '<div class="mx-sent-txt">' + _escM(absences ? _msgTexteAbsences(msg) : (msg.motifRefus || '')).replace(/\n/g, '<br>') + '</div>'
+      + (absences ? '<p class="mx-hint">Pour lever la suspension : ouvrez le dossier, bloc « Absences », bouton de réactivation. L’usager est prévenu par e-mail.</p>' : '') + '</div>'
       + (msg.contenu
           ? '<div><div class="mx-lab">Réponse de l\'usager</div><div class="mx-bubble">' + _escM(msg.contenu).replace(/\n/g, '<br>') + '</div></div>'
           : '<p class="mx-empty">Aucune réponse reçue pour le moment.</p>');
@@ -180,7 +189,7 @@ function _msgRenderDetail() {
 
   var actions = '';
   if (!isUsager && msg.inscriptionId && msg.contenu) {
-    actions += '<button type="button" class="mx-btn-pri" id="mx-verif">Ouvrir le dossier pour vérifier</button>';
+    actions += '<button type="button" class="mx-btn-pri" id="mx-verif">' + (_msgIsAbsences(msg) ? 'Ouvrir le dossier (absences)' : 'Ouvrir le dossier pour vérifier') + '</button>';
   }
   if (msg.mail) {
     actions += '<button type="button" class="' + (isUsager ? 'mx-btn-pri' : 'mx-btn-sec') + '" id="mx-reply"><span aria-hidden="true">✉</span> Répondre par e-mail</button>';

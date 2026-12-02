@@ -1333,8 +1333,11 @@ function _renderAbsenceBlock(insc, absentsCount) {
 
   var inner = blocked
     ? '<div class="absence-block-hd">⚠️ Absences — <span style="color:#c00">' + absentsCount + '/3 ce mois · Réservations suspendues</span></div>'
-      + '<p class="pass-meta">L\'usager ne peut plus réserver ce mois (' + monthLbl + '). Il peut venir sans réservation.</p>'
-      + '<div class="pass-actions"><button type="button" class="btn-primary" id="absence-reactivate">✓ Réactiver les réservations</button></div>'
+      + '<p class="pass-meta">L\'usager ne peut plus réserver ce mois (' + monthLbl + ') et ses réservations à venir du mois ont été annulées. Il peut venir sans réservation.</p>'
+      // Levée réservée aux responsables (Marie, Valérie) ; l'usager est prévenu par e-mail
+      + (window.HP_RESPONSABLE !== false
+          ? '<div class="pass-actions"><button type="button" class="btn-primary" id="absence-reactivate">✓ Réactiver les réservations</button></div>'
+          : '<p class="pass-meta">Seul un responsable peut lever la suspension.</p>')
     : '<div class="absence-block-hd">Absences — <span style="color:' + (absentsCount >= 2 ? '#e65100' : '#2e7d32') + '">' + absentsCount + '/3 ce mois</span></div>'
       + '<p class="pass-meta">' + (absentsCount === 0 ? 'Aucune absence ce mois.' : absentsCount === 1 ? '1 absence ce mois — 2 restantes avant suspension.' : '2 absences ce mois — 1 restante avant suspension.') + '</p>'
       + (insc.absenceOverrideMonth === monthKey ? '<p class="pass-meta" style="color:#1565c0">Réactivation staff en vigueur ce mois.</p>' : '');
@@ -1354,6 +1357,8 @@ function _bindAbsenceButtons(container, insc) {
     ['id','nom','prenom','mail','telephone','statut','pass','createdAt','updatedAt'].forEach(function(k) { delete newMeta[k]; });
     newMeta.absenceOverrideMonth = monthKey;
     var updated = await updateInscription(insc.id, { metadata: newMeta });
+    // L'usager est prévenu qu'il peut de nouveau réserver (e-mail ; un échec n'empêche pas la levée)
+    try { await supabaseClient.functions.invoke('courriel', { body: { action: 'absences_levee', id: insc.id } }); } catch (e) { /* e-mail facultatif */ }
     // re-render le bloc
     var wrap = document.getElementById('absence-block-wrap');
     if (wrap) {

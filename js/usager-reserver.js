@@ -73,7 +73,7 @@ async function renderReserver(container, inscription, showView) {
       var nextMonthStr = nextMonthDate.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
       _blocMessage(container, showView, {
         ton: 'orange', icone: 'pause', surtitre: 'Règle des absences', titre: 'Réservations suspendues',
-        texte: 'Vous avez <strong>' + absents + ' absences non justifiées</strong> ce mois-ci. Conformément au règlement, les nouvelles réservations sont suspendues après 3 absences. Vous pouvez continuer à venir à la Handiplage <strong>sans réservation</strong>.',
+        texte: 'Vous avez <strong>' + absents + ' absences sans prévenir</strong> ce mois-ci. Conformément au règlement, vos réservations sont suspendues jusqu\'à la fin du mois, et celles qui étaient à venir ont été annulées pour libérer les places. Vous pouvez continuer à venir à la Handiplage <strong>sans réservation</strong>. Si une absence a une raison, écrivez-nous : l\'équipe peut lever la suspension.',
         infos: [['Absences ce mois', absents + ' / 3'], ['Réactivation automatique', nextMonthStr]],
         actions: [['Écrire au staff', 'contact', true], ['Mes réservations', 'reservations']],
       });

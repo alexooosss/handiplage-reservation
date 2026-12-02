@@ -6,7 +6,9 @@
 //                                 servent chaque mois et ne sont jamais désactivées faute d'utilisation.
 //   action « renfort » / « renfort_clos » : remplaçants prévenus, puis retenu·e prévenu·e et les autres remerciés
 //   Appels automatiques (pg_cron, déclencheur), protégés par le secret des tâches :
-//   « changements » (e-mails regroupés des changements de planning), « signalement » (absence imprévue).
+//   « changements » (e-mails regroupés des changements de planning), « signalement » (absence imprévue),
+//   « absences » (3e absence sans prévenir du mois : réservations à venir annulées, l'usager peut répondre).
+//   action « absences_levee » (responsable) : l'usager est prévenu qu'il peut de nouveau réserver.
 // L'adresse et le nom d'envoi se règlent dans le Planning (Réglages › E-mails), table « reglages ».
 // Secrets à créer dans Supabase (Edge Functions › Secrets) : BREVO_API_KEY (clé API Brevo),
 // BREVO_SMTP_LOGIN et BREVO_SMTP_KEY (identifiant et clé SMTP Brevo, les mêmes que dans Authentication › SMTP).
@@ -225,6 +227,44 @@ async function prevenirSignalement(admin: any, id: string) {
   return { success: true, envoyes }
 }
 
+// 3e absence sans prévenir du mois : l'usager apprend que ses réservations à venir du mois sont annulées.
+// Le message (table « messages ») porte un lien de réponse ; la réponse arrive dans l'onglet Messages.
+// deno-lint-ignore no-explicit-any
+async function prevenirAbsences(admin: any, id: string, dates: string[]) {
+  const { data: m } = await admin.from('messages').select('id, token, inscription_id').eq('id', id).single()
+  if (!m) return { error: 'Message introuvable' }
+  const { data: u } = await admin.from('inscriptions').select('prenom, nom, mail').eq('id', m.inscription_id).single()
+  if (!u?.mail) return { error: 'Usager sans adresse e-mail' }
+  const site = (Deno.env.get('SITE_URL') ?? 'https://alexooosss.github.io/handiplage-reservation').replace(/\/$/, '')
+  const lien = `${site}/reponse.html?token=${m.token}`
+  const jours = [...new Set(dates ?? [])].sort()
+  const auj = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })
+  const suivant = new Date(`${auj.slice(0, 7)}-01T12:00:00Z`); suivant.setUTCMonth(suivant.getUTCMonth() + 1)
+  const reprise = suivant.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })
+  const paragraphes = [`Bonjour ${u.prenom || ''},`.replace(' ,', ','),
+    'Vous avez été absent·e 3 fois ce mois-ci sans prévenir. Comme le prévoit le règlement de fonctionnement de la Handiplage, vos réservations sont suspendues jusqu’à la fin du mois.',
+    jours.length ? `Vos réservations à venir ont donc été annulées, pour libérer les places : ${jours.map(jourFr).join(', ')}.` : 'Vous n’aviez pas d’autre réservation à venir ce mois-ci.',
+    `Vous pourrez de nouveau réserver à partir du ${reprise}. Vous pouvez aussi venir sans réservation, selon les places disponibles.`,
+    'Si une de ces absences a une raison que vous souhaitez nous expliquer, répondez-nous avec le bouton ci-dessous : l’équipe étudiera votre message et peut lever la suspension.']
+  await envoyer(admin, { email: u.mail, name: `${u.prenom || ''} ${u.nom || ''}`.trim() }, 'Handiplage : vos réservations du mois sont suspendues',
+    [...paragraphes, lien].join('\n\n'), gabarit('Réservations suspendues', paragraphes, { texte: 'Répondre à l’équipe', url: lien }))
+  return { success: true, envoyes: 1 }
+}
+
+// Suspension levée par un responsable : l'usager peut de nouveau réserver
+// deno-lint-ignore no-explicit-any
+async function prevenirLevee(admin: any, inscriptionId: string) {
+  const { data: u } = await admin.from('inscriptions').select('prenom, nom, mail').eq('id', inscriptionId).single()
+  if (!u?.mail) return { error: 'Usager sans adresse e-mail' }
+  const site = (Deno.env.get('SITE_URL') ?? 'https://alexooosss.github.io/handiplage-reservation').replace(/\/$/, '')
+  const paragraphes = [`Bonjour ${u.prenom || ''},`.replace(' ,', ','),
+    'Bonne nouvelle : l’équipe de la Handiplage a levé la suspension de vos réservations. Vous pouvez de nouveau réserver vos créneaux dès maintenant, selon les places disponibles.',
+    'Les réservations annulées ne sont pas rétablies automatiquement : pensez à refaire celles qui vous intéressent.']
+  await envoyer(admin, { email: u.mail, name: `${u.prenom || ''} ${u.nom || ''}`.trim() }, 'Handiplage : vous pouvez de nouveau réserver',
+    paragraphes.join('\n\n'), gabarit('Réservations rétablies', paragraphes, { texte: 'Réserver', url: `${site}/login.html` }))
+  return { success: true, envoyes: 1 }
+}
+
 // Appel à renfort : prévient les remplaçants qui ne l'ont pas encore été
 // deno-lint-ignore no-explicit-any
 async function prevenirRenfort(admin: any, id: string) {
@@ -327,11 +367,12 @@ Deno.serve(async (req) => {
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
     const { data: s } = await admin.from('taches_secret').select('secret').eq('id', 1).single()
     if (!s || s.secret !== secret) return json({ error: 'Non autorisé' }, 401)
-    let c: { action?: string; id?: string } = {}
+    let c: { action?: string; id?: string; dates?: string[] } = {}
     try { c = await req.json() } catch { /* corps vide : bilan */ }
     try {
       if (c.action === 'changements') return json(await envoyerChangements(admin))
       if (c.action === 'signalement' && c.id) return json(await prevenirSignalement(admin, c.id))
+      if (c.action === 'absences' && c.id) return json(await prevenirAbsences(admin, c.id, c.dates ?? []))
       return json(await bilan(admin))
     } catch (e) { return json({ error: (e as Error).message }, 500) }
   }
@@ -355,6 +396,7 @@ Deno.serve(async (req) => {
 
     if (corps.action === 'bilan') return json(await bilan(admin))
     if (corps.action === 'renfort' && corps.id) return json(await prevenirRenfort(admin, corps.id))
+    if (corps.action === 'absences_levee' && corps.id) return json(await prevenirLevee(admin, corps.id))
     if (corps.action === 'renfort_clos' && corps.id) return json(await cloreRenfort(admin, corps.id))
     if (corps.action === 'comptes_test') return json(await creerComptesTest(admin, corps.base ?? '', corps.personnes ?? []))
     if (corps.action === 'nettoyer_test') return json(await nettoyerTest(admin, !!corps.comptes))
