@@ -50,3 +50,11 @@ D'office (sans choix nécessaire) : lien compte ↔ fiche d'équipe par identifi
 2. **Vue « Aujourd'hui »** (par défaut sur téléphone pour les responsables) : alerte et bouton « Appel à renfort » si une demi-journée est sous le minimum, présents du matin et de l'après-midi, absents, « À traiter » (absences signalées, renforts), événement du jour, jours précédent / suivant. **Onglet « Semaine »** : 7 jours, effectif matin / après-midi en couleur, repères absences et événements ; un jour ouvre sa vue « Aujourd'hui ».
 3. **En-tête** : repères communs avec les Réservations (même logo, même bleu, « Changer d'espace » et « Déconnexion » au même endroit) ; le Planning garde sa barre latérale. Maquettes complètes plus tard.
 4. **Administratif plage** : vue « Aujourd'hui » en lecture seule (présents, absents), sans renfort ni « À traiter ». Pas de calendrier du téléphone pour les responsables ni l'administratif.
+
+## État au 2 décembre 2026
+
+Les lots 1 à 5 sont en ligne. Ajouts faits en route pendant le lot 5 : onglets en bas de l'écran pour les handiplagistes sur téléphone, espace agent épuré (changements affichés seulement s'il y a du nouveau, absence imprévue sur une ligne), profil nettoyé, page Réglages en 5 onglets.
+
+Décision 18 (alignement complet sur Réservations) : trois maquettes présentées (navigation en onglets, barre latérale claire, couleurs seules). **On garde l'apparence actuelle pour l'instant** ; à reprendre plus tard si besoin.
+
+Restent du côté du CCAS : hébergement Supabase payant (décision 14), durées de conservation à confirmer avec le DPO (décisions 11 et 12), liste des types d'absence à faire valider par le service RH / paie (décision 8).
