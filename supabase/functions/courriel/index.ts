@@ -269,18 +269,20 @@ async function prevenirLevee(admin: any, inscriptionId: string) {
 // Événement : la liste d'attente avance, les personnes inscrites à leur tour sont prévenues
 // deno-lint-ignore no-explicit-any
 async function prevenirPlaceEvenement(admin: any, ids: string[]) {
-  const { data: rows } = await admin.from('evenement_inscriptions').select('id, accompagnants, statut, evenement_id, inscription_id').in('id', ids ?? [])
+  const { data: rows } = await admin.from('evenement_inscriptions').select('id, accompagnants, statut, evenement_id, inscription_id, creneau_id').in('id', ids ?? [])
   const site = (Deno.env.get('SITE_URL') ?? 'https://alexooosss.github.io/handiplage-reservation').replace(/\/$/, '')
   let envoyes = 0
   const echecs: string[] = []
   for (const r of rows ?? []) {
     if (r.statut !== 'inscrit') continue
-    const [{ data: e }, { data: u }] = await Promise.all([
+    const [{ data: e }, { data: u }, { data: c }] = await Promise.all([
       admin.from('evenements').select('titre, lieu, debut').eq('id', r.evenement_id).single(),
       admin.from('inscriptions').select('prenom, nom, mail').eq('id', r.inscription_id).single(),
+      r.creneau_id ? admin.from('evenement_creneaux').select('debut').eq('id', r.creneau_id).single() : Promise.resolve({ data: null }),
     ])
     if (!e || !u?.mail) continue
-    const quand = new Date(e.debut).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', 'h')
+    // Heure du créneau concerné (événements à plusieurs créneaux)
+    const quand = new Date(c?.debut ?? e.debut).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', 'h')
     const paragraphes = [`Bonjour ${u.prenom || ''},`.replace(' ,', ','),
       `Une place s’est libérée : vous êtes maintenant inscrit·e à « ${e.titre} », le ${quand}${e.lieu ? ` (${e.lieu})` : ''}${r.accompagnants ? `, avec ${r.accompagnants} accompagnant${r.accompagnants > 1 ? 's' : ''}` : ''}.`,
       'Si vous ne pouvez plus venir, désinscrivez-vous depuis votre espace (case « Événements ») : la place ira à la personne suivante.']

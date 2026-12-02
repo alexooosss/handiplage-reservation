@@ -4904,3 +4904,16 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 .evs-carte { gap: 10px; }
 .evs-carte > .evs-erreur:empty { display: none; }
 .evs-lien + .evs-lien { margin-top: 2px; }
+/* Créneaux d'un événement (formulaire et inscrits) */
+.evs-crs { border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px 14px; margin: 0; display: grid; gap: 10px; }
+.evs-crs legend { font-weight: 800; font-size: 14px; padding: 0 6px; }
+#evs-cr-liste { display: grid; gap: 8px; }
+.evs-cr { display: grid; grid-template-columns: 28px 1.3fr 1fr 1fr 1fr auto; gap: 8px; align-items: end; padding: 8px; border-radius: 10px; background: var(--panel-bg); }
+.evs-cr-num { width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; align-self: center; margin-top: 16px; }
+.evs-cr-suppr:disabled { opacity: .35; cursor: default; }
+@media (max-width: 760px) { .evs-cr { grid-template-columns: 28px 1fr 1fr; } .evs-cr-suppr { grid-column: 2 / -1; } }
+.evs-mode { display: grid; gap: 6px; padding-top: 4px; border-top: 1px dashed var(--border); }
+.evs-mode[hidden] { display: none; }
+.evs-mode .evs-note { display: inline; }
+.evs-cr-bloc { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
+.evs-cr-bloc h4 { margin: 0; font-size: 14.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

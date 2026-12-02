@@ -1310,3 +1310,19 @@ main[tabindex="-1"]:focus { outline: none; }
 .usager-evt.ouvert .usager-evt-tete { border-bottom: 1px solid #e8eef5; margin-bottom: 14px; }
 @media (prefers-reduced-motion: reduce) { .usager-evt-chevron { transition: none; } }
 .usager-evt-chip.moyen { background: #fdf0d8; color: #8a4b00; }
+/* Aperçu épuré (date, titre, une pastille) et créneaux dans le détail */
+.usager-evt-resume { gap: 6px; }
+.usager-evt-resume .usager-card-title { font-size: 19px; }
+.usager-evt-crs-titre { margin: 4px 0 0; font-size: 17px; color: #0f1b2e; }
+.usager-evt-crs-aide { margin: -8px 0 0; color: #64748b; font-size: 14px; }
+.usager-evt-crs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.usager-evt-cr { border: 1.5px solid #dbe5f1; border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; background: #fff; }
+.usager-evt-cr.inscrit { border-color: #2e7d32; box-shadow: inset 4px 0 0 #2e7d32; }
+.usager-evt-cr-quand { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.usager-evt-cr-quand b { font-size: 16px; color: #0f1b2e; }
+.usager-evt-cr-quand span { font-size: 16px; font-weight: 700; color: #1565c0; }
+.usager-evt-cr-places { font-size: 15px; color: #334155; }
+.usager-evt-unique { display: grid; gap: 12px; }
+.usager-evt-unique:empty { display: none; }
+.usager-evt-inscrire[hidden], .usager-evt-desinscrire[hidden] { display: none; }
+.usager-evt-cr-quand span:only-child { font-size: 18px; }

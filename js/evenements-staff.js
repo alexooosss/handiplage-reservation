@@ -37,94 +37,178 @@ async function renderEvenementsStaff(container) {
 }
 
 /* ───────── Événements ───────── */
+// Un événement a un ou plusieurs créneaux (date, heures, places) ; chaque créneau a sa liste d'attente.
+// plusieurs_creneaux : false = un seul créneau par personne, true = plusieurs possibles.
+function _evtPl(n, mot) { return n + ' ' + mot + (n > 1 ? 's' : ''); }
+function _evtCreneauTxt(c) {
+  var d = new Date(c.debut);
+  var t = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + _evtHeure(c.debut).replace(':', 'h');
+  return t + (c.fin ? ' – ' + _evtHeure(c.fin).replace(':', 'h') : '');
+}
+
 async function _evtRenderListe(corps) {
   corps.innerHTML = '<p class="evs-note">Chargement…</p>';
-  var r = await supabaseClient.from('evenements').select('*').order('debut', { ascending: !_evtPasses });
-  if (r.error) { corps.innerHTML = '<p class="evs-note">Les événements apparaîtront une fois la migration « demandes lot 2 » lancée dans Supabase.</p>'; return; }
+  var r = await supabaseClient.from('evenements').select('*, evenement_creneaux(*)').order('debut', { ascending: !_evtPasses });
+  if (r.error) { corps.innerHTML = '<p class="evs-note">Les événements apparaîtront une fois les migrations « demandes lot 2 » et « lot 2b » lancées dans Supabase.</p>'; return; }
   var ins = await supabaseClient.from('evenement_inscriptions').select('evenement_id, statut, accompagnants');
   var stats = {};
   (ins.data || []).forEach(function (x) {
     var s = stats[x.evenement_id] || (stats[x.evenement_id] = { pers: 0, insc: 0, att: 0 });
     if (x.statut === 'inscrit') { s.insc++; s.pers += 1 + x.accompagnants; } else if (x.statut === 'attente') s.att++;
   });
+  var tous = (r.data || []).map(function (e) {
+    var cr = (e.evenement_creneaux || []).slice().sort(function (a, b) { return a.debut < b.debut ? -1 : 1; });
+    var fin = cr.reduce(function (m, c) { var f = c.fin || c.debut; return f > m ? f : m; }, e.fin || e.debut);
+    return Object.assign({}, e, { creneaux: cr, finTout: fin });
+  });
   var maintenant = new Date();
-  var evts = (r.data || []).filter(function (e) { var fini = new Date(e.fin || e.debut) < maintenant; return _evtPasses ? fini : !fini; });
+  var evts = tous.filter(function (e) { var fini = new Date(e.finTout) < maintenant; return _evtPasses ? fini : !fini; });
   var resp = _evtResp();
   corps.innerHTML = '<div class="evs-barre">'
     + '<div class="evs-filtre"><button type="button" data-p="0" aria-pressed="' + !_evtPasses + '">À venir</button><button type="button" data-p="1" aria-pressed="' + _evtPasses + '">Passés</button></div>'
     + (resp ? '<button type="button" class="evs-btn-pri" id="evs-nouveau">＋ Nouvel événement</button>' : '')
     + '</div>'
     + (evts.length ? '' : '<div class="evs-vide"><b>' + (_evtPasses ? 'Aucun événement passé' : 'Aucun événement à venir') + '</b>'
-        + '<span class="evs-note">' + (_evtPasses ? 'Les événements terminés apparaîtront ici.' : resp ? 'Handiplongée, atelier, sortie : créez-le, puis publiez-le pour que les usagers puissent s\x27inscrire depuis leur espace.' : 'Les responsables créent les événements ; ils apparaîtront ici avec leurs inscrits.') + '</span>'
+        + '<span class="evs-note">' + (_evtPasses ? 'Les événements terminés apparaîtront ici.' : resp ? 'Handiplongée, atelier, sortie : créez-le, puis publiez-le pour que les usagers puissent s\'inscrire depuis leur espace.' : 'Les responsables créent les événements ; ils apparaîtront ici avec leurs inscrits.') + '</span>'
         + (resp && !_evtPasses ? '<button type="button" class="evs-btn-pri" id="evs-nouveau-vide">＋ Créer un événement</button>' : '') + '</div>')
     + '<div class="evs-mise"' + (evts.length ? '' : ' hidden') + '>'
-    +   '<div class="evs-liste">' + (evts.length ? evts.map(function (e) {
+    +   '<div class="evs-liste">' + evts.map(function (e) {
           var s = stats[e.id] || { pers: 0, insc: 0, att: 0 };
           var etat = e.annule ? '<span class="evs-chip ko">Annulé</span>' : !e.publie ? '<span class="evs-chip gris">Brouillon</span>' : '<span class="evs-chip ok">Publié</span>';
+          var total = e.creneaux.every(function (c) { return c.places != null; }) ? e.creneaux.reduce(function (t, c) { return t + c.places; }, 0) : null;
+          var quand = e.creneaux.length > 1 ? _evtPl(e.creneaux.length, 'créneau').replace('créneaus', 'créneaux') + ' · dès le ' + _evtCreneauTxt(e.creneaux[0]) : e.creneaux.length ? _evtCreneauTxt(e.creneaux[0]) : _evtQuand(e);
           return '<button type="button" class="evs-ligne' + (_evtOuvert === e.id ? ' on' : '') + '" data-id="' + e.id + '">'
             + '<b>' + _evtEsc(e.titre) + '</b>' + etat
-            + '<span class="evs-sous">' + _evtEsc(_evtQuand(e)) + '</span>'
-            + '<span class="evs-sous">' + s.pers + (e.places ? ' / ' + e.places : '') + ' place' + (s.pers > 1 ? 's' : '') + ' · ' + s.insc + ' inscription' + (s.insc > 1 ? 's' : '') + (s.att ? ' · ' + s.att + ' en attente' : '') + '</span></button>';
-        }).join('') : '<p class="evs-note">' + (_evtPasses ? 'Aucun événement passé.' : 'Aucun événement à venir.' + (resp ? ' Créez-en un avec « Nouvel événement ».' : '')) + '</p>') + '</div>'
+            + '<span class="evs-sous">' + _evtEsc(quand) + '</span>'
+            + '<span class="evs-sous">' + s.pers + (total != null ? ' / ' + total : '') + ' place' + ((total != null ? total : s.pers) > 1 ? 's' : '') + ' · ' + _evtPl(s.insc, 'inscription') + (s.att ? ' · ' + s.att + ' en attente' : '') + '</span></button>';
+        }).join('') + '</div>'
     +   '<div class="evs-detail" id="evs-detail"></div>'
     + '</div>';
   corps.querySelectorAll('.evs-filtre button').forEach(function (b) { b.addEventListener('click', function () { _evtPasses = b.dataset.p === '1'; _evtOuvert = null; _evtRenderListe(corps); }); });
-  var bNouv = document.getElementById('evs-nouveau');
   var nouvelle = function () { _evtOuvert = null; var mise = corps.querySelector('.evs-mise'), vide = corps.querySelector('.evs-vide'); if (mise) { mise.hidden = false; mise.classList.toggle('vide', !evts.length); } if (vide) vide.hidden = true; _evtRenderFiche(corps, null); };
-  if (bNouv) bNouv.addEventListener('click', nouvelle);
-  var bNouvV = document.getElementById('evs-nouveau-vide');
-  if (bNouvV) bNouvV.addEventListener('click', nouvelle);
+  ['evs-nouveau', 'evs-nouveau-vide'].forEach(function (id) { var b = document.getElementById(id); if (b) b.addEventListener('click', nouvelle); });
   corps.querySelectorAll('.evs-ligne').forEach(function (b) {
-    b.addEventListener('click', function () { _evtOuvert = b.dataset.id; corps.querySelectorAll('.evs-ligne').forEach(function (x) { x.classList.toggle('on', x === b); }); _evtRenderFiche(corps, (r.data || []).find(function (e) { return e.id === b.dataset.id; })); });
+    b.addEventListener('click', function () { _evtOuvert = b.dataset.id; corps.querySelectorAll('.evs-ligne').forEach(function (x) { x.classList.toggle('on', x === b); }); _evtRenderFiche(corps, tous.find(function (e) { return e.id === b.dataset.id; })); });
   });
-  if (_evtOuvert) { var e0 = (r.data || []).find(function (e) { return e.id === _evtOuvert; }); if (e0) _evtRenderFiche(corps, e0); }
-  else document.getElementById('evs-detail').innerHTML = '<p class="evs-note">Choisissez un événement pour voir ses inscrits.</p>';
+  if (_evtOuvert) { var e0 = tous.find(function (e) { return e.id === _evtOuvert; }); if (e0) _evtRenderFiche(corps, e0); }
+  else if (evts.length) document.getElementById('evs-detail').innerHTML = '<p class="evs-note">Choisissez un événement pour voir ses inscrits.</p>';
+}
+
+// Une ligne de créneau dans le formulaire (date, début, fin, places, retirer)
+function _evtLigneCreneau(c, i) {
+  return '<div class="evs-cr" data-cid="' + (c.id || '') + '">'
+    + '<span class="evs-cr-num" aria-hidden="true">' + (i + 1) + '</span>'
+    + '<label class="evs-l">Date<input type="date" class="cr-jour" required value="' + _evtJour(c.debut) + '"></label>'
+    + '<label class="evs-l">Début<input type="time" class="cr-debut" required value="' + _evtHeure(c.debut) + '"></label>'
+    + '<label class="evs-l">Fin<input type="time" class="cr-fin" value="' + _evtHeure(c.fin) + '"></label>'
+    + '<label class="evs-l">Places<input type="number" class="cr-places" min="1" max="999" value="' + (c.places == null ? '' : c.places) + '" placeholder="sans limite"></label>'
+    + '<button type="button" class="evs-btn-ko evs-cr-suppr" aria-label="Retirer le créneau ' + (i + 1) + '">Retirer</button>'
+    + '</div>';
 }
 
 async function _evtRenderFiche(corps, e) {
   var zone = document.getElementById('evs-detail');
   var resp = _evtResp();
   var nouveau = !e;
-  e = e || { titre: '', description: '', lieu: 'Handiplage, plage de la Salis', debut: null, fin: null, places: 10, accompagnants_max: 2, date_limite: null, publie: false, annule: false };
+  e = e || { titre: '', description: '', lieu: 'Handiplage, plage de la Salis', accompagnants_max: 2, date_limite: null, publie: false, annule: false, plusieurs_creneaux: false, creneaux: [{ debut: null, fin: null, places: 10 }] };
+  if (!e.creneaux || !e.creneaux.length) e.creneaux = [{ debut: e.debut, fin: e.fin, places: e.places }];
   var formulaire = resp
     ? '<form class="evs-form" id="evs-form" novalidate>'
       + '<h3>' + (nouveau ? 'Nouvel événement' : 'Modifier l\'événement') + '</h3>'
       + '<label class="evs-l">Titre<input name="titre" required maxlength="120" value="' + _evtEsc(e.titre) + '" placeholder="ex. Handiplongée"></label>'
-      + '<div class="evs-l3"><label class="evs-l">Date<input type="date" name="jour" required value="' + _evtJour(e.debut) + '"></label>'
-      +   '<label class="evs-l">Début<input type="time" name="debut" required value="' + _evtHeure(e.debut) + '"></label>'
-      +   '<label class="evs-l">Fin (facultatif)<input type="time" name="fin" value="' + _evtHeure(e.fin) + '"></label></div>'
+      + '<fieldset class="evs-crs"><legend>Créneaux</legend>'
+      +   '<p class="evs-note">Chaque créneau a ses propres places et sa propre liste d\'attente. Une place = une personne (l\'usager et chacun de ses accompagnants). Places vides : sans limite.</p>'
+      +   '<div id="evs-cr-liste">' + e.creneaux.map(_evtLigneCreneau).join('') + '</div>'
+      +   '<button type="button" class="evs-btn" id="evs-cr-ajout">＋ Ajouter un créneau</button>'
+      +   '<div class="evs-mode" id="evs-mode"' + (e.creneaux.length > 1 ? '' : ' hidden') + '><span class="evs-l">Inscription des usagers</span>'
+      +     '<label class="evs-case"><input type="radio" name="mode" value="un"' + (e.plusieurs_creneaux ? '' : ' checked') + '> Un seul créneau par personne <span class="evs-note">(ex. baptême : chacun choisit son heure)</span></label>'
+      +     '<label class="evs-case"><input type="radio" name="mode" value="plusieurs"' + (e.plusieurs_creneaux ? ' checked' : '') + '> Plusieurs créneaux possibles <span class="evs-note">(ex. atelier en plusieurs séances)</span></label></div>'
+      + '</fieldset>'
       + '<label class="evs-l">Lieu<input name="lieu" maxlength="160" value="' + _evtEsc(e.lieu) + '"></label>'
       + '<label class="evs-l">Description<textarea name="description" rows="4" placeholder="Programme, ce qu\'il faut apporter, conditions…">' + _evtEsc(e.description) + '</textarea></label>'
-      + '<div class="evs-l3"><label class="evs-l">Places (personnes)<input type="number" name="places" min="1" max="999" value="' + (e.places == null ? '' : e.places) + '" placeholder="sans limite"></label>'
-      +   '<label class="evs-l">Accompagnants max<input type="number" name="acc" min="0" max="5" value="' + e.accompagnants_max + '"></label>'
+      + '<div class="evs-l3"><label class="evs-l">Accompagnants max par usager<input type="number" name="acc" min="0" max="5" value="' + e.accompagnants_max + '"></label>'
       +   '<label class="evs-l">Inscriptions jusqu\'au<input type="date" name="limite" value="' + (e.date_limite || '') + '"></label></div>'
-      + '<p class="evs-note">Une place = une personne : l\'usager et chacun de ses accompagnants. Vide : sans limite.</p>'
       + '<label class="evs-case"><input type="checkbox" name="publie"' + (e.publie ? ' checked' : '') + '> Publié : visible par les usagers dans leur case « Événements »</label>'
       + '<p class="evs-erreur" id="evs-erreur" role="alert"></p>'
       + '<div class="evs-acts"><button type="submit" class="evs-btn-pri">' + (nouveau ? 'Créer l\'événement' : 'Enregistrer') + '</button>'
       +   (!nouveau && !e.annule ? '<button type="button" class="evs-btn-ko" id="evs-annuler">Annuler l\'événement</button>' : '')
       +   (!nouveau && e.annule ? '<button type="button" class="evs-btn" id="evs-retablir">Rétablir l\'événement</button>' : '')
       + '</div></form>'
-    : '<div class="evs-resume"><h3>' + _evtEsc(e.titre) + '</h3><p>' + _evtEsc(_evtQuand(e)) + (e.lieu ? ' · ' + _evtEsc(e.lieu) : '') + '</p>'
+    : '<div class="evs-resume"><h3>' + _evtEsc(e.titre) + '</h3><p>' + e.creneaux.map(function (c) { return _evtEsc(_evtCreneauTxt(c)); }).join('<br>') + (e.lieu ? '<br>' + _evtEsc(e.lieu) : '') + '</p>'
       + (e.description ? '<p>' + _evtEsc(e.description).replace(/\n/g, '<br>') + '</p>' : '') + '</div>';
   zone.innerHTML = formulaire + (nouveau ? '' : '<div id="evs-inscrits"><p class="evs-note">Chargement des inscrits…</p></div>');
 
   var form = document.getElementById('evs-form');
-  if (form) form.addEventListener('submit', async function (ev) {
-    ev.preventDefault();
-    var f = form.elements, err = document.getElementById('evs-erreur');
-    var debut = _evtVersIso(f.jour.value, f.debut.value), fin = f.fin.value ? _evtVersIso(f.jour.value, f.fin.value) : null;
-    if (!f.titre.value.trim() || !debut) { err.textContent = 'Indiquez au moins le titre, la date et l\'heure de début.'; return; }
-    if (fin && fin < debut) { err.textContent = 'L\'heure de fin est avant l\'heure de début.'; return; }
-    var ligne = { titre: f.titre.value.trim(), description: f.description.value.trim(), lieu: f.lieu.value.trim(), debut: debut, fin: fin,
-      places: f.places.value ? Number(f.places.value) : null, accompagnants_max: Number(f.acc.value || 0), date_limite: f.limite.value || null,
-      publie: f.publie.checked, updated_at: new Date().toISOString() };
-    var r = nouveau ? await supabaseClient.from('evenements').insert(ligne).select('id').single()
-                    : await supabaseClient.from('evenements').update(ligne).eq('id', e.id).select('id').single();
-    if (r.error) { err.textContent = 'Non enregistré : ' + r.error.message; return; }
-    _evtOuvert = r.data.id;
-    _evtRenderListe(corps);
-  });
+  if (form) {
+    var listeCr = document.getElementById('evs-cr-liste'), mode = document.getElementById('evs-mode');
+    var renumeroter = function () {
+      var lignes = listeCr.querySelectorAll('.evs-cr');
+      lignes.forEach(function (l, i) { l.querySelector('.evs-cr-num').textContent = i + 1; l.querySelector('.evs-cr-suppr').setAttribute('aria-label', 'Retirer le créneau ' + (i + 1)); l.querySelector('.evs-cr-suppr').disabled = lignes.length === 1; });
+      mode.hidden = lignes.length < 2;
+    };
+    var brancherSuppr = function (l) {
+      l.querySelector('.evs-cr-suppr').addEventListener('click', function () {
+        if (l.dataset.cid && !confirm('Retirer ce créneau ? Les personnes inscrites à ce créneau seront retirées de l\'événement à l\'enregistrement.')) return;
+        l.remove(); renumeroter();
+      });
+    };
+    listeCr.querySelectorAll('.evs-cr').forEach(brancherSuppr);
+    document.getElementById('evs-cr-ajout').addEventListener('click', function () {
+      // Nouveau créneau : même jour et mêmes places que le dernier, une heure plus tard
+      var der = listeCr.querySelector('.evs-cr:last-child');
+      var tmp = document.createElement('div');
+      tmp.innerHTML = _evtLigneCreneau({ places: der && der.querySelector('.cr-places').value ? Number(der.querySelector('.cr-places').value) : 10 }, 0);
+      var l = tmp.firstChild;
+      if (der) {
+        l.querySelector('.cr-jour').value = der.querySelector('.cr-jour').value;
+        var h = der.querySelector('.cr-fin').value || der.querySelector('.cr-debut').value;
+        if (h) { l.querySelector('.cr-debut').value = h; }
+      }
+      listeCr.appendChild(l); brancherSuppr(l); renumeroter();
+      l.querySelector('.cr-jour').focus();
+    });
+    renumeroter();
+
+    form.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var f = form.elements, err = document.getElementById('evs-erreur');
+      if (!f.titre.value.trim()) { err.textContent = 'Indiquez le titre de l\'événement.'; return; }
+      var crs = [];
+      var lignes = listeCr.querySelectorAll('.evs-cr');
+      for (var i = 0; i < lignes.length; i++) {
+        var l = lignes[i], jour = l.querySelector('.cr-jour').value, hd = l.querySelector('.cr-debut').value, hf = l.querySelector('.cr-fin').value, pl = l.querySelector('.cr-places').value;
+        if (!jour || !hd) { err.textContent = 'Créneau ' + (i + 1) + ' : indiquez la date et l\'heure de début.'; return; }
+        var d = _evtVersIso(jour, hd), fi = hf ? _evtVersIso(jour, hf) : null;
+        if (fi && fi < d) { err.textContent = 'Créneau ' + (i + 1) + ' : l\'heure de fin est avant l\'heure de début.'; return; }
+        crs.push({ id: l.dataset.cid || null, debut: d, fin: fi, places: pl ? Number(pl) : null });
+      }
+      crs.sort(function (a, b) { return a.debut < b.debut ? -1 : 1; });
+      var plusieurs = crs.length > 1 && (form.querySelector('input[name=mode]:checked') || {}).value === 'plusieurs';
+      // L'événement garde la date du premier créneau et la fin du dernier (tri et affichage)
+      var ligne = { titre: f.titre.value.trim(), description: f.description.value.trim(), lieu: f.lieu.value.trim(),
+        debut: crs[0].debut, fin: crs.reduce(function (m, c) { var x = c.fin || c.debut; return x > m ? x : m; }, crs[0].fin || crs[0].debut),
+        places: null, plusieurs_creneaux: plusieurs, accompagnants_max: Number(f.acc.value || 0), date_limite: f.limite.value || null,
+        publie: f.publie.checked, updated_at: new Date().toISOString() };
+      var r = nouveau ? await supabaseClient.from('evenements').insert(ligne).select('id').single()
+                      : await supabaseClient.from('evenements').update(ligne).eq('id', e.id).select('id').single();
+      if (r.error) { err.textContent = 'Non enregistré : ' + r.error.message; return; }
+      var id = r.data.id;
+      // Créneaux : retirés, modifiés, ajoutés
+      var gardes = crs.filter(function (c) { return c.id; }).map(function (c) { return c.id; });
+      var retires = (e.creneaux || []).filter(function (c) { return c.id && gardes.indexOf(c.id) < 0; }).map(function (c) { return c.id; });
+      var ops = [];
+      if (retires.length) ops.push(supabaseClient.from('evenement_creneaux').delete().in('id', retires));
+      crs.forEach(function (c) {
+        var v = { debut: c.debut, fin: c.fin, places: c.places };
+        ops.push(c.id ? supabaseClient.from('evenement_creneaux').update(v).eq('id', c.id) : supabaseClient.from('evenement_creneaux').insert(Object.assign({ evenement_id: id }, v)));
+      });
+      var res = await Promise.all(ops);
+      var ko = res.find(function (x) { return x.error; });
+      if (ko) { err.textContent = 'Événement enregistré, mais un créneau ne l\'a pas été : ' + ko.error.message; return; }
+      _evtOuvert = id;
+      _evtRenderListe(corps);
+    });
+  }
   var bAnn = document.getElementById('evs-annuler'), bRet = document.getElementById('evs-retablir');
   if (bAnn) bAnn.addEventListener('click', async function () {
     if (!confirm('Annuler « ' + e.titre + ' » ? Les usagers verront « Événement annulé » dans leur espace. Pensez à prévenir les inscrits.')) return;
@@ -138,14 +222,14 @@ async function _evtRenderFiche(corps, e) {
   if (!nouveau) _evtRenderInscrits(corps, e);
 }
 
+// Inscrits : un bloc par créneau (inscrits, puis liste d'attente) ; export avec la colonne « Créneau »
 async function _evtRenderInscrits(corps, e) {
   var zone = document.getElementById('evs-inscrits');
-  var r = await supabaseClient.from('evenement_inscriptions').select('id, statut, accompagnants, created_at, inscriptions(nom, prenom, mail, telephone)')
+  var r = await supabaseClient.from('evenement_inscriptions').select('id, statut, accompagnants, created_at, creneau_id, inscriptions(nom, prenom, mail, telephone)')
     .eq('evenement_id', e.id).order('created_at');
   if (r.error) { zone.innerHTML = '<p class="evs-note">Inscrits indisponibles : ' + _evtEsc(r.error.message) + '</p>'; return; }
   var rows = r.data || [], resp = _evtResp();
-  var inscrits = rows.filter(function (x) { return x.statut === 'inscrit'; }), attente = rows.filter(function (x) { return x.statut === 'attente'; });
-  var pers = inscrits.reduce(function (s, x) { return s + 1 + x.accompagnants; }, 0);
+  var crs = e.creneaux || [];
   var tableau = function (liste, rang) {
     return '<table class="evs-table"><thead><tr>' + (rang ? '<th>Rang</th>' : '') + '<th>Nom</th><th>Accomp.</th><th>Téléphone</th><th>E-mail</th><th>Le</th>' + (resp ? '<th></th>' : '') + '</tr></thead><tbody>'
       + liste.map(function (x, i) {
@@ -155,13 +239,22 @@ async function _evtRenderInscrits(corps, e) {
           + (resp ? '<td><button type="button" class="evs-retirer" data-id="' + x.id + '" aria-label="Retirer ' + _evtEsc(u.prenom || '') + ' ' + _evtEsc(u.nom || '') + '">Retirer</button></td>' : '') + '</tr>';
       }).join('') + '</tbody></table>';
   };
-  zone.innerHTML = '<div class="evs-insc-tete"><h3>Inscrits · ' + pers + (e.places ? ' / ' + e.places : '') + ' place' + (pers > 1 ? 's' : '') + '</h3>'
-    + (rows.length ? '<button type="button" class="evs-btn" id="evs-export">⬇ Exporter la liste (Excel)</button>' : '') + '</div>'
-    + (inscrits.length ? tableau(inscrits, false) : '<p class="evs-note">Personne d\'inscrit pour le moment.</p>')
-    + (attente.length ? '<h3>Liste d\'attente · ' + attente.length + '</h3>' + tableau(attente, true) : '');
+  var parCreneau = crs.map(function (c) {
+    var lr = rows.filter(function (x) { return x.creneau_id === c.id; });
+    var ins = lr.filter(function (x) { return x.statut === 'inscrit'; }), att = lr.filter(function (x) { return x.statut === 'attente'; });
+    return { c: c, ins: ins, att: att, pers: ins.reduce(function (s, x) { return s + 1 + x.accompagnants; }, 0) };
+  });
+  zone.innerHTML = '<div class="evs-insc-tete"><h3>Inscrits</h3>'
+    + (rows.some(function (x) { return x.statut !== 'annule'; }) ? '<button type="button" class="evs-btn" id="evs-export">⬇ Exporter la liste (Excel)</button>' : '') + '</div>'
+    + parCreneau.map(function (p) {
+        return '<section class="evs-cr-bloc"><h4>' + (crs.length > 1 ? 'Créneau ' + (crs.indexOf(p.c) + 1) + ' · ' : '') + _evtEsc(_evtCreneauTxt(p.c))
+          + ' <span class="evs-chip ' + (p.c.places != null && p.pers >= p.c.places ? 'ko' : 'ok') + '">' + p.pers + (p.c.places != null ? ' / ' + p.c.places : '') + ' place' + ((p.c.places || p.pers) > 1 ? 's' : '') + '</span></h4>'
+          + (p.ins.length ? tableau(p.ins, false) : '<p class="evs-note">Personne d\'inscrit pour le moment.</p>')
+          + (p.att.length ? '<p class="evs-l">Liste d\'attente · ' + p.att.length + '</p>' + tableau(p.att, true) : '') + '</section>';
+      }).join('');
   zone.querySelectorAll('.evs-retirer').forEach(function (b) {
     b.addEventListener('click', async function () {
-      if (!confirm('Retirer cette personne de l\'événement ? Si elle était inscrite, la place passe à la liste d\'attente.')) return;
+      if (!confirm('Retirer cette personne ? Si elle était inscrite, la place passe à la liste d\'attente du créneau.')) return;
       b.disabled = true;
       var u = await supabaseClient.from('evenement_inscriptions').update({ statut: 'annule', updated_at: new Date().toISOString() }).eq('id', b.dataset.id);
       if (u.error) { b.disabled = false; alert('Non retiré : ' + u.error.message); return; }
@@ -171,10 +264,12 @@ async function _evtRenderInscrits(corps, e) {
   var bExp = document.getElementById('evs-export');
   if (bExp) bExp.addEventListener('click', function () {
     var cel = function (v) { var t = String(v == null ? '' : v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-    var lignes = ['Statut;Rang;Nom;Prénom;Accompagnants;Téléphone;E-mail;Inscrit le'];
-    inscrits.concat(attente).forEach(function (x) {
-      var u = x.inscriptions || {};
-      lignes.push([x.statut === 'inscrit' ? 'Inscrit' : 'Liste d\'attente', x.statut === 'attente' ? attente.indexOf(x) + 1 : '', u.nom, u.prenom, x.accompagnants, u.telephone, u.mail, new Date(x.created_at).toLocaleDateString('fr-FR')].map(cel).join(';'));
+    var lignes = ['Créneau;Statut;Rang;Nom;Prénom;Accompagnants;Téléphone;E-mail;Inscrit le'];
+    parCreneau.forEach(function (p) {
+      p.ins.concat(p.att).forEach(function (x) {
+        var u = x.inscriptions || {};
+        lignes.push([_evtCreneauTxt(p.c), x.statut === 'inscrit' ? 'Inscrit' : 'Liste d\'attente', x.statut === 'attente' ? p.att.indexOf(x) + 1 : '', u.nom, u.prenom, x.accompagnants, u.telephone, u.mail, new Date(x.created_at).toLocaleDateString('fr-FR')].map(cel).join(';'));
+      });
     });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + lignes.join('\r\n')], { type: 'text/csv;charset=utf-8' }));

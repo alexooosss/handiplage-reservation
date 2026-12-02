@@ -25,6 +25,7 @@ Liste de demandes du CCAS, cadrée question par question (18 questions). Ordre d
 - **Règlement de fonctionnement** : PDF déposé par un responsable (« Remplacer le règlement »), lien sur la case d'acceptation des deux formulaires et dans la case **Infos** ; l'année suit la saison.
 - **Liens utiles** (case Infos), liste modifiable par les responsables ; premier lien : page d'accueil de **Meduseo**.
 - **Événements** (6e case) : un responsable crée l'événement (titre, date et heure, lieu, description, places, date limite). L'usager s'inscrit directement (avec accompagnants) ; **liste d'attente** si complet, avec prévenance automatique si une place se libère. Les responsables voient et exportent les inscrits.
+  - **Créneaux** (ajout du 2 décembre) : un événement peut avoir plusieurs créneaux (date, heures, places, liste d'attente propres). Le responsable choisit pour chaque événement « un seul créneau par personne » ou « plusieurs créneaux possibles ». Côté usager : aperçus repliés (date, titre, une pastille), détail au clic, inscription et désinscription confirmées par un récapitulatif.
 
 ## 5. Comptes
 
