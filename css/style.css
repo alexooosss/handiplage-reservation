@@ -4899,3 +4899,8 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
   .logo-img.logo-mot { height: 18px; }
 }
 .evs-mise[hidden], .evs-vide[hidden] { display: none; }
+/* Espacement entre les blocs de l'onglet Événements (Règlement, Liens utiles, liste et fiche) */
+#evs-corps { display: grid; gap: 16px; }
+.evs-carte { gap: 10px; }
+.evs-carte > .evs-erreur:empty { display: none; }
+.evs-lien + .evs-lien { margin-top: 2px; }
