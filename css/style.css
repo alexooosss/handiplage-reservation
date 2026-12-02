@@ -4917,3 +4917,4 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 .evs-mode .evs-note { display: inline; }
 .evs-cr-bloc { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
 .evs-cr-bloc h4 { margin: 0; font-size: 14.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#lien-choix[hidden] { display: none !important; }

@@ -10,6 +10,7 @@
 //   « absences » (3e absence sans prévenir du mois : réservations à venir annulées, l'usager peut répondre).
 //   action « absences_levee » (responsable) : l'usager est prévenu qu'il peut de nouveau réserver.
 //   « evenement_place » (automatique) : une place s'est libérée, l'usager en liste d'attente est inscrit.
+//   Comptes de l'équipe (responsables) : « comptes_liste », « compte_inviter », « compte_role », « compte_retirer », « compte_reactiver ».
 // L'adresse et le nom d'envoi se règlent dans le Planning (Réglages › E-mails), table « reglages ».
 // Secrets à créer dans Supabase (Edge Functions › Secrets) : BREVO_API_KEY (clé API Brevo),
 // BREVO_SMTP_LOGIN et BREVO_SMTP_KEY (identifiant et clé SMTP Brevo, les mêmes que dans Authentication › SMTP).
@@ -341,6 +342,83 @@ async function cloreRenfort(admin: any, id: string) {
   return { success: true, envoyes }
 }
 
+/* ───────── Comptes de l'équipe administrative ───────── */
+// Deux sortes de comptes : responsable (Planning + Réservations + mailing) et compte commun (Réservations seulement).
+// Un compte retiré est bloqué à la connexion (rôle « retire ») et peut être réactivé.
+// deno-lint-ignore no-explicit-any
+async function tousLesComptes(admin: any) {
+  // deno-lint-ignore no-explicit-any
+  const tous: any[] = []
+  for (let page = 1; page < 20; page++) {
+    const { data } = await admin.auth.admin.listUsers({ page, perPage: 1000 })
+    const lot = data?.users ?? []
+    tous.push(...lot)
+    if (lot.length < 1000) break
+  }
+  return tous
+}
+// deno-lint-ignore no-explicit-any
+const estResponsable = (u: any) => u.app_metadata?.role === 'staff' && !!u.app_metadata?.responsable
+// deno-lint-ignore no-explicit-any
+async function comptesListe(admin: any) {
+  const comptes = (await tousLesComptes(admin)).filter((u) => ['staff', 'retire'].includes(u.app_metadata?.role))
+    .map((u) => ({ id: u.id, email: u.email, prenom: u.user_metadata?.prenom ?? '', nom: u.user_metadata?.nom ?? '',
+      sorte: u.app_metadata?.role === 'retire' ? 'retire' : estResponsable(u) ? 'responsable' : 'commun',
+      derniere_connexion: u.last_sign_in_at ?? null, invitation_acceptee: !!u.email_confirmed_at || !!u.last_sign_in_at, cree_le: u.created_at }))
+  comptes.sort((a, b) => ({ responsable: 0, commun: 1, retire: 2 } as Record<string, number>)[a.sorte] - ({ responsable: 0, commun: 1, retire: 2 } as Record<string, number>)[b.sorte] || String(a.email).localeCompare(String(b.email)))
+  return { success: true, comptes }
+}
+// deno-lint-ignore no-explicit-any
+async function compteInviter(admin: any, site: string, email: string, prenom: string, nom: string, sorte: string) {
+  const mail = String(email || '').trim().toLowerCase()
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return { error: 'Adresse e-mail invalide' }
+  if (!['responsable', 'commun'].includes(sorte)) return { error: 'Choisissez « Responsable » ou « Compte commun »' }
+  const meta = { role: 'staff', responsable: sorte === 'responsable' }
+  const existant = (await tousLesComptes(admin)).find((u) => (u.email || '').toLowerCase() === mail)
+  if (existant) {
+    const role = existant.app_metadata?.role
+    if (role && !['staff', 'retire'].includes(role)) return { error: 'Cette adresse est déjà celle d’un compte usager, handiplagiste ou recrue : utilisez une autre adresse' }
+    await admin.auth.admin.updateUserById(existant.id, { app_metadata: meta, ban_duration: 'none' })
+    return { success: true, etat: 'compte existant : accès mis à jour' }
+  }
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(mail, { data: { prenom: String(prenom || '').trim(), nom: String(nom || '').trim() }, redirectTo: site + '/login.html' })
+  if (error || !data?.user) return { error: 'Invitation impossible : ' + (error?.message ?? 'erreur inconnue') }
+  await admin.auth.admin.updateUserById(data.user.id, { app_metadata: meta })
+  return { success: true, etat: 'invitation envoyée' }
+}
+// Garde-fou : il reste toujours au moins un responsable actif
+// deno-lint-ignore no-explicit-any
+async function autresResponsables(admin: any, sauf: string) {
+  return (await tousLesComptes(admin)).filter((u) => u.id !== sauf && estResponsable(u)).length
+}
+// deno-lint-ignore no-explicit-any
+async function compteRole(admin: any, moi: string, id: string, sorte: string) {
+  if (!['responsable', 'commun'].includes(sorte)) return { error: 'Rôle inconnu' }
+  const { data } = await admin.auth.admin.getUserById(id)
+  if (!data?.user || data.user.app_metadata?.role !== 'staff') return { error: 'Compte introuvable' }
+  if (sorte === 'commun' && estResponsable(data.user) && !(await autresResponsables(admin, id))) return { error: 'Il doit rester au moins un responsable' }
+  if (sorte === 'commun' && id === moi) return { error: 'Vous ne pouvez pas retirer vos propres droits de responsable : demandez-le à un autre responsable' }
+  await admin.auth.admin.updateUserById(id, { app_metadata: { role: 'staff', responsable: sorte === 'responsable' } })
+  return { success: true }
+}
+// deno-lint-ignore no-explicit-any
+async function compteRetirer(admin: any, moi: string, id: string) {
+  if (id === moi) return { error: 'Vous ne pouvez pas retirer votre propre accès' }
+  const { data } = await admin.auth.admin.getUserById(id)
+  if (!data?.user || data.user.app_metadata?.role !== 'staff') return { error: 'Compte introuvable' }
+  if (estResponsable(data.user) && !(await autresResponsables(admin, id))) return { error: 'Il doit rester au moins un responsable' }
+  // Bloqué à la connexion (environ 100 ans) et sans rôle d'équipe ; ses sessions en cours expirent sous une heure
+  await admin.auth.admin.updateUserById(id, { app_metadata: { role: 'retire', responsable: false, ancien_responsable: estResponsable(data.user) }, ban_duration: '876000h' })
+  return { success: true }
+}
+// deno-lint-ignore no-explicit-any
+async function compteReactiver(admin: any, id: string) {
+  const { data } = await admin.auth.admin.getUserById(id)
+  if (!data?.user || data.user.app_metadata?.role !== 'retire') return { error: 'Compte introuvable' }
+  await admin.auth.admin.updateUserById(id, { app_metadata: { role: 'staff', responsable: !!data.user.app_metadata?.ancien_responsable }, ban_duration: 'none' })
+  return { success: true }
+}
+
 /* ───────── Espace de test ───────── */
 // Comptes handiplagistes de test : adresse de base + « +test1 », « +test2 »… (tout arrive dans la même boîte).
 // Marqués « test » : ils n'ouvrent que le Planning de test.
@@ -414,7 +492,7 @@ Deno.serve(async (req) => {
   if (!user || user.app_metadata?.role !== 'staff' || !user.app_metadata?.responsable) return json({ error: 'Réservé aux responsables' }, 403)
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
 
-  let corps: { action?: string; ids?: string[]; saison?: number; id?: string; base?: string; personnes?: { prenom: string; nom: string; pkey: string }[]; comptes?: boolean }
+  let corps: { action?: string; ids?: string[]; saison?: number; id?: string; base?: string; personnes?: { prenom: string; nom: string; pkey: string }[]; comptes?: boolean; email?: string; prenom?: string; nom?: string; sorte?: string }
   try { corps = await req.json() } catch { return json({ error: 'Requête invalide' }, 400) }
 
   try {
@@ -431,6 +509,11 @@ Deno.serve(async (req) => {
     if (corps.action === 'renfort_clos' && corps.id) return json(await cloreRenfort(admin, corps.id))
     if (corps.action === 'comptes_test') return json(await creerComptesTest(admin, corps.base ?? '', corps.personnes ?? []))
     if (corps.action === 'nettoyer_test') return json(await nettoyerTest(admin, !!corps.comptes))
+    if (corps.action === 'comptes_liste') return json(await comptesListe(admin))
+    if (corps.action === 'compte_inviter') return json(await compteInviter(admin, site, corps.email ?? '', corps.prenom ?? '', corps.nom ?? '', corps.sorte ?? ''))
+    if (corps.action === 'compte_role' && corps.id) return json(await compteRole(admin, user.id, corps.id, corps.sorte ?? ''))
+    if (corps.action === 'compte_retirer' && corps.id) return json(await compteRetirer(admin, user.id, corps.id))
+    if (corps.action === 'compte_reactiver' && corps.id) return json(await compteReactiver(admin, corps.id))
 
     if (corps.action === 'relancer_anciens') {
       const saison = Number(corps.saison)

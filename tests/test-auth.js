@@ -40,7 +40,8 @@ assert.strictEqual(getUserRole(noUser), null, 'getUserRole retourne null si user
 // 6. Page d'arrivée après connexion, selon le rôle (fusion Réservation + Planning)
 const sess = (meta) => ({ user: { app_metadata: meta } });
 assert.strictEqual(pageApresConnexion(sess({ role: 'staff', responsable: true })), 'choix.html', 'responsable administratif → écran de choix');
-assert.strictEqual(pageApresConnexion(sess({ role: 'staff', responsable: false })), 'choix.html', 'administratif plage → écran de choix');
+assert.strictEqual(pageApresConnexion(sess({ role: 'staff', responsable: false })), 'index.html', "compte commun de l'équipe → Réservations directement");
+assert.strictEqual(pageApresConnexion(sess({ role: 'retire' })), null, 'compte retiré → aucune page');
 assert.ok(pageApresConnexion(sess({ role: 'agent', pkey: 'marie|dupont' })).endsWith('/Planning-Handiplage/'), 'handiplagiste → planning');
 assert.strictEqual(pageApresConnexion(sess({ role: 'user' })), 'usager.html', 'usager → espace usager');
 assert.strictEqual(pageApresConnexion(sess({ role: 'recrue', recrue_id: 'x' })), 'recrutement.html', 'recrue → son dossier');

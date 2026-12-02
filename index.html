@@ -181,6 +181,8 @@
         // Administratif plage : ni l'un ni l'autre (la base vérifie aussi ces droits).
         window.HP_RESPONSABLE = estResponsable(session);
         if (window.HP_RESPONSABLE) document.getElementById('btn-plans-tab').hidden = false;
+        // Compte commun : pas de « Changer d'espace » (le Planning est réservé aux responsables)
+        if (!window.HP_RESPONSABLE) { var lc = document.getElementById('lien-choix'); if (lc) lc.hidden = true; }
         var mapEl = document.getElementById('beach-map');
         await chargerPlanDuJour();   // plan en service aujourd'hui (sinon plan de secours)
         renderMapStatic(mapEl);

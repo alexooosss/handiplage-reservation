@@ -102,6 +102,8 @@
     if (getUserRole(session) !== 'staff') { window.location.href = pageApresConnexion(session) || 'login.html'; return; }
 
     var responsable = estResponsable(session);
+    // Compte commun : Réservations seulement, pas d'écran de choix
+    if (!responsable) { window.location.replace('index.html'); return; }
     var planning = urlPlanning();
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
