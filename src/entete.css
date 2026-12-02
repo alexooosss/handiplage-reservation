@@ -89,3 +89,14 @@
   .agent-shell .page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .agent-shell .toast, .agent-shell .conflict-bar { bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
+
+/* Téléphone : respiration entre les blocs, pastille de test au-dessus de la barre d'onglets */
+@media (max-width: 860px) {
+  .agent-space .sec-planning, .agent-space .sec-events, .agent-space .sec-past { flex-direction: column; gap: 14px; }
+  .agent-space[data-tab="planning"] .sec-planning,
+  .agent-space[data-tab="events"] .sec-events,
+  .agent-space[data-tab="past"] .sec-past { display: flex; }
+  .agent-space .sec > .panel { margin: 0; }
+  .agent-space .panel-head { flex-wrap: wrap; row-gap: 10px; }
+  .bandeau-test { bottom: calc(82px + env(safe-area-inset-bottom)); right: 10px; padding: 6px 10px; }
+}
