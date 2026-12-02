@@ -3,7 +3,6 @@ import { X, Sun, Moon, Check } from "lucide-react";
 import { Avatar } from "../ui.jsx";
 
 export default function Profile({ session, profile, setProfile, changePassword, onClose }) {
-  const [email, setEmail] = useState(profile.email || "");
   const [photo, setPhoto] = useState(profile.photo || "");
   const [pw, setPw] = useState({ cur: "", next: "", conf: "" });
   const [msg, setMsg] = useState(null);
@@ -22,9 +21,8 @@ export default function Profile({ session, profile, setProfile, changePassword, 
         <div className="panel-head"><h2>Mon profil</h2><div className="right"><button className="icon-btn" aria-label="Fermer" onClick={onClose}><X size={18} /></button></div></div>
         <div className="panel-body">
           <div className="insp-who"><Avatar a={{ id: session.id, name: session.name, first: session.name.split(" ")[0], last: session.name.split(" ")[1] || "" }} size={52} photo={photo} /><div><h3>{session.name}</h3><p>{{ admin: "Responsable administratif", lecture: "Administratif plage", agent: "Handiplagiste" }[session.mode] || ""} · {session.email}</p></div></div>
-          <label className="field"><span className="field-label">E-mail</span><input className="input" type="email" value={email} placeholder="prenom.nom@exemple.fr" onChange={(e) => setEmail(e.target.value)} /><span className="hint">Adresse de contact affichée dans ce profil. La connexion se fait avec l’adresse du compte ({session.email}).</span></label>
           <label className="field"><span className="field-label">Photo (adresse d’une image, facultatif)</span><input className="input" value={photo} placeholder="https://…" onChange={(e) => setPhoto(e.target.value)} /></label>
-          <button className="btn btn-primary" onClick={() => { setProfile({ ...profile, email, photo }); setSaved(true); setTimeout(() => setSaved(false), 1800); }}>{saved ? <><Check size={16} />Enregistré</> : "Enregistrer le profil"}</button>
+          <button className="btn btn-primary" onClick={() => { setProfile({ ...profile, photo }); setSaved(true); setTimeout(() => setSaved(false), 1800); }}>{saved ? <><Check size={16} />Enregistré</> : "Enregistrer le profil"}</button>
 
           <span className="field-label">Apparence</span>
           <div className="seg wide" role="group" aria-label="Apparence">
