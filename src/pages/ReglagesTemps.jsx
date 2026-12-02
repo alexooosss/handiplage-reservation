@@ -14,10 +14,10 @@ export function TempsDeTravail({ regles, setRegles, say }) {
   return (
     <Panel title={<><Clock size={16} style={{ verticalAlign: -3 }} /> Temps de travail</>}>
       <p className="hint" style={{ marginTop: 0 }}>Au-delà de ces seuils, le Planning et la page Heures affichent une alerte orange. Rien n’est bloqué. Les heures sup sont les heures au-delà du contrat, semaine du lundi au dimanche.</p>
-      <Field label="Contrat (h par semaine)" hint="Valeur commune ; modifiable par personne dans Équipe.">
-        <Stepper value={regles.contrat} min={10} max={48} step={0.5} onChange={(v) => maj({ contrat: v })} format={(v) => fmtH(v)} label="Contrat hebdomadaire" />
-      </Field>
-      <div className="stack" style={{ gap: 12 }}>
+      <div className="reg-grille">
+        <Field label="Contrat (h par semaine)" hint="Valeur commune ; modifiable par personne dans Équipe.">
+          <Stepper value={regles.contrat} min={10} max={48} step={0.5} onChange={(v) => maj({ contrat: v })} format={(v) => fmtH(v)} label="Contrat hebdomadaire" />
+        </Field>
         {Object.entries(SEUILS_INFO).map(([k, info]) => {
           const [min, max, step] = BORNES[k];
           return (
@@ -49,18 +49,25 @@ export function TypesAbsence({ regles, setRegles, say }) {
   return (
     <Panel title={<><Tags size={16} style={{ verticalAlign: -3 }} /> Types d’absence</>}>
       <p className="hint" style={{ marginTop: 0 }}>Chaque type a sa colonne dans le décompte pour la paie. « Compte des heures » : la journée compte comme travaillée (ex. formation). Liste à faire valider par le service RH.</p>
-      <div className="abs-liste">
-        {regles.absences.map((x) => (
-          <div key={x.code} className={`abs-ligne${x.actif === false ? " inactif" : ""}`}>
-            <Shift t={x.code} size="sm" />
-            <input className="input" aria-label={`Libellé du type ${x.code}`} defaultValue={x.label} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== x.label && modifier(x.code, { label: e.target.value.trim() })} />
-            <label className="abs-case"><input type="checkbox" checked={!!x.compte} disabled={x.fixe} onChange={(e) => modifier(x.code, { compte: e.target.checked })} />compte des heures</label>
-            {x.compte && <Stepper value={Number(x.heures) || 0} min={0} max={12} step={0.5} onChange={(v) => modifier(x.code, { heures: v })} format={(v) => fmtH(v)} label={`Heures comptées pour ${x.label}`} />}
-            {x.fixe
-              ? <span className="muted small"><Lock size={11} /> utilisé par la génération</span>
-              : <label className="abs-case"><input type="checkbox" checked={x.actif !== false} onChange={(e) => modifier(x.code, { actif: e.target.checked })} />proposé dans les menus</label>}
-          </div>
-        ))}
+      <div className="abs-table-wrap">
+        <table className="abs-table">
+          <thead><tr><th>Code</th><th>Libellé</th><th>Compte des heures</th><th>Proposé dans les menus</th></tr></thead>
+          <tbody>
+            {regles.absences.map((x) => (
+              <tr key={x.code} className={x.actif === false ? "inactif" : undefined}>
+                <td><Shift t={x.code} size="sm" /></td>
+                <td><input className="input" aria-label={`Libellé du type ${x.code}`} defaultValue={x.label} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== x.label && modifier(x.code, { label: e.target.value.trim() })} /></td>
+                <td><span className="abs-heures">
+                  <input type="checkbox" aria-label={`${x.label} compte des heures`} checked={!!x.compte} disabled={x.fixe} onChange={(e) => modifier(x.code, { compte: e.target.checked })} />
+                  {x.compte && <Stepper value={Number(x.heures) || 0} min={0} max={12} step={0.5} onChange={(v) => modifier(x.code, { heures: v })} format={(v) => fmtH(v)} label={`Heures comptées pour ${x.label}`} />}
+                </span></td>
+                <td>{x.fixe
+                  ? <span className="muted small"><Lock size={11} /> utilisé par la génération</span>
+                  : <input type="checkbox" aria-label={`${x.label} proposé dans les menus`} checked={x.actif !== false} onChange={(e) => modifier(x.code, { actif: e.target.checked })} />}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       <div className="abs-ajout">
         <span className="field-label">Ajouter un type</span>

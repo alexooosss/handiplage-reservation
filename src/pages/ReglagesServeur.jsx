@@ -6,7 +6,7 @@ import { Panel, Field } from "../ui.jsx";
 const erreurFonction = async (error, data) => (error ? (await error.context?.json?.().catch(() => null))?.error || error.message : data?.error);
 
 /* Réglages enregistrés dans la base (table « reglages ») : adresse d'envoi des e-mails, durées de conservation */
-export function EmailsEtConservation({ say }) {
+export function EmailsEtConservation({ say, partie = "tout" }) {
   const [r, setR] = useState(null);
   const [erreur, setErreur] = useState(false);
   const [test, setTest] = useState(false);
@@ -39,15 +39,15 @@ export function EmailsEtConservation({ say }) {
   if (!r) return null;
   return (
     <>
-      <Panel title={<><Mail size={16} style={{ verticalAlign: -3 }} /> E-mails</>}>
+      {partie !== "conservation" && <Panel title={<><Mail size={16} style={{ verticalAlign: -3 }} /> E-mails</>}>
         <p className="hint" style={{ marginTop: 0 }}>Adresse qui envoie les e-mails automatiques (anciens, rappels, changements de planning). Elle doit être validée dans Brevo. Pour passer à l’adresse officielle du CCAS, il suffit de la changer ici.</p>
         <Field label="Adresse d’envoi"><input className="input" type="email" defaultValue={r.expediteur_email} placeholder="ex. handiplage@ccas-antibes.fr" onBlur={(e) => e.target.value.trim() !== r.expediteur_email && enregistrer({ expediteur_email: e.target.value.trim() })} /></Field>
         <Field label="Nom affiché"><input className="input" defaultValue={r.expediteur_nom} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== r.expediteur_nom && enregistrer({ expediteur_nom: e.target.value.trim() })} /></Field>
         <button className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} disabled={test || !r.expediteur_email} onClick={envoyerTest}>{test ? <Loader2 size={15} className="spin" /> : <Send size={15} />}M’envoyer un e-mail de test</button>
         <p className="hint" style={{ marginBottom: 0 }}>Le 1er de chaque mois, un bilan part automatiquement aux responsables. Il garde aussi actives les clés Brevo, qui sont désactivées après 90 jours sans utilisation.</p>
         <button className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} disabled={test || !r.expediteur_email} onClick={envoyerBilan}>{test ? <Loader2 size={15} className="spin" /> : <Send size={15} />}Envoyer le bilan maintenant</button>
-      </Panel>
-      <Panel title={<><ShieldCheck size={16} style={{ verticalAlign: -3 }} /> Conservation des données</>}>
+      </Panel>}
+      {partie !== "emails" && <Panel title={<><ShieldCheck size={16} style={{ verticalAlign: -3 }} /> Conservation des données</>}>
         <p className="hint" style={{ marginTop: 0 }}>Suppressions automatiques, chaque nuit. Durées à confirmer avec le délégué à la protection des données (DPO) du CCAS.</p>
         <Field label="Pièces des dossiers de recrutement" hint="Supprimées ce nombre de mois après la validation du dossier (rappel par e-mail aux responsables une semaine avant). La fiche reste.">
           <select className="select" value={r.conservation_pieces_mois} onChange={(e) => enregistrer({ conservation_pieces_mois: Number(e.target.value) })} style={{ maxWidth: 200 }}>
@@ -59,7 +59,7 @@ export function EmailsEtConservation({ say }) {
             {[1, 2, 3, 4, 5].map((a) => <option key={a} value={a}>{a} an{a > 1 ? "s" : ""}</option>)}
           </select>
         </Field>
-      </Panel>
+      </Panel>}
     </>
   );
 }

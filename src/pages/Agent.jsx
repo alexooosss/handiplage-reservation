@@ -260,7 +260,7 @@ function SignalerAbsence({ nom, today, mes, signaler, retirer }) {
   const enCours = mes.filter((s) => s.statut === "nouveau" || (s.statut === "refuse" && (s.au || s.du) >= today)).slice(0, 4);
   const jours = (s) => s.du === s.au || !s.au ? shortDay(parseDate(s.du)) : `${shortDay(parseDate(s.du))} → ${shortDay(parseDate(s.au))}`;
   if (!ouvert) return (
-    <div className="abs-ligne">
+    <div className="abs-rapide">
       <button className="btn btn-ghost btn-sm" onClick={() => setOuvert(true)}><UserX size={15} />Je ne pourrai pas venir</button>
       {enCours.map((s) => {
         const [ton, txt] = STATUT[s.statut] || ["neutral", s.statut];

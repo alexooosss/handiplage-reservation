@@ -442,6 +442,15 @@ function Tenues({ recrues }) {
   );
 }
 
+/* Réglages du recrutement, aussi affichés dans la page Réglages (onglet Recrutement) */
+export function ReglagesRecrutement({ say }) {
+  const [config, setConfig] = useState(null);
+  const charger = useCallback(() => supabase.from("recrutement_config").select("*").eq("id", 1).maybeSingle().then(({ data }) => setConfig(data || {})), []);
+  useEffect(() => { charger(); }, [charger]);
+  if (!config) return <div className="panel empty-state"><Loader2 size={24} className="spin" /><p>Chargement…</p></div>;
+  return <Reglages config={config} say={say} apres={charger} />;
+}
+
 /* ---------- Réglages de la saison ---------- */
 function Reglages({ config, say, apres }) {
   const [c, setC] = useState({ ...config });
@@ -459,7 +468,7 @@ function Reglages({ config, say, apres }) {
     apres(); say("Réglages enregistrés : les recrues les voient dans leur dossier.");
   };
   return (
-    <Panel title="Réglages de la saison">
+    <Panel title="Dossiers des recrues : dates et coordonnées">
       <div className="stack" style={{ gap: 14, maxWidth: 640 }}>
         <div className="split">{champ("limite_tenue", "Date limite pour les tailles de tenue", "date")}{champ("limite_documents", "Date limite pour les documents", "date")}</div>
         <div className="split">{champ("telephone_service", "Téléphone du service")}{champ("email_service", "E-mail du service", "email")}</div>
