@@ -197,7 +197,9 @@
     z.style.height = Math.round(w * HAUTEURS[appareil] * k + bord) + 'px';
   }
   // Aperçu en grand (fenêtre par-dessus la page), même choix d'appareil
-  function ouvrirGrand() {
+  // m : message déjà envoyé (historique) ; sans m, le message en cours d'écriture
+  function ouvrirGrand(m) {
+    if (m && m.type === undefined) m = null; // appelé par un clic : pas de message transmis
     var d = $('ml-grand');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'ml-grand'; d.className = 'ml-grand'; d.setAttribute('aria-labelledby', 'ml-grand-titre');
@@ -211,7 +213,8 @@
       window.addEventListener('resize', function () { if (d.open) ajusterGrand(); });
     }
     d.querySelector('input[value="' + appareil + '"]').checked = true;
-    $('ml-grand-cadre').srcdoc = apercuHtml();
+    $('ml-grand-titre').textContent = m ? 'Message envoyé : ' + m.sujet : 'Aperçu du message';
+    $('ml-grand-cadre').srcdoc = apercuHtml(m);
     d.showModal(); ajusterGrand();
   }
   function ajusterGrand() {
@@ -240,15 +243,16 @@
     if (!($('ml-editeur').textContent || '').trim() && !$('ml-editeur').querySelector('img')) { etat('Écrivez le message.'); $('ml-editeur').focus(); return false; }
     return true;
   }
-  function apercuHtml() {
+  function apercuHtml(m) {
+    m = m || { sujet: $('ml-sujet').value, corps: $('ml-editeur').innerHTML, type: brouillon.type, pj: brouillon.pj };
     var prenom = (session.user.user_metadata && session.user.user_metadata.prenom) || 'Marie';
-    var html = $('ml-editeur').innerHTML.replace(/\{\s*pr[ée]nom\s*\}/gi, esc(prenom));
+    var html = String(m.corps || '').replace(/\{\s*pr[ée]nom\s*\}/gi, esc(prenom));
     return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#f3f6fa;font-family:Arial,sans-serif;color:#1f2a3d}'
       + 'body{padding:0 14px}body>*{max-width:600px;box-sizing:border-box}.c{background:#fff;border-radius:12px;margin:14px auto;padding:20px;font-size:16px;line-height:1.55}img{max-width:100%;height:auto;border-radius:8px}h2{font-size:20px}a{color:#05559b}'
       + '.o{margin:14px auto 0;padding:0 4px;font-weight:bold}.p{margin:10px auto 20px;padding:0 8px;font-size:12.5px;color:#5b6576}</style></head><body>'
-      + '<p class="o">Objet : ' + esc($('ml-sujet').value.replace(/\{\s*pr[ée]nom\s*\}/gi, prenom)) + '</p>'
+      + '<p class="o">Objet : ' + esc(String(m.sujet || '').replace(/\{\s*pr[ée]nom\s*\}/gi, prenom)) + '</p>'
       + '<div class="c"><p style="margin:0 0 14px;color:#05559b;font-weight:bold;font-size:14px">Handiplage · CCAS d\'Antibes</p>' + html + '</div>'
-      + '<p class="p">' + (brouillon.type === 'information' ? 'Vous recevez cet e-mail car vous avez accepté de recevoir les informations du CCAS d\'Antibes. <u>Ne plus recevoir ces informations</u>.' : 'Message de service de la Handiplage (CCAS d\'Antibes).') + (brouillon.pj ? '<br>📎 ' + esc(brouillon.pj.nom) : '') + '</p></body></html>';
+      + '<p class="p">' + (m.type === 'information' ? 'Vous recevez cet e-mail car vous avez accepté de recevoir les informations du CCAS d\'Antibes. <u>Ne plus recevoir ces informations</u>.' : 'Message de service de la Handiplage (CCAS d\'Antibes).') + (m.pj ? '<br>📎 ' + esc(m.pj.nom) : '') + '</p></body></html>';
   }
 
   function filtres() {
@@ -356,6 +360,7 @@
         + '<p>' + e.nb_envoyes + ' / ' + e.nb_total + ' envoyés' + (e.nb_echecs ? ' · <span class="ml-ko">' + e.nb_echecs + ' échec' + (e.nb_echecs > 1 ? 's' : '') + '</span>' : '') + (e.nb_exclus ? ' · ' + e.nb_exclus + ' retirés (refus des informations)' : '') + '</p>'
         + '<div class="ml-actions-msg">'
         + (e.statut === 'programme' || e.statut === 'en_cours' ? '<button type="button" class="ml-bouton" data-annuler="' + e.id + '">Annuler l\'envoi</button>' : '')
+        + '<button type="button" class="ml-bouton" data-voir="' + e.id + '">Voir le message</button>'
         + '<button type="button" class="ml-bouton" data-reprendre="' + e.id + '">Reprendre ce message</button>'
         + (e.nb_echecs ? '<button type="button" class="ml-bouton" data-echecs="' + e.id + '">Voir les échecs</button>' : '')
         + '</div><div class="ml-echecs" id="ml-echecs-' + e.id + '"></div></li>';
@@ -364,6 +369,12 @@
       b.addEventListener('click', async function () {
         if (!confirm('Annuler cet envoi ? Les e-mails déjà partis restent partis.')) return;
         try { await appeler({ action: 'annuler', id: b.dataset.annuler }); historique(); } catch (e) { alert(e.message); }
+      });
+    });
+    corps.querySelectorAll('[data-voir]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var e = l.find(function (x) { return x.id === b.dataset.voir; });
+        ouvrirGrand({ sujet: e.sujet, corps: e.corps, type: e.type, pj: e.piece_jointe });
       });
     });
     corps.querySelectorAll('[data-reprendre]').forEach(function (b) {

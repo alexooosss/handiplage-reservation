@@ -131,3 +131,5 @@
 #ml-envoyer:hover, #ml-go:hover { background: #f28a3d; border-color: #f28a3d; }
 #ml-envoyer:focus-visible, #ml-go:focus-visible { outline: 3px solid #05559b; outline-offset: 2px; }
 .ml-recap { border-color: #ee751d; background: #fff7ef; font-size: 14px; }
+/* La page a une hauteur minimale : sans cela la grille étire ses lignes (grand vide au-dessus de l'historique) */
+.ml-main, #ml-corps, .ml-carte, .ml-histo, .ml-gauche, .ml-cote { align-content: start; }
