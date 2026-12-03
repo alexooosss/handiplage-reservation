@@ -41,7 +41,7 @@ export const RESERVATION_URL = import.meta.env.VITE_RESERVATION_URL || `${window
  */
 // Droits d'un compte de l'équipe (profils, réglés dans Réglages › Comptes de l'équipe).
 // Anciens comptes sans profil : « responsable » = tous les droits, sinon Réservations seulement.
-export const TOUS_DROITS = ["reservations", "plans", "levee_suspension", "evenements", "reglement_liens", "export_adresses",
+export const TOUS_DROITS = ["reservations", "messages", "plans", "levee_suspension", "evenements", "reglement_liens", "export_adresses",
   "planning_voir", "planning_modifier", "recrutement", "reglages", "mailing", "comptes"];
 export function droitsDe(s) {
   const m = s?.user?.app_metadata || {};

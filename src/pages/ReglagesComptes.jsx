@@ -8,7 +8,8 @@ import { Panel, Field } from "../ui.jsx";
 // serveur « courriel », qui recopie les droits dans les comptes (pris en compte à la prochaine connexion).
 const GROUPES = [
   ["Réservations", [
-    ["reservations", "Accès aux Réservations", "plage, réservations, main courante, inscriptions, groupes, messages, statistiques, événements (consultation)"],
+    ["reservations", "Accès aux Réservations", "plage, réservations, main courante, inscriptions, groupes, statistiques, événements (consultation)"],
+    ["messages", "Messages des usagers", "lire et y répondre, annonce aux usagers"],
     ["plans", "Plans de la plage", "onglet Plans, réglage des places"],
     ["levee_suspension", "Lever une suspension", "après 3 absences sans prévenir"],
     ["evenements", "Créer et modifier les événements", ""],
