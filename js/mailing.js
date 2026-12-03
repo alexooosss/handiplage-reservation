@@ -22,6 +22,7 @@
   $('btn-deconnexion').addEventListener('click', signOut);
   if (!accesPlanning(session)) $('btn-deconnexion').previousElementSibling.href = 'index.html';
   document.body.classList.remove('ml-attente');
+  if (window.introEspace) introEspace('m'); else document.documentElement.classList.remove('intro-attente');
 
   var corps = $('ml-corps');
   var onglet = 'nouveau';

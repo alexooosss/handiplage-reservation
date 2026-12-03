@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/staff-tel.css"><!-- téléphone uniquement -->
   <!-- Animation d'ouverture : rien de l'interface ne s'affiche avant elle -->
-  <style>html.intro-attente::after{content:'';position:fixed;inset:0;z-index:99999;background:#0a1628}</style>
+  <style>html.intro-attente::after{content:'';position:fixed;inset:0;z-index:99999;background:linear-gradient(180deg,#cfe9ff 0%,#eaf5ff 45%,#fff8ea 75%,#f5e6c8 100%)}</style>
   <script>
     try {
       if (sessionStorage.getItem('hp_intro_vue') !== '1') {
@@ -124,7 +124,7 @@
   <script src="js/auth.js"></script>
   <script src="js/data.js"></script>
   <script src="js/slots.js"></script>
-  <script src="js/intro.js"></script>
+  <script src="js/intro-espaces.js"></script>
   <script src="js/timer.js"></script>
   <script src="js/logo.js"></script>
   <script src="js/supabase-storage.js"></script>
@@ -175,7 +175,7 @@
           return;
         }
         // Animation d'ouverture : la page se charge dessous pendant ce temps
-        if (typeof introStaff === 'function') introStaff();
+        if (typeof introEspace === 'function') introEspace('r'); else document.documentElement.classList.remove('intro-attente');
         document.getElementById('btn-logout').addEventListener('click', signOut);
         // Responsable administratif : onglet « Plans » et réglage des places usagers / groupes.
         // Administratif plage : ni l'un ni l'autre (la base vérifie aussi ces droits).

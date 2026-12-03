@@ -1,6 +1,6 @@
 // js/intro.js — animations d'ouverture
 //   Usagers : une vague réaliste monte sur le sable, se retire et laisse le logo et un mot d'accueil.
-//   Staff   : « La plage se met en place » (places en cascade, tapis tracés, date et créneau).
+//   (Espaces de travail Réservations, Planning, Mailing : voir js/intro-espaces.js.)
 // L'animation est un calque posé au-dessus de la page : l'application se charge dessous, en parallèle.
 // Une seule fois par ouverture de l'application, passable d'un toucher, simple fondu si l'appareil
 // demande de réduire les animations.
@@ -24,24 +24,8 @@ var INTRO_CSS = ''
   + '.intro-u .intro-titre b{display:block;font-size:34px;font-weight:900;color:#0b4f8a;letter-spacing:.3px}'
   + '.intro-u .intro-mot{display:block;width:min(240px,70vw);height:auto;margin:0 auto}'
   + '.intro-u .intro-titre span{display:block;margin-top:12px;font-size:16px;font-weight:600;color:#6b4a22}'
-  // Staff
-  + '.intro-s{background:#0a1628;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:52px;animation:intro-efface .45s ease-in 2.2s forwards}'
-  + '.intro-s .intro-plan{position:relative;flex:none;width:560px;height:200px}'
-  + '.intro-s .pl{position:absolute;width:22px;height:22px;border-radius:50%;background:#43a047;box-shadow:0 0 0 3px rgba(67,160,71,.25);opacity:0;transform:scale(.3);animation:intro-pop .3s cubic-bezier(.3,1.6,.5,1) forwards}'
-  + '.intro-s .tp{position:absolute;background:#1e88e5;border-radius:3px}'
-  + '.intro-s .tp.h{height:7px;transform-origin:0 50%;transform:scaleX(0);animation:intro-h .6s ease-out forwards}'
-  + '.intro-s .tp.v{width:7px;transform-origin:50% 0;transform:scaleY(0);animation:intro-v .5s ease-out forwards}'
-  + '.intro-s .intro-mot{display:block;flex:none;width:min(320px,75vw);height:auto;filter:brightness(0) invert(1);opacity:0;transform:translateY(8px);animation:intro-monte .45s ease-out 1.25s forwards}'
-  + '.intro-s .intro-txt{text-align:center;opacity:0;transform:translateY(8px);animation:intro-apparait .45s ease-out 1.35s forwards}'
-  + '.intro-s .intro-txt b{font-size:30px;font-weight:900}'
-  + '.intro-s .intro-txt span{display:block;font-size:16px;color:#b7c4d8;margin-top:4px}'
-  + '@keyframes intro-pop{to{opacity:1;transform:none}}'
-  + '@keyframes intro-monte{to{opacity:1;transform:none}}'
-  + '@keyframes intro-h{to{transform:scaleX(1)}}'
-  + '@keyframes intro-v{to{transform:scaleY(1)}}'
-  + '@media (max-width:640px){.intro-s{gap:36px}.intro-s .intro-plan{transform:scale(.6);margin:-40px 0}}'
   // Réduire les animations : simple apparition puis fondu
-  + '@media (prefers-reduced-motion: reduce){.intro *{animation-duration:.01ms !important;animation-delay:0s !important}.intro-s{animation:intro-efface .4s ease-in 1.2s forwards}}';
+  + '@media (prefers-reduced-motion: reduce){.intro *{animation-duration:.01ms !important;animation-delay:0s !important}}';
 
 function _introLeverCache() {
   // Retire le fond uni posé avant le premier affichage (voir index.html / usager.html)
@@ -245,45 +229,4 @@ function _vagueRealiste(conteneur, onFin) {
   requestAnimationFrame(image);
   setTimeout(terminer, 6000);   // sécurité : jamais bloqué sur l'animation
   return cv;
-}
-
-// ── Staff : la plage se met en place ──
-function _introCreneauTexte() {
-  if (typeof SLOTS === 'undefined') return '';
-  var now = new Date(), m = now.getHours() * 60 + now.getMinutes();
-  function min(hhmm) { var p = String(hhmm).split(':'); return +p[0] * 60 + +p[1]; }
-  var enCours = SLOTS.find(function(s) { return m >= min(s.start) && m < min(s.end); });
-  if (enCours) return 'créneau ' + enCours.start.replace(':', 'h');
-  var suivant = SLOTS.find(function(s) { return m < min(s.start); });
-  return suivant ? 'prochain créneau ' + suivant.start.replace(':', 'h') : 'créneaux terminés pour aujourd\'hui';
-}
-
-function introStaff() {
-  if (_introDejaVue()) { _introLeverCache(); return; }
-  _introMarquer();
-  var jour = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  jour = jour.charAt(0).toUpperCase() + jour.slice(1);
-  var creneau = _introCreneauTexte();
-
-  // Plan simplifié : rangées de places, tapis horizontaux et verticaux, en cascade de gauche à droite
-  var h = '', cols = [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16], rows = [0, 62, 94, 126];
-  h += '<i class="tp h" style="left:0;top:31px;width:560px;animation-delay:.2s"></i>';
-  h += '<i class="tp h" style="left:112px;top:160px;width:448px;animation-delay:.35s"></i>';
-  [104, 238, 372].forEach(function(x, k) { h += '<i class="tp v" style="left:' + x + 'px;top:0;height:200px;animation-delay:' + (.25 + k * .08) + 's"></i>'; });
-  cols.forEach(function(c, ci) {
-    rows.forEach(function(r, ri) {
-      if (ri === 0 || [3, 7, 11].indexOf(c) < 0) {
-        h += '<i class="pl" style="left:' + (c * 32.5) + 'px;top:' + r + 'px;animation-delay:' + (.3 + ci * .045 + ri * .03).toFixed(2) + 's"></i>';
-      }
-    });
-  });
-  var c = _introCalque('intro-s',
-    '<div class="intro-plan">' + h + '</div>'
-    + '<img class="intro-mot" src="logo-handiplage-mot-bleu.svg" alt="Handiplage">'
-    + '<div class="intro-txt"><b>La plage est prête</b><span>' + jour + (creneau ? ' · ' + creneau : '') + '</span></div>');
-  setTimeout(function() { if (c.el.isConnected) c.el.remove(); }, _introReduite() ? 1700 : 2750);
-}
-
-if (typeof module !== 'undefined') {
-  module.exports = { _introCreneauTexte: _introCreneauTexte };
 }
