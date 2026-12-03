@@ -97,7 +97,7 @@ export default function Reglages(props) {
             <div className="reg-actions">
               <div className="reg-action">
               <h3><Sparkles size={16} /> Ouvrir la saison suivante</h3>
-              <p className="hint" style={{ marginTop: 0 }}>Quand la saison {season.open.slice(0, 4)} est finie : elle est rangée dans l’Historique (consultable, plus modifiable) et la nouvelle saison démarre avec une équipe vide, à remplir par le recrutement et le vivier des anciens.</p>
+              <p className="hint" style={{ marginTop: 0 }}>Quand la saison {season.open.slice(0, 4)} est finie : elle est rangée dans l’Historique (consultable, plus modifiable) et la nouvelle saison démarre avec une équipe vide, à remplir par le recrutement et les anciens handiplagistes.</p>
               <div className="form-row">
                 <Field label="Ouverture"><input className="input" type="date" value={ns.open} onChange={(e) => setNs({ ...ns, open: e.target.value, confirmer: false })} /></Field>
                 <Field label="Fermeture"><input className="input" type="date" value={ns.close} onChange={(e) => setNs({ ...ns, close: e.target.value, confirmer: false })} /></Field>

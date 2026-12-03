@@ -692,7 +692,7 @@ export default function App() {
       .then(({ error }) => { if (error) { say("Suppression impossible : vérifiez la connexion internet."); fetchRequests(); } });
   };
   // Nouvelle saison : la saison en cours est rangée dans l'Historique (chaque mois préparé est clôturé tel quel),
-  // puis les nouvelles dates s'appliquent ; l'équipe repart de zéro (recrutement et vivier des anciens)
+  // puis les nouvelles dates s'appliquent ; l'équipe repart de zéro (recrutement et anciens handiplagistes)
   const nouvelleSaison = (open, close) => {
     const anciens = months, an = seasonYear(season), nouvelle = open.slice(0, 4);
     setDb((d) => {

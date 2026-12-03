@@ -58,15 +58,15 @@ export default function Vivier({ saison, say, inviter }) {
       : `Demande(s) préparée(s). Envoyez-les avec le bouton « Écrire » de chaque ligne (l’envoi automatique arrivera avec les e-mails).`);
   };
   const retirer = async (v) => {
-    if (!window.confirm(`Retirer ${v.prenom} ${v.nom.toUpperCase()} du vivier ? Ses informations seront supprimées.`)) return;
+    if (!window.confirm(`Retirer ${v.prenom} ${v.nom.toUpperCase()} des anciens handiplagistes ? Ses informations seront supprimées.`)) return;
     const { error } = await supabase.from("vivier").delete().eq("id", v.id);
     if (error) { say("Suppression impossible."); return; }
-    charger(); say("Retiré·e du vivier.");
+    charger(); say("Retiré·e des anciens handiplagistes.");
   };
   const majNote = async (v, note) => { if (note === v.note) return; await supabase.from("vivier").update({ note }).eq("id", v.id); charger(); };
   const copier = async (v) => { try { await navigator.clipboard.writeText(lienDe(v)); say("Lien personnel copié."); } catch { say(lienDe(v)); } };
 
-  if (erreur) return <div className="note danger" role="alert"><span>Le vivier n’a pas pu être chargé. Vérifiez que la migration « planning lot 2 » a bien été exécutée dans Supabase.</span></div>;
+  if (erreur) return <div className="note danger" role="alert"><span>La liste des anciens handiplagistes n’a pas pu être chargée. Vérifiez que la migration « planning lot 2 » a bien été exécutée dans Supabase.</span></div>;
   if (!liste) return <div className="panel empty-state"><Loader2 size={24} className="spin" /><p>Chargement…</p></div>;
 
   return (
@@ -88,7 +88,7 @@ export default function Vivier({ saison, say, inviter }) {
               <th>Personne</th><th>Postes · saisons</th><th>Saison {saison}</th><th>Note</th><th className="r"><span className="sr">Actions</span></th>
             </tr></thead>
             <tbody>
-              {visibles.length === 0 && <tr><td colSpan={6} className="muted">Personne pour l’instant. Les recrues qui acceptent d’être recontactées entrent dans le vivier à la validation de leur dossier.</td></tr>}
+              {visibles.length === 0 && <tr><td colSpan={6} className="muted">Personne pour l’instant. Les recrues qui acceptent d’être recontactées rejoignent les anciens handiplagistes à la validation de leur dossier.</td></tr>}
               {visibles.map((v) => {
                 const st = statutDe(v);
                 return (
@@ -101,7 +101,7 @@ export default function Vivier({ saison, say, inviter }) {
                     <td className="r" style={{ whiteSpace: "nowrap" }}>
                       {st === "en_attente" && <><a className="btn btn-ghost btn-sm" href={mailDe(v)}><Mail size={14} />Écrire</a><button className="icon-btn" title="Copier le lien personnel" aria-label="Copier le lien personnel" onClick={() => copier(v)}><Copy size={14} /></button></>}
                       {st === "oui" && <button className="btn btn-primary btn-sm" onClick={() => inviter(v)}><UserPlus size={14} />Inviter</button>}
-                      <button className="icon-btn" title="Retirer du vivier" aria-label={`Retirer ${v.prenom} du vivier`} onClick={() => retirer(v)}><Trash2 size={14} /></button>
+                      <button className="icon-btn" title="Retirer des anciens handiplagistes" aria-label={`Retirer ${v.prenom} des anciens handiplagistes`} onClick={() => retirer(v)}><Trash2 size={14} /></button>
                     </td>
                   </tr>
                 );
@@ -123,8 +123,8 @@ function Ajout({ ajout, setAjout, say, apres }) {
     if (!ajout.accord) { say("La personne doit avoir donné son accord pour être recontactée."); return; }
     const saisons = ajout.saisons.split(/[ ,;]+/).map(Number).filter((n) => n > 2000 && n < 2100);
     const { error } = await supabase.from("vivier").insert({ prenom: ajout.prenom.trim(), nom: ajout.nom.trim(), email: ajout.email.trim().toLowerCase(), telephone: ajout.telephone.trim(), postes: ajout.postes, saisons });
-    if (error) { say(/duplicate|unique/i.test(error.message) ? "Cette adresse est déjà dans le vivier." : "Ajout impossible."); return; }
-    setAjout(null); apres(); say("Ajouté·e au vivier.");
+    if (error) { say(/duplicate|unique/i.test(error.message) ? "Cette adresse est déjà parmi les anciens handiplagistes." : "Ajout impossible."); return; }
+    setAjout(null); apres(); say("Ajouté·e aux anciens handiplagistes.");
   };
   return (
     <div className="drawer-wrap" onClick={() => setAjout(null)}>

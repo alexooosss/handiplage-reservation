@@ -54,7 +54,7 @@ export function EmailsEtConservation({ say, partie = "tout" }) {
             {[1, 2, 3, 6, 12, 24].map((m) => <option key={m} value={m}>{m} mois</option>)}
           </select>
         </Field>
-        <Field label="Vivier des anciens" hint="Une fiche est supprimée après ce nombre d’années sans saison travaillée.">
+        <Field label="Anciens handiplagistes" hint="Une fiche est supprimée après ce nombre d’années sans saison travaillée.">
           <select className="select" value={r.conservation_vivier_ans} onChange={(e) => enregistrer({ conservation_vivier_ans: Number(e.target.value) })} style={{ maxWidth: 200 }}>
             {[1, 2, 3, 4, 5].map((a) => <option key={a} value={a}>{a} an{a > 1 ? "s" : ""}</option>)}
           </select>

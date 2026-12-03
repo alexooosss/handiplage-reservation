@@ -18,7 +18,7 @@ const GROUPES = [
   ["Planning des équipes", [
     ["planning_voir", "Voir le Planning", "en lecture : aujourd'hui, grille"],
     ["planning_modifier", "Modifier le Planning", "générer, publier, absences, renforts, demandes"],
-    ["recrutement", "Recrutement", "dossiers, vivier des anciens, commande des tenues"],
+    ["recrutement", "Recrutement", "dossiers, anciens handiplagistes, commande des tenues"],
     ["reglages", "Réglages", "saison, temps de travail, e-mails, sauvegardes"],
   ]],
   ["Communication et administration", [
