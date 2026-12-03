@@ -163,7 +163,8 @@ async function renderPlanning(container, weekOffset, onCellClick) {
       + (isToday ? ' aria-current="date"' : '') + '>'
       + (isToday ? '<span class="pgh-today-tag">Aujourd\'hui</span>' : '')
       + '<span>' + _formatDayHeader(d) + '</span>'
-      + '<span class="pgh-regler">Places ▾</span>'
+      // Sans le droit de régler les places, pas de « Places ▾ » (le jour modifié reste signalé par son point)
+      + ((typeof peutReglerPlaces !== 'function' || peutReglerPlaces()) ? '<span class="pgh-regler">Places ▾</span>' : (jourModifie ? '<span class="pgh-regler">Places modifiées</span>' : ''))
       + '</button>';
   });
 

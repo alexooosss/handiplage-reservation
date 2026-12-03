@@ -77,6 +77,8 @@ header {
   min-width: 0;
 }
 .slots-nav[hidden] { display: none; }
+/* Onglets réservés à certains droits (Plans, Changer d'espace) : cachés pour de bon */
+.planning-tab-btn[hidden] { display: none !important; }
 .slots-track {
   display: inline-flex; align-items: center; gap: 2px;
   height: 38px; padding: 4px;
