@@ -126,7 +126,7 @@ export async function bilan(admin: any) {
     `Inscriptions en attente de validation : ${inscrAttente}.`,
     `Demandes préalables du planning en attente : ${souhaits}.`,
     `Dossiers de recrutement envoyés, à vérifier : ${dossiers}.`,
-    `Vivier des anciens : ${vivierOui} « oui » reçu(s), ${vivierAttente} réponse(s) attendue(s).`,
+    `Anciens handiplagistes : ${vivierOui} « oui » reçu(s), ${vivierAttente} réponse(s) attendue(s).`,
     `Dernière sauvegarde du planning : ${derniere}.`,
   ]
   const intro = `Voici le bilan automatique du mois de ${periode}.`
