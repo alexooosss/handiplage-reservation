@@ -195,3 +195,4 @@
 .ten-articles td { padding: 6px 10px; vertical-align: middle; }
 .ten-articles tr.inactif td { opacity: .55; }
 @media print { .ten-ajout, .ten-articles, .ten-ajust { display: none; } }
+.ten-tailles { min-width: 220px; }

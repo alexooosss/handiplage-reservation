@@ -9,8 +9,12 @@ import { Panel } from "../ui.jsx";
 //   Commande : par article et par taille, total calculé + ajustement (réserve, stock) = à commander.
 //   Détail par personne : tailles modifiables à la main ; personnes ajoutées à la main (responsables, remplaçants…).
 const TAILLES = { vetement: ["S", "M", "L", "XL", "XXL"], tete: ["S/M", "L/XL"], pointure: Array.from({ length: 10 }, (_, i) => String(36 + i)), aucune: [] };
-const SORTES = { vetement: "Taille S à XXL", tete: "Tour de tête", pointure: "Pointure", aucune: "Sans taille" };
+const SORTES = { vetement: "Taille de vêtement", tete: "Tour de tête", pointure: "Pointure", aucune: "Sans taille" };
 const COLONNE = { tshirt: "tshirt_taille", short: "short_taille", tete: "tour_tete", chaussures: "pointure" };
+// Tailles proposées pour un article (réglables) ; sinon la liste par défaut de sa sorte de taille
+const tailles = (a) => (a.tailles && a.tailles.length ? a.tailles : TAILLES[a.taille]);
+// « xs, S , 3xl » → ["XS", "S", "3XL"] (sans doublon)
+const lireTailles = (texte) => [...new Set(String(texte || "").split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean).map((t) => (/^[a-z0-9/ -]+$/i.test(t) ? t.toUpperCase() : t)))].slice(0, 30);
 const nomComplet = (p) => `${p.prenom || ""} ${(p.nom || "").toUpperCase()}`.trim() || "Sans nom";
 
 // Taille d'une personne pour un article (recrue : colonne d'origine ou champ « tenues » ; personne ajoutée : « tailles »)
@@ -62,10 +66,10 @@ export default function Tenues({ recrues, saison, say, peutModifier = true, rech
       } else ajoute(t, "", a.quantite);
     });
     // Tailles connues même sans personne (pour pouvoir y mettre un ajustement)
-    (TAILLES[a.taille].length ? TAILLES[a.taille] : [""]).forEach((t) => (a.cle === "tshirt" ? ["Coton", "Anti-UV"] : [""]).forEach((v) => {
+    (tailles(a).length ? tailles(a) : [""]).forEach((t) => (a.cle === "tshirt" ? ["Coton", "Anti-UV"] : [""]).forEach((v) => {
       const k = `${t}|${v}`; if (!lignes[k] && ajust[`${a.id}|${t}|${v}`]) lignes[k] = { taille: t, variante: v, n: 0 };
     }));
-    const ordreT = TAILLES[a.taille];
+    const ordreT = tailles(a);
     const liste = Object.values(lignes).sort((x, y) => ordreT.indexOf(x.taille) - ordreT.indexOf(y.taille) || x.variante.localeCompare(y.variante));
     return { a, liste };
   }), [actifs, tous, ajust]);
@@ -81,7 +85,7 @@ export default function Tenues({ recrues, saison, say, peutModifier = true, rech
   const ajouterArticle = async () => {
     if (!nouveau.nom.trim()) return;
     const ordre = Math.max(0, ...(articles || []).map((a) => a.ordre)) + 1;
-    const r = await supabase.from("tenues_articles").insert({ nom: nouveau.nom.trim(), quantite: Number(nouveau.quantite) || 1, taille: nouveau.taille, ordre });
+    const r = await supabase.from("tenues_articles").insert({ nom: nouveau.nom.trim(), quantite: Number(nouveau.quantite) || 1, taille: nouveau.taille, tailles: TAILLES[nouveau.taille], ordre });
     if (r.error) { say?.("Article non ajouté : " + r.error.message); return; }
     say?.(`« ${nouveau.nom.trim()} » ajouté : le dossier des recrues demandera la taille.`);
     setNouveau({ nom: "", quantite: 1, taille: "vetement" }); charger();
@@ -106,7 +110,7 @@ export default function Tenues({ recrues, saison, say, peutModifier = true, rech
       setPersonnes((l) => l.map((x) => (x.id === p.id ? { ...x, tailles } : x)));
       return;
     }
-    const patch = a.cle ? { [COLONNE[a.cle]]: valeur === "" ? null : a.cle === "chaussures" ? Number(valeur) : valeur } : { tenues: { ...(p.tenues || {}), [a.id]: valeur } };
+    const patch = a.cle ? { [COLONNE[a.cle]]: valeur === "" ? null : valeur } : { tenues: { ...(p.tenues || {}), [a.id]: valeur } };
     const r = await supabase.from("recrues").update(patch).eq("id", p.id);
     if (r.error) { say?.("Non enregistré : " + r.error.message); return; }
     recharger?.();
@@ -150,7 +154,7 @@ export default function Tenues({ recrues, saison, say, peutModifier = true, rech
 
   const selTaille = (p, a) => (
     <select className="select ten-sel" value={tailleDe(p, a)} disabled={!peutModifier} aria-label={`${a.nom} : taille de ${nomComplet(p)}`} onChange={(e) => majTaille(p, a, e.target.value)}>
-      <option value="">—</option>{TAILLES[a.taille].map((t) => <option key={t} value={t}>{t}</option>)}
+      <option value="">—</option>{[...tailles(a), ...(tailleDe(p, a) && !tailles(a).includes(tailleDe(p, a)) ? [tailleDe(p, a)] : [])].map((t) => <option key={t} value={t}>{t}</option>)}
     </select>
   );
 
@@ -232,17 +236,21 @@ export default function Tenues({ recrues, saison, say, peutModifier = true, rech
 
       <Panel title={<><Shirt size={16} style={{ verticalAlign: -3 }} /> Articles commandés</>} flush>
         <div className="panel-body" style={{ gap: 10 }}>
-          <p className="hint" style={{ margin: 0 }}>La liste change d'une saison à l'autre : ajoutez, renommez ou retirez des articles. Le dossier des recrues demande automatiquement la taille des articles actifs.</p>
+          <p className="hint" style={{ margin: 0 }}>La liste change d'une saison à l'autre : ajoutez, renommez ou retirez des articles, et réglez les tailles proposées (séparées par des virgules, dans l'ordre voulu). Le dossier des recrues propose exactement ces tailles.</p>
           <table className="data ten-articles">
-            <thead><tr><th>Article</th><th className="r">Par personne</th><th>Sorte de taille</th><th>Actif</th><th></th></tr></thead>
+            <thead><tr><th>Article</th><th className="r">Par personne</th><th>Sorte de taille</th><th>Tailles proposées</th><th>Actif</th><th></th></tr></thead>
             <tbody>{(articles || []).map((a) => (
               <tr key={a.id} className={a.actif ? "" : "inactif"}>
                 <td><input className="input" defaultValue={a.nom} disabled={!peutModifier} aria-label="Nom de l'article" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== a.nom && majArticle(a, { nom: e.target.value.trim() })} /></td>
                 <td className="r"><input type="number" className="input ten-n" min="1" max="20" defaultValue={a.quantite} disabled={!peutModifier} aria-label={`Quantité de ${a.nom} par personne`} onBlur={(e) => Number(e.target.value) !== a.quantite && Number(e.target.value) >= 1 && majArticle(a, { quantite: Number(e.target.value) })} /></td>
                 <td>{a.cle ? <span className="muted">{SORTES[a.taille]}</span> : (
-                  <select className="select" value={a.taille} disabled={!peutModifier} aria-label={`Sorte de taille de ${a.nom}`} onChange={(e) => majArticle(a, { taille: e.target.value })}>
+                  <select className="select" value={a.taille} disabled={!peutModifier} aria-label={`Sorte de taille de ${a.nom}`} onChange={(e) => majArticle(a, { taille: e.target.value, tailles: TAILLES[e.target.value] })}>
                     {Object.entries(SORTES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </select>)}</td>
+                <td>{a.taille === "aucune" ? <span className="muted small">—</span> : (
+                  <input className="input ten-tailles" key={tailles(a).join(",")} defaultValue={tailles(a).join(", ")} disabled={!peutModifier}
+                    aria-label={`Tailles proposées pour ${a.nom}, séparées par des virgules`} title="Séparées par des virgules, dans l'ordre voulu (ex. XS, S, M, L, XL, XXL, 3XL)"
+                    onBlur={(e) => { const l = lireTailles(e.target.value); if (!l.length) { e.target.value = tailles(a).join(", "); return; } if (l.join(",") !== tailles(a).join(",")) majArticle(a, { tailles: l }); }} />)}</td>
                 <td><input type="checkbox" checked={a.actif} disabled={!peutModifier} aria-label={`${a.nom} actif cette saison`} onChange={(e) => majArticle(a, { actif: e.target.checked })} /></td>
                 <td>{!a.cle && peutModifier && <button className="icon-btn" aria-label={`Supprimer ${a.nom}`} onClick={() => supprimerArticle(a)}><Trash2 size={15} /></button>}</td>
               </tr>
