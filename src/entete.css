@@ -177,3 +177,21 @@
 .prf-droit { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; cursor: pointer; }
 .prf-droit input { margin-top: 3px; width: 16px; height: 16px; accent-color: #05559b; }
 .prf-groupe { align-content: start; align-self: start; }
+
+/* Commande des tenues */
+.ten-commande { display: grid; gap: 0; }
+.ten-bloc { padding: 12px 18px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.ten-bloc:last-child { border-bottom: 0; }
+.ten-bloc h3 { margin: 0; font-size: 15px; }
+.ten-table td, .ten-table th { padding: 6px 10px; }
+.ten-ajust { width: 84px; text-align: right; padding: 6px 8px; }
+.ten-n { width: 64px; padding: 6px 8px; text-align: center; }
+.ten-sel { min-width: 82px; padding: 6px 8px; }
+.ten-ts { display: inline-flex; align-items: center; gap: 6px; }
+.ten-detail td { padding: 6px 10px; vertical-align: middle; }
+.ten-ajout { border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.ten-ajout-ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ten-ajout-ligne .input:not(.ten-n) { flex: 1 1 160px; }
+.ten-articles td { padding: 6px 10px; vertical-align: middle; }
+.ten-articles tr.inactif td { opacity: .55; }
+@media print { .ten-ajout, .ten-articles, .ten-ajust { display: none; } }

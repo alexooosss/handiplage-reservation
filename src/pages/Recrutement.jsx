@@ -4,6 +4,7 @@ import { supabase, RESERVATION_URL } from "../supabase.js";
 import { monthName, pkey, uid, findPerson } from "../data.js";
 import { PageHead, Panel } from "../ui.jsx";
 import Vivier from "./Vivier.jsx";
+import TenuesCommande from "./Tenues.jsx";
 import VisionneuseDoc, { genreFichier } from "./VisionneuseDoc.jsx";
 
 /* ---------- Libellés et règles (mêmes que js/recrutement.js côté recrue) ---------- */
@@ -99,7 +100,7 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
       {recrues && onglet === "dossiers" && <Dossiers recrues={recrues} docs={docs} months={months} monthTeams={monthTeams} ouvrir={setOuvert} inviter={() => setOnglet("inviter")} say={say} />}
       {recrues && onglet === "inviter" && <Inviter key={prefill?.id || "nouveau"} prefill={prefill} months={months} say={say} apres={() => { charger(); setPrefill(null); setOnglet("dossiers"); }} />}
       {onglet === "anciens" && <Vivier saison={saison} say={say} inviter={(v) => { setPrefill(v); setOnglet("inviter"); }} />}
-      {recrues && onglet === "tenues" && <Tenues recrues={recrues} />}
+      {recrues && onglet === "tenues" && <TenuesCommande recrues={recrues.filter((r) => !r.saison || r.saison === saison)} saison={saison} say={say} recharger={charger} />}
       {recrues && onglet === "reglages" && config && <Reglages config={config} say={say} apres={charger} />}
 
       {ouvert && recrues && (
@@ -398,50 +399,6 @@ function Fiche({ r, docs, config, months = [], archives = [], monthTeams, setMon
 }
 
 /* ---------- Commande des tenues ---------- */
-function Tenues({ recrues }) {
-  const avec = recrues.filter((r) => r.tshirt_taille || r.short_taille || r.tour_tete || r.pointure);
-  const compte = (cle, val) => avec.filter((r) => r[cle] === val).length;
-  const tshirts = TAILLES.map((t) => {
-    const l = avec.filter((r) => r.tshirt_taille === t);
-    return [t, l.reduce((s, r) => s + (r.tshirt_coton || 0), 0), l.reduce((s, r) => s + (r.tshirt_antiuv || 0), 0)];
-  });
-  const pointures = [...new Set(avec.map((r) => r.pointure).filter(Boolean))].sort((a, b) => a - b);
-  const manque = recrues.filter((r) => r.statut !== "valide" && !(r.tshirt_taille && r.short_taille && r.tour_tete && r.pointure));
-  return (
-    <div className="stack" style={{ gap: 16 }}>
-      <div className="rec-tenues-tete">
-        <p className="muted">{avec.length} personne{avec.length > 1 ? "s" : ""} sur {recrues.length} ont indiqué leurs tailles.</p>
-        <button className="btn btn-ghost btn-sm" onClick={() => window.print()}><Printer size={15} />Imprimer</button>
-      </div>
-      {manque.length > 0 && <div className="note warn"><AlertTriangle size={16} /><span>Tailles pas encore indiquées : {manque.map(nomComplet).join(", ")}.</span></div>}
-      <div className="rec-tenues">
-        <Panel title="T-shirts (5 par personne)" className="rec-tenues-tshirts" flush>
-          <table className="data"><thead><tr><th>Taille</th><th className="r">Coton</th><th className="r">Anti-UV</th><th className="r">Total</th></tr></thead>
-            <tbody>{tshirts.map(([t, c, u]) => <tr key={t}><td>{t}</td><td className="r num">{c}</td><td className="r num">{u}</td><td className="r num"><b>{c + u}</b></td></tr>)}</tbody></table>
-        </Panel>
-        <Panel title="Shorts" flush>
-          <table className="data"><thead><tr><th>Taille</th><th className="r">Nombre</th></tr></thead>
-            <tbody>{TAILLES.map((t) => <tr key={t}><td>{t}</td><td className="r num">{compte("short_taille", t)}</td></tr>)}</tbody></table>
-        </Panel>
-        <Panel title="Bobs / casquettes" flush>
-          <table className="data"><thead><tr><th>Tour de tête</th><th className="r">Nombre</th></tr></thead>
-            <tbody>{["S/M", "L/XL"].map((t) => <tr key={t}><td>{t}</td><td className="r num">{compte("tour_tete", t)}</td></tr>)}</tbody></table>
-        </Panel>
-        <Panel title="Pointures" flush>
-          <table className="data"><thead><tr><th>Pointure</th><th className="r">Nombre</th></tr></thead>
-            <tbody>{pointures.length ? pointures.map((p) => <tr key={p}><td>{p}</td><td className="r num">{compte("pointure", p)}</td></tr>) : <tr><td colSpan={2} className="muted">—</td></tr>}</tbody></table>
-        </Panel>
-      </div>
-      <Panel title="Détail par personne" flush>
-        <div style={{ overflowX: "auto" }}>
-          <table className="data"><thead><tr><th>Personne</th><th>T-shirt</th><th className="r">Coton</th><th className="r">Anti-UV</th><th>Short</th><th>Tour de tête</th><th className="r">Pointure</th></tr></thead>
-            <tbody>{avec.map((r) => <tr key={r.id}><td>{nomComplet(r)}</td><td>{r.tshirt_taille || "—"}</td><td className="r num">{r.tshirt_coton ?? "—"}</td><td className="r num">{r.tshirt_antiuv ?? "—"}</td><td>{r.short_taille || "—"}</td><td>{r.tour_tete || "—"}</td><td className="r num">{r.pointure || "—"}</td></tr>)}</tbody></table>
-        </div>
-      </Panel>
-    </div>
-  );
-}
-
 /* Réglages du recrutement, aussi affichés dans la page Réglages (onglet Recrutement) */
 export function ReglagesRecrutement({ say }) {
   const [config, setConfig] = useState(null);
