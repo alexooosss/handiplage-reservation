@@ -43,7 +43,7 @@ Liste de demandes du CCAS, cadrée question par question (18 questions). Ordre d
 
 ## 7. Interface de mailing (3e case de l'écran de choix, Marie et Valérie)
 
-- **Destinataires** : usagers ayant accepté les informations ; inscrits à un événement (liste d'attente comprise ou non) ; usagers filtrés (saison, réservation à une date, ville) ; équipe ; anciens du vivier.
+- **Destinataires** : usagers ayant accepté les informations ; inscrits à un événement (liste d'attente comprise ou non) ; usagers filtrés (saison, réservation à une date, ville) ; équipe ; anciens handiplagistes.
 - **Type de message** à chaque envoi : « Information du CCAS » (refus retirés automatiquement, lien de désinscription) ou « Message de service » (toutes les personnes concernées).
 - **Brevo gratuit** (300 e-mails / jour) avec **étalement automatique** sur plusieurs jours et marge gardée pour les e-mails importants ; passage à une offre payante possible sans changement d'interface.
 - **Écriture** : éditeur simple avec image, {prénom}, pièce jointe PDF, modèles enregistrables, « M'envoyer un essai » et aperçu téléphone, envoi programmé, historique des envois.
