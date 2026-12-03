@@ -79,6 +79,12 @@ export default function App() {
     const { data: sub } = supabase.auth.onAuthStateChange((evt, s) => { if (evt === "SIGNED_OUT" || evt === "TOKEN_REFRESHED" || evt === "USER_UPDATED") appliquer(s); });
     return () => sub.subscription.unsubscribe();
   }, []);
+  // Animation d'ouverture, une fois la session vérifiée (une fois par session du navigateur)
+  const connecte = !!session;
+  useEffect(() => {
+    if (!connecte) return;
+    if (window.introEspace) window.introEspace("p"); else document.documentElement.classList.remove("intro-attente");
+  }, [connecte]);
   const mode = session?.mode;
   const deconnexion = async () => { try { await supabase.auth.signOut(); } finally { allerA("login.html"); } };
 

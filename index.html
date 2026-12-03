@@ -30,6 +30,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
   <!-- Motifs et moteur des badges (scripts classiques servis depuis public/, chemins relatifs à la base du site) -->
+  <!-- Animation d'ouverture (public/intro-espaces.js, même fichier que sur le site Réservations) : rien ne s'affiche avant elle -->
+  <style>html.intro-attente::after{content:'';position:fixed;inset:0;z-index:99999;background:linear-gradient(180deg,#cfe9ff 0%,#eaf5ff 45%,#fff8ea 75%,#f5e6c8 100%)}</style>
+  <script>
+    try {
+      if (sessionStorage.getItem('hp_intro_planning') !== '1') {
+        document.documentElement.classList.add('intro-attente');
+        setTimeout(function () { document.documentElement.classList.remove('intro-attente'); }, 4000);
+      }
+    } catch (e) {}
+  </script>
+  <script src="intro-espaces.js"></script>
   <script src="art.js?v=3"></script>
   <script src="badge-engine/pdf-lib.min.js"></script>
   <script src="badge-engine/fontkit.umd.min.js"></script>
