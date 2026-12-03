@@ -35,8 +35,8 @@
 .ml-sources { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .ml-source > span .ml-ico { justify-self: center; }
 .ml-sources .ml-source > span { justify-items: center; text-align: center; gap: 6px; padding: 12px 8px; font-size: 14px; }
-.ml-ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-style: normal; font-size: 18px; }
-.ml-ico.b1 { background: #e3edf9; } .ml-ico.b2 { background: #fdf0d8; } .ml-ico.b3 { background: #e7f6ec; } .ml-ico.b4 { background: #efe9fb; } .ml-ico.b5 { background: #fde8e8; }
+.ml-ico { width: 40px; height: 40px; display: grid; place-items: center; font-style: normal; }
+.ml-ico svg { display: block; }
 .ml-carte > .ml-aide { margin: -4px 0 0; }
 /* Interrupteurs (type, quand, appareil) */
 .ml-bascule, .ml-appareils { display: inline-flex; border: 1.5px solid #cbd5e1; border-radius: 999px; padding: 3px; gap: 3px; background: #fff; }
