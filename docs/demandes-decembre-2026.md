@@ -33,6 +33,7 @@ Liste de demandes du CCAS, cadrée question par question (18 questions). Ordre d
 - **Un compte commun** pour le reste de l'équipe : directement les Réservations, sans écran de choix ni Planning (même en lecture).
 - **Réservé aux responsables** : onglet Plans, levée du blocage, dépôt du règlement et liens utiles, création / modification des événements, export des adresses, mailing. Le compte commun garde tout le reste (plage, réservations, inscriptions, messages et réponses types, groupes, statistiques, consultation des événements et inscrits).
 - Les handiplagistes gardent leur compte personnel pour leur planning.
+- **Profils (ajout du 2 décembre)** : à la place de deux rôles fixes, des **profils nommés** créés par les responsables (Planning › Réglages › Comptes de l'équipe), chacun avec des droits à cocher : accès aux Réservations, Plans de la plage, lever une suspension, événements, règlement et liens utiles, export des adresses, voir le Planning, modifier le Planning, recrutement, réglages, mailing, gestion des comptes et profils. « Responsable » (tout) et « Compte commun » (Réservations) sont créés d'office ; modifier un profil change les droits de tous ses comptes (à leur prochaine connexion). Garde-fou : il reste toujours un compte qui gère les comptes.
 
 ## 6. Commande des tenues (Planning › Recrutement)
 
