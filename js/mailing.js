@@ -41,12 +41,16 @@
 
   /* ───────── Nouveau message ───────── */
   var SOURCES = [
-    ['usagers_accord', 'Usagers d\'accord', 'Tous les usagers qui ont accepté de recevoir les informations du CCAS.'],
-    ['evenement', 'Inscrits à un événement', 'Handiplongée, atelier… (liste d\'attente comprise si vous le souhaitez).'],
-    ['usagers', 'Usagers choisis', 'Venus une saison, réservation un jour donné, ville…'],
-    ['equipe', 'L\'équipe', 'Handiplagistes, recrues, équipe administrative.'],
-    ['vivier', 'Anciens du vivier', 'Les anciens qui ont accepté d\'être recontactés.'],
+    ['usagers_accord', 'Usagers d\'accord', 'Tous les usagers qui ont accepté de recevoir les informations du CCAS.', '👥', 'b1'],
+    ['evenement', 'Inscrits à un événement', 'Les inscrits d\'un événement (Handiplongée, atelier…), liste d\'attente comprise si vous le souhaitez.', '📅', 'b2'],
+    ['usagers', 'Usagers choisis', 'Les usagers venus une saison, ayant réservé un jour donné ou habitant une ville.', '🔎', 'b3'],
+    ['equipe', 'L\'équipe', 'Handiplagistes, recrues, équipe administrative.', '🏖️', 'b4'],
+    ['vivier', 'Anciens du vivier', 'Les anciens qui ont accepté d\'être recontactés.', '⭐', 'b5'],
   ];
+  var TYPES = {
+    information: 'Annonce, programme, nouvel atelier… Les usagers qui ont refusé ces informations sont retirés, et un lien « Ne plus recevoir ces informations » est ajouté.',
+    service: 'Fermeture de la plage, changement d\'horaire d\'un événement… Il part à toutes les personnes concernées.',
+  };
   async function nouveau() {
     if (!options) {
       corps.innerHTML = '<p class="ml-note">Chargement…</p>';
@@ -55,51 +59,67 @@
     }
     var g = brouillon.groupe;
     var saisonCourante = new Date().getFullYear();
-    corps.innerHTML = ''
+    var src = SOURCES.find(function (s) { return s[0] === g.source; }) || SOURCES[0];
+    corps.innerHTML = '<div class="ml-grille"><div class="ml-gauche">'
       + '<section class="ml-carte" aria-labelledby="ml-t1"><h2 id="ml-t1"><span class="ml-num">1</span> À qui ?</h2>'
       +   '<div class="ml-sources" role="radiogroup" aria-label="Destinataires">' + SOURCES.map(function (s) {
-            return '<label class="ml-source"><input type="radio" name="ml-source" value="' + s[0] + '"' + (g.source === s[0] ? ' checked' : '') + '><span><b>' + s[1] + '</b><small>' + s[2] + '</small></span></label>';
+            return '<label class="ml-source"><input type="radio" name="ml-source" value="' + s[0] + '"' + (g.source === s[0] ? ' checked' : '') + '><span><i class="ml-ico ' + s[4] + '" aria-hidden="true">' + s[3] + '</i><b>' + s[1] + '</b></span></label>';
           }).join('') + '</div>'
+      +   '<p class="ml-aide" id="ml-src-desc">' + esc(src[2]) + '</p>'
       +   '<div id="ml-filtres" class="ml-filtres"></div>'
-      +   '<p class="ml-compte" id="ml-compte" aria-live="polite"></p>'
       + '</section>'
-      + '<section class="ml-carte" aria-labelledby="ml-t2"><h2 id="ml-t2"><span class="ml-num">2</span> Type de message</h2>'
-      +   '<div class="ml-types" role="radiogroup" aria-label="Type de message">'
-      +     '<label class="ml-source"><input type="radio" name="ml-type" value="information"' + (brouillon.type === 'information' ? ' checked' : '') + '><span><b>Information du CCAS</b><small>Annonce, programme, nouvel atelier… Les usagers qui ont refusé ces informations sont retirés, et un lien « Ne plus recevoir ces informations » est ajouté.</small></span></label>'
-      +     '<label class="ml-source"><input type="radio" name="ml-type" value="service"' + (brouillon.type === 'service' ? ' checked' : '') + '><span><b>Message de service</b><small>Fermeture de la plage, changement d\'horaire d\'un événement… Il part à toutes les personnes concernées.</small></span></label>'
-      +   '</div>'
-      + '</section>'
-      + '<section class="ml-carte" aria-labelledby="ml-t3"><h2 id="ml-t3"><span class="ml-num">3</span> Le message</h2>'
-      +   '<div class="ml-modele-barre"><label>Partir d\'un modèle <select id="ml-modele"><option value="">—</option></select></label></div>'
+      + '<section class="ml-carte" aria-labelledby="ml-t2"><div class="ml-carte-tete"><h2 id="ml-t2"><span class="ml-num">2</span> Le message</h2>'
+      +   '<div class="ml-bascule" role="radiogroup" aria-label="Type de message">'
+      +     '<label><input type="radio" name="ml-type" value="information"' + (brouillon.type === 'information' ? ' checked' : '') + '><span>Information du CCAS</span></label>'
+      +     '<label><input type="radio" name="ml-type" value="service"' + (brouillon.type === 'service' ? ' checked' : '') + '><span>Message de service</span></label>'
+      +   '</div></div>'
+      +   '<p class="ml-aide" id="ml-type-desc">' + esc(TYPES[brouillon.type]) + '</p>'
       +   '<label class="ml-champ">Objet<input id="ml-sujet" maxlength="150" value="' + esc(brouillon.sujet) + '" placeholder="ex. Le programme de l\'été à la Handiplage"></label>'
       +   '<div class="ml-champ"><span id="ml-lbl-msg">Message</span>'
       +     '<div class="ml-outils" role="toolbar" aria-label="Mise en forme">'
-      +       '<button type="button" data-cmd="titre" title="Titre">Titre</button><button type="button" data-cmd="bold" title="Gras"><b>G</b></button><button type="button" data-cmd="italic" title="Italique"><i>I</i></button>'
+      +       '<button type="button" data-cmd="bold" title="Gras"><b>G</b></button><button type="button" data-cmd="italic" title="Italique"><i>I</i></button><button type="button" data-cmd="titre" title="Titre">Titre</button>'
       +       '<button type="button" data-cmd="insertUnorderedList" title="Liste à puces">• Liste</button><button type="button" data-cmd="lien" title="Lien">Lien</button>'
       +       '<label class="ml-outil-fichier" title="Image (affiche, photo)">Image<input type="file" id="ml-image" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>'
       +       '<button type="button" data-cmd="prenom" title="Insère le prénom de chaque destinataire">{prénom}</button>'
+      +       '<label class="ml-outil-modele">Modèle <select id="ml-modele"><option value="">—</option></select></label>'
       +     '</div>'
       +     '<div id="ml-editeur" class="ml-editeur" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="ml-lbl-msg">' + (brouillon.html || '<p>Bonjour {prénom},</p><p></p>') + '</div>'
       +     '<small class="ml-aide">{prénom} est remplacé par le prénom de chaque personne. L\'en-tête « Handiplage · CCAS d\'Antibes » et le pied de message sont ajoutés automatiquement.</small>'
       +   '</div>'
-      +   '<div class="ml-pj"><label class="ml-bouton">Joindre un PDF<input type="file" id="ml-pj" accept="application/pdf" hidden></label><span id="ml-pj-nom">' + (brouillon.pj ? '📎 ' + esc(brouillon.pj.nom) + ' <button type="button" class="ml-lien" id="ml-pj-retirer">retirer</button>' : '') + '</span></div>'
-      +   '<div class="ml-actions-msg"><button type="button" class="ml-bouton" id="ml-apercu-btn">Aperçu sur téléphone</button><button type="button" class="ml-bouton" id="ml-essai">M\'envoyer un essai</button><button type="button" class="ml-bouton" id="ml-sauver-modele">Enregistrer comme modèle</button></div>'
-      +   '<div id="ml-apercu" class="ml-apercu" hidden><iframe title="Aperçu du message sur téléphone" id="ml-apercu-cadre"></iframe></div>'
+      +   '<div class="ml-actions-msg"><label class="ml-bouton">📎 Joindre un PDF<input type="file" id="ml-pj" accept="application/pdf" hidden></label><button type="button" class="ml-bouton" id="ml-essai">M\'envoyer un essai</button><button type="button" class="ml-bouton" id="ml-sauver-modele">Enregistrer comme modèle</button></div>'
+      +   '<span id="ml-pj-nom">' + (brouillon.pj ? '📎 ' + esc(brouillon.pj.nom) + ' <button type="button" class="ml-lien" id="ml-pj-retirer">retirer</button>' : '') + '</span>'
       +   '<p class="ml-etat" id="ml-etat-msg" role="status"></p>'
-      + '</section>'
-      + '<section class="ml-carte" aria-labelledby="ml-t4"><h2 id="ml-t4"><span class="ml-num">4</span> Envoi</h2>'
-      +   '<div class="ml-types" role="radiogroup" aria-label="Quand">'
-      +     '<label class="ml-source mini"><input type="radio" name="ml-quand" value="maintenant"' + (!brouillon.quand ? ' checked' : '') + '><span><b>Maintenant</b></span></label>'
-      +     '<label class="ml-source mini"><input type="radio" name="ml-quand" value="plus_tard"' + (brouillon.quand ? ' checked' : '') + '><span><b>Programmer</b> <input type="datetime-local" id="ml-date" value="' + esc(brouillon.quand) + '" aria-label="Date et heure de l\'envoi"></span></label>'
-      +   '</div>'
-      +   '<div id="ml-confirmer"></div>'
-      +   '<button type="button" class="ml-bouton ml-primaire" id="ml-envoyer">Envoyer…</button>'
-      + '</section>';
+      + '</section></div>'
+      // Colonne de droite : nombre de destinataires, aperçu en direct, envoi
+      + '<aside class="ml-cote" aria-label="Aperçu et envoi">'
+      +   '<section class="ml-carte ml-compte" aria-live="polite"><small>Destinataires</small><div id="ml-compte"></div></section>'
+      +   '<section class="ml-carte ml-apercu"><div class="ml-apercu-tete"><small>Aperçu</small><div class="ml-appareils" role="radiogroup" aria-label="Appareil de l\'aperçu">'
+      +     [['tel', 'Téléphone', '📱'], ['tablette', 'Tablette', '💻'], ['ordi', 'Ordinateur', '🖥️']].map(function (a) { return '<label title="' + a[1] + '"><input type="radio" name="ml-appareil" value="' + a[0] + '"' + (appareil === a[0] ? ' checked' : '') + '><span>' + a[1] + '</span></label>'; }).join('')
+      +   '</div></div><div class="ml-ecran" id="ml-ecran" data-appareil="' + appareil + '"><iframe title="Aperçu du message" id="ml-apercu-cadre" tabindex="-1"></iframe></div>'
+      +   '<button type="button" class="ml-bouton ml-agrandir" id="ml-agrandir">⤢ Voir en grand</button></section>'
+      +   '<section class="ml-carte ml-envoi-bloc" aria-labelledby="ml-t3"><h2 id="ml-t3" class="ml-vh">Envoi</h2>'
+      +     '<div class="ml-bascule large" role="radiogroup" aria-label="Quand envoyer">'
+      +       '<label><input type="radio" name="ml-quand" value="maintenant"' + (!brouillon.quand ? ' checked' : '') + '><span>Maintenant</span></label>'
+      +       '<label><input type="radio" name="ml-quand" value="plus_tard"' + (brouillon.quand ? ' checked' : '') + '><span>Programmer</span></label>'
+      +     '</div>'
+      +     '<label class="ml-champ" id="ml-date-zone"' + (brouillon.quand ? '' : ' hidden') + '>Date et heure<input type="datetime-local" id="ml-date" value="' + esc(brouillon.quand) + '"></label>'
+      +     '<div id="ml-confirmer"></div>'
+      +     '<button type="button" class="ml-bouton ml-primaire ml-gros" id="ml-envoyer">Envoyer…</button>'
+      +   '</section>'
+      + '</aside></div>';
 
     // Destinataires
-    document.querySelectorAll('input[name="ml-source"]').forEach(function (r) { r.addEventListener('change', function () { brouillon.groupe = { source: r.value }; filtres(); compter(); }); });
-    document.querySelectorAll('input[name="ml-type"]').forEach(function (r) { r.addEventListener('change', function () { brouillon.type = r.value; compter(); }); });
-    filtres(); compter();
+    document.querySelectorAll('input[name="ml-source"]').forEach(function (r) { r.addEventListener('change', function () {
+      brouillon.groupe = { source: r.value }; $('ml-src-desc').textContent = SOURCES.find(function (s) { return s[0] === r.value; })[2]; filtres(); compter();
+    }); });
+    document.querySelectorAll('input[name="ml-type"]').forEach(function (r) { r.addEventListener('change', function () { brouillon.type = r.value; $('ml-type-desc').textContent = TYPES[r.value]; compter(); apercu(); }); });
+    document.querySelectorAll('input[name="ml-quand"]').forEach(function (r) { r.addEventListener('change', function () {
+      var tard = r.value === 'plus_tard'; $('ml-date-zone').hidden = !tard; if (!tard) brouillon.quand = ''; majBoutonEnvoi(); if (tard) $('ml-date').focus();
+    }); });
+    document.querySelectorAll('input[name="ml-appareil"]').forEach(function (r) { r.addEventListener('change', function () { appareil = r.value; ajusterEcran(); }); });
+    window.addEventListener('resize', ajusterEcran);
+    $('ml-agrandir').addEventListener('click', ouvrirGrand);
+    filtres(); compter(); apercu(); ajusterEcran();
     // Modèles
     supabaseClient.from('mailing_modeles').select('*').order('nom').then(function (r) {
       var s = $('ml-modele'); if (!s) return;
@@ -107,7 +127,7 @@
       s.addEventListener('change', function () {
         var o = s.options[s.selectedIndex]; if (!o || !o._m) return;
         if (($('ml-editeur').textContent || '').trim().length > 20 && !confirm('Remplacer le message en cours par le modèle « ' + o._m.nom + ' » ?')) { s.value = ''; return; }
-        $('ml-sujet').value = o._m.sujet; $('ml-editeur').innerHTML = o._m.corps; s.value = '';
+        $('ml-sujet').value = o._m.sujet; $('ml-editeur').innerHTML = o._m.corps; s.value = ''; apercu();
       });
     });
     // Éditeur
@@ -123,6 +143,8 @@
         else document.execCommand(c, false, null);
       });
     });
+    // Aperçu mis à jour pendant la saisie
+    ed.addEventListener('input', apercu); $('ml-sujet').addEventListener('input', apercu);
     ed.addEventListener('paste', function (e) { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text')); });
     $('ml-image').addEventListener('change', async function (e) {
       var f = e.target.files[0]; if (!f) return;
@@ -133,7 +155,7 @@
       if (up.error) { etat('Image non envoyée : ' + up.error.message); return; }
       var url = supabaseClient.storage.from('mailing').getPublicUrl(chemin).data.publicUrl;
       ed.focus(); document.execCommand('insertHTML', false, '<p><img src="' + esc(url) + '" alt=""></p>');
-      etat('Image ajoutée.');
+      etat('Image ajoutée.'); apercu();
     });
     $('ml-pj').addEventListener('change', async function (e) {
       var f = e.target.files[0]; if (!f) return;
@@ -146,10 +168,6 @@
       brouillon.pj = { chemin: chemin, nom: f.name }; garderBrouillon(); nouveau();
     });
     var bRet = $('ml-pj-retirer'); if (bRet) bRet.addEventListener('click', function () { brouillon.pj = null; garderBrouillon(); nouveau(); });
-    $('ml-apercu-btn').addEventListener('click', function () {
-      var z = $('ml-apercu'); z.hidden = !z.hidden;
-      if (!z.hidden) $('ml-apercu-cadre').srcdoc = apercuHtml();
-    });
     $('ml-essai').addEventListener('click', async function () {
       if (!message()) return;
       var b = this; b.disabled = true; etat('Envoi de l\'essai…');
@@ -165,10 +183,57 @@
       etat(r.error ? 'Modèle non enregistré : ' + r.error.message : 'Modèle « ' + nom.trim() + ' » enregistré.');
     });
     // Envoi : récapitulatif à confirmer
-    $('ml-date').addEventListener('focus', function () { document.querySelector('input[name="ml-quand"][value="plus_tard"]').checked = true; });
+    $('ml-date').addEventListener('change', function () { brouillon.quand = this.value; });
     $('ml-envoyer').addEventListener('click', confirmer);
   }
 
+  // Aperçu à la largeur réelle de l'appareil (téléphone 375, tablette 768, ordinateur 1200), réduit pour tenir dans la colonne
+  var appareil = 'tel', LARGEURS = { tel: 375, tablette: 768, ordi: 1200 }, HAUTEURS = { tel: 1.75, tablette: 1.3, ordi: 0.75 };
+  function ajusterEcran() {
+    var z = $('ml-ecran'), f = $('ml-apercu-cadre'); if (!z || !f) return;
+    z.dataset.appareil = appareil;
+    var w = LARGEURS[appareil], k = Math.min(1, z.clientWidth / w), bord = z.offsetHeight - z.clientHeight;
+    f.style.width = w + 'px'; f.style.height = Math.round(w * HAUTEURS[appareil]) + 'px'; f.style.transform = 'scale(' + k + ')';
+    z.style.height = Math.round(w * HAUTEURS[appareil] * k + bord) + 'px';
+  }
+  // Aperçu en grand (fenêtre par-dessus la page), même choix d'appareil
+  function ouvrirGrand() {
+    var d = $('ml-grand');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'ml-grand'; d.className = 'ml-grand'; d.setAttribute('aria-labelledby', 'ml-grand-titre');
+      d.innerHTML = '<div class="ml-grand-tete"><h2 id="ml-grand-titre">Aperçu du message</h2><div class="ml-appareils" role="radiogroup" aria-label="Appareil">'
+        + [['tel', 'Téléphone'], ['tablette', 'Tablette'], ['ordi', 'Ordinateur']].map(function (a) { return '<label><input type="radio" name="ml-appareil-grand" value="' + a[0] + '"><span>' + a[1] + '</span></label>'; }).join('')
+        + '</div><button type="button" class="ml-bouton" id="ml-grand-fermer">Fermer</button></div><div class="ml-grand-zone"><div class="ml-ecran" id="ml-grand-ecran"><iframe title="Aperçu du message en grand" id="ml-grand-cadre"></iframe></div></div>';
+      document.body.appendChild(d);
+      d.querySelectorAll('input').forEach(function (r) { r.addEventListener('change', function () { appareil = r.value; var x = document.querySelector('input[name="ml-appareil"][value="' + appareil + '"]'); if (x) x.checked = true; ajusterEcran(); ajusterGrand(); }); });
+      $('ml-grand-fermer').addEventListener('click', function () { d.close(); });
+      d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+      window.addEventListener('resize', function () { if (d.open) ajusterGrand(); });
+    }
+    d.querySelector('input[value="' + appareil + '"]').checked = true;
+    $('ml-grand-cadre').srcdoc = apercuHtml();
+    d.showModal(); ajusterGrand();
+  }
+  function ajusterGrand() {
+    var z = $('ml-grand-ecran'), f = $('ml-grand-cadre'), zone = z.parentNode; if (!z) return;
+    z.dataset.appareil = appareil;
+    var w = LARGEURS[appareil], h = Math.round(w * HAUTEURS[appareil]);
+    var bordure = appareil === 'tel' ? 16 : 10;
+    var marge = 32, k = Math.min(1, (zone.clientWidth - marge - bordure) / w, (zone.clientHeight - marge - bordure) / h);
+    f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.transform = 'scale(' + k + ')';
+    z.style.width = Math.round(w * k + bordure) + 'px'; z.style.height = Math.round(h * k + bordure) + 'px';
+  }
+  var minuteurApercu = null;
+  function apercu() {
+    clearTimeout(minuteurApercu);
+    minuteurApercu = setTimeout(function () { var f = $('ml-apercu-cadre'); if (f) f.srcdoc = apercuHtml(); }, 200);
+  }
+  function majBoutonEnvoi() {
+    var b = $('ml-envoyer'); if (!b) return;
+    var tard = (document.querySelector('input[name="ml-quand"]:checked') || {}).value === 'plus_tard';
+    var n = dernierCompte ? dernierCompte.total : null;
+    b.textContent = (tard ? 'Programmer' : 'Envoyer') + (n != null ? ' à ' + n + ' personne' + (n > 1 ? 's' : '') : '') + '…';
+  }
   function etat(t) { var e = $('ml-etat-msg'); if (e) e.textContent = t; }
   function message() {
     if (!$('ml-sujet').value.trim()) { etat('Écrivez l\'objet du message.'); $('ml-sujet').focus(); return false; }
@@ -179,8 +244,8 @@
     var prenom = (session.user.user_metadata && session.user.user_metadata.prenom) || 'Marie';
     var html = $('ml-editeur').innerHTML.replace(/\{\s*pr[ée]nom\s*\}/gi, esc(prenom));
     return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#f3f6fa;font-family:Arial,sans-serif;color:#1f2a3d}'
-      + '.c{background:#fff;border-radius:12px;margin:14px;padding:20px;font-size:16px;line-height:1.55}img{max-width:100%;height:auto;border-radius:8px}h2{font-size:20px}a{color:#05559b}'
-      + '.o{margin:14px 14px 0;font-weight:bold}.p{margin:10px 22px 20px;font-size:12.5px;color:#5b6576}</style></head><body>'
+      + 'body{padding:0 14px}body>*{max-width:600px;box-sizing:border-box}.c{background:#fff;border-radius:12px;margin:14px auto;padding:20px;font-size:16px;line-height:1.55}img{max-width:100%;height:auto;border-radius:8px}h2{font-size:20px}a{color:#05559b}'
+      + '.o{margin:14px auto 0;padding:0 4px;font-weight:bold}.p{margin:10px auto 20px;padding:0 8px;font-size:12.5px;color:#5b6576}</style></head><body>'
       + '<p class="o">Objet : ' + esc($('ml-sujet').value.replace(/\{\s*pr[ée]nom\s*\}/gi, prenom)) + '</p>'
       + '<div class="c"><p style="margin:0 0 14px;color:#05559b;font-weight:bold;font-size:14px">Handiplage · CCAS d\'Antibes</p>' + html + '</div>'
       + '<p class="p">' + (brouillon.type === 'information' ? 'Vous recevez cet e-mail car vous avez accepté de recevoir les informations du CCAS d\'Antibes. <u>Ne plus recevoir ces informations</u>.' : 'Message de service de la Handiplage (CCAS d\'Antibes).') + (brouillon.pj ? '<br>📎 ' + esc(brouillon.pj.nom) : '') + '</p></body></html>';
@@ -235,9 +300,9 @@
     minuteur = setTimeout(async function () {
       try {
         var r = await appeler({ action: 'apercu', groupe: brouillon.groupe, type: brouillon.type });
-        dernierCompte = r;
+        dernierCompte = r; majBoutonEnvoi();
         var jours = r.jour.quota ? Math.ceil(Math.max(0, r.total - r.jour.restant) / r.jour.quota) : 0;
-        z.innerHTML = '<b>' + r.total + ' destinataire' + (r.total > 1 ? 's' : '') + '</b>'
+        z.innerHTML = '<b class="ml-chiffre">' + r.total + '</b>'
           + (r.exclus ? '<span>' + r.exclus + ' personne' + (r.exclus > 1 ? 's' : '') + ' retirée' + (r.exclus > 1 ? 's' : '') + ' (refus des informations du CCAS)</span>' : '')
           + (r.exemples.length ? '<small>Par exemple : ' + r.exemples.map(esc).join(', ') + (r.total > r.exemples.length ? '…' : '') + '</small>' : '')
           + '<small>Aujourd\'hui : ' + r.jour.envoyes + ' / ' + r.jour.quota + ' e-mails du mailing déjà envoyés.'
@@ -259,7 +324,7 @@
       + '<li>' + (plusTard ? 'Le ' + new Date(quand).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'Tout de suite') + '</li></ul>'
       + '<div class="ml-actions-msg"><button type="button" class="ml-bouton ml-primaire" id="ml-go">' + (plusTard ? 'Programmer l\'envoi' : 'Envoyer maintenant') + '</button><button type="button" class="ml-bouton" id="ml-pas">Modifier</button></div></div>';
     $('ml-envoyer').hidden = true; $('ml-go').focus();
-    $('ml-pas').addEventListener('click', function () { z.innerHTML = ''; $('ml-envoyer').hidden = false; });
+    $('ml-pas').addEventListener('click', function () { z.innerHTML = ''; $('ml-envoyer').hidden = false; $('ml-envoyer').focus(); });
     $('ml-go').addEventListener('click', async function () {
       var b = this; b.disabled = true; b.textContent = 'Envoi…';
       try {

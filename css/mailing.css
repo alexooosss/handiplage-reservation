@@ -1,7 +1,7 @@
 /* Page Mailing (mailing.html, js/mailing.js) */
 .ml-page { background: #eef2f6; }
 .ml-entete-liens { display: flex; gap: 8px; align-items: center; }
-.ml-main { max-width: 980px; margin: 0 auto; padding: 24px 20px 48px; display: grid; gap: 16px; }
+.ml-main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; display: grid; gap: 16px; }
 .ml-tete h1 { margin: 0; font-size: 28px; color: #0f1b2e; }
 .ml-sous { margin: 4px 0 14px; color: #475569; }
 .ml-onglets { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -25,9 +25,41 @@
 .ml-filtres label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: #334155; }
 .ml-filtres select, .ml-filtres input[type="date"] { font: inherit; font-weight: 400; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px; background: #fff; min-width: 180px; }
 .ml-case { display: flex !important; flex-direction: row; align-items: center; gap: 8px; font-weight: 600 !important; }
-.ml-compte { margin: 0; padding: 12px 14px; border-radius: 12px; background: #f1f6fc; display: grid; gap: 4px; }
-.ml-compte b { font-size: 17px; color: #05559b; }
-.ml-compte small { color: #475569; }
+/* Disposition en deux colonnes : saisie à gauche, destinataires / aperçu / envoi à droite */
+.ml-grille { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.ml-gauche { display: grid; gap: 16px; min-width: 0; }
+.ml-cote { display: grid; gap: 12px; position: sticky; top: 12px; }
+.ml-cote > .ml-carte { padding: 14px 16px; gap: 8px; }
+.ml-cote small, .ml-apercu-tete small { color: #64748b; font-size: 13px; font-weight: 700; }
+.ml-carte-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ml-sources { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ml-source > span .ml-ico { justify-self: center; }
+.ml-sources .ml-source > span { justify-items: center; text-align: center; gap: 6px; padding: 12px 8px; font-size: 14px; }
+.ml-ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-style: normal; font-size: 18px; }
+.ml-ico.b1 { background: #e3edf9; } .ml-ico.b2 { background: #fdf0d8; } .ml-ico.b3 { background: #e7f6ec; } .ml-ico.b4 { background: #efe9fb; } .ml-ico.b5 { background: #fde8e8; }
+.ml-carte > .ml-aide { margin: -4px 0 0; }
+/* Interrupteurs (type, quand, appareil) */
+.ml-bascule, .ml-appareils { display: inline-flex; border: 1.5px solid #cbd5e1; border-radius: 999px; padding: 3px; gap: 3px; background: #fff; }
+.ml-bascule label, .ml-appareils label { position: relative; cursor: pointer; }
+.ml-bascule input, .ml-appareils input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.ml-bascule span, .ml-appareils span { display: block; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 13.5px; color: #1f2a3d; white-space: nowrap; }
+.ml-appareils span { padding: 4px 10px; font-size: 12.5px; }
+.ml-bascule input:checked + span, .ml-appareils input:checked + span { background: #05559b; color: #fff; }
+.ml-bascule input:focus-visible + span, .ml-appareils input:focus-visible + span { outline: 3px solid #05559b; outline-offset: 2px; }
+.ml-bascule.large { display: flex; } .ml-bascule.large label { flex: 1; text-align: center; }
+.ml-outil-modele { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #334155; }
+.ml-outil-modele select { font: inherit; font-weight: 400; padding: 5px 8px; border: 1px solid #dbe3ee; border-radius: 8px; background: #fff; max-width: 170px; }
+#ml-pj-nom:empty { display: none; }
+/* Compteur */
+.ml-compte #ml-compte { display: grid; gap: 4px; font-size: 13.5px; color: #475569; }
+.ml-chiffre { font-size: 32px; line-height: 1; font-weight: 900; color: #05559b; }
+.ml-compte #ml-compte small { font-weight: 400; }
+/* Aperçu : la page réelle (largeur de l'appareil) réduite pour tenir dans la colonne */
+.ml-apercu-tete { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ml-ecran { position: relative; overflow: hidden; background: #f3f6fa; border: 5px solid #10162a; border-radius: 12px; }
+.ml-ecran[data-appareil="tel"] { width: 230px; justify-self: center; border-width: 8px; border-radius: 30px; }
+.ml-ecran iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: #f3f6fa; }
+.ml-gros { justify-self: stretch; justify-content: center; min-height: 48px; font-size: 15px; }
 .ml-champ { display: grid; gap: 6px; font-weight: 700; color: #334155; font-size: 14px; }
 .ml-champ input { font: inherit; font-weight: 400; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; }
 .ml-outils { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border: 1.5px solid #cbd5e1; border-bottom: 0; border-radius: 10px 10px 0 0; background: #f8fafc; }
@@ -47,9 +79,8 @@
 .ml-primaire { background: #05559b; border-color: #05559b; color: #fff; justify-self: start; }
 .ml-danger { color: #b42318; border-color: #f2b8b5; }
 .ml-lien { border: 0; background: none; color: #05559b; text-decoration: underline; font: inherit; cursor: pointer; padding: 0; }
-.ml-apercu { display: grid; justify-items: center; padding: 12px; background: #e2e8f0; border-radius: 14px; }
-.ml-apercu iframe { width: 375px; max-width: 100%; height: 620px; border: 8px solid #10162a; border-radius: 30px; background: #f3f6fa; }
-.ml-apercu[hidden] { display: none; }
+.ml-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
 .ml-etat { margin: 0; color: #334155; min-height: 1em; font-size: 14px; }
 .ml-recap { border: 2px solid #05559b; background: #f1f6fc; border-radius: 14px; padding: 14px 16px; display: grid; gap: 8px; }
 .ml-recap p, .ml-recap ul { margin: 0; }
@@ -68,8 +99,30 @@
 .ml-progres span { display: block; height: 100%; background: #2e7d32; }
 .ml-ko { color: #b42318; font-weight: 700; }
 .ml-echecs ul { margin: 4px 0 0; padding-left: 20px; font-size: 14px; }
+@media (max-height: 820px) { .ml-cote { position: static; } }
+@media (max-width: 1100px) {
+  .ml-sources { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+}
+@media (max-width: 900px) {
+  .ml-grille { grid-template-columns: minmax(0, 1fr); }
+  .ml-cote { position: static; }
+}
 @media (max-width: 640px) {
+  .ml-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ml-carte-tete .ml-bascule { display: flex; width: 100%; } .ml-carte-tete .ml-bascule label { flex: 1; text-align: center; }
+  .ml-bascule span { padding: 6px 8px; font-size: 13px; white-space: normal; }
+  .ml-outil-modele { margin-left: 0; }
   .ml-main { padding: 16px 12px 40px; }
   .ml-tete h1 { font-size: 24px; }
   .ml-espaces { display: none; }
 }
+.ml-bouton.ml-gros { justify-self: stretch; justify-content: center; }
+.ml-agrandir { justify-self: center; min-height: 34px; font-size: 13px; }
+/* Aperçu en grand */
+.ml-grand { margin: auto; width: min(1280px, 96vw); height: 92vh; max-width: none; max-height: none; border: 0; border-radius: 18px; padding: 0; background: #e2e8f0; }
+.ml-grand[open] { display: flex; flex-direction: column; }
+.ml-grand::backdrop { background: rgba(15, 27, 46, .55); }
+.ml-grand-tete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: #fff; }
+.ml-grand-tete h2 { margin: 0 auto 0 0; font-size: 18px; color: #0f1b2e; }
+.ml-grand-zone { flex: 1; min-height: 0; display: grid; place-items: center; padding: 16px; }
+.ml-grand .ml-ecran[data-appareil="tel"] { width: auto; }
