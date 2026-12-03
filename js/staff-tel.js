@@ -46,7 +46,9 @@ function _telInstallerBarre() {
   nav.id = 'tel-barre';
   nav.className = 'tel-barre';
   nav.setAttribute('aria-label', 'Sections');
-  nav.innerHTML = TEL_ONGLETS.map(function(o) {
+  nav.innerHTML = TEL_ONGLETS.filter(function(o) {
+    return o.vue !== 'messages' || typeof hpDroit !== 'function' || hpDroit('messages');
+  }).map(function(o) {
     return '<button type="button" class="tel-onglet" data-vue="' + o.vue + '">'
       + _telSvg(TEL_ICO[o.ico]) + '<span>' + o.label + '</span>'
       + (o.vue === 'messages' ? '<span class="tel-pastille" id="tel-pastille" hidden></span>' : '')

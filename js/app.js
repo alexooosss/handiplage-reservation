@@ -145,8 +145,8 @@ const App = (() => {
       });
     }
 
-    // Badge non-lus
-    if (typeof getUnreadCount === 'function') {
+    // Badge non-lus (comptes qui ont le droit « Messages des usagers »)
+    if (typeof getUnreadCount === 'function' && (typeof hpDroit !== 'function' || hpDroit('messages'))) {
       getUnreadCount().then(function(count) {
         const badge = document.getElementById('messages-badge');
         if (badge) {
@@ -158,6 +158,8 @@ const App = (() => {
   }
 
   function showView(view, inscriptionId) {
+    // Messages des usagers : seulement avec le droit « messages » (la base le vérifie aussi)
+    if (view === 'messages' && typeof hpDroit === 'function' && !hpDroit('messages')) view = 'carte';
     if (_currentView === 'mc' && view !== 'mc' && typeof unsubscribeMc === 'function') {
       unsubscribeMc();
     }

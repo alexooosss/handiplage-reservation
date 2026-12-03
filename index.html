@@ -183,6 +183,8 @@
         window.HP_DROITS = droitsDe(session);
         window.HP_RESPONSABLE = estResponsable(session);
         if (hpDroit('plans')) document.getElementById('btn-plans-tab').hidden = false;
+        // Messages des usagers : responsables seulement (droit « messages »)
+        if (!hpDroit('messages')) document.getElementById('btn-messages-tab').hidden = true;
         // Sans accès au Planning : pas de « Changer d'espace »
         if (!accesPlanning(session)) { var lc = document.getElementById('lien-choix'); if (lc) lc.hidden = true; }
         var mapEl = document.getElementById('beach-map');
@@ -191,7 +193,7 @@
         App.init();
         // Raccourci depuis l'écran de choix (choix.html) : index.html#inscription ouvre directement l'onglet
         var vueDemandee = location.hash.slice(1);
-        var vuesPossibles = ['planning', 'mc', 'inscription', 'groupes', 'messages', 'evenements', 'stats'].concat(hpDroit('plans') ? ['plans'] : []);
+        var vuesPossibles = ['planning', 'mc', 'inscription', 'groupes', 'evenements', 'stats'].concat(hpDroit('messages') ? ['messages'] : [], hpDroit('plans') ? ['plans'] : []);
         if (vuesPossibles.indexOf(vueDemandee) !== -1) {
           history.replaceState(null, '', location.pathname + location.search);
           App.showView(vueDemandee);

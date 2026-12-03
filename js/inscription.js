@@ -349,7 +349,7 @@ async function _showInscDashboard(container, inscriptions, saison) {
 
   // Réponses d'usagers reçues après un refus (non lues), depuis Messages
   let reponses = [];
-  if (typeof getMessages === 'function') {
+  if (typeof getMessages === 'function' && (typeof hpDroit !== 'function' || hpDroit('messages'))) {
     try {
       reponses = (await getMessages()).filter(m => m.contenu && !m.lu && !m.sujet);
     } catch (e) { reponses = []; }

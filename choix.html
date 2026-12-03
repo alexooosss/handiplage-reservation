@@ -139,8 +139,9 @@
     // ── Raccourcis (index.html#vue ouvre directement l'onglet ; ?page= pour le Planning)
     var liensResa = [
       ['Plage', 'index.html#carte'], ['Réservations', 'index.html#planning'], ['Inscriptions', 'index.html#inscription', 'badge-insc'],
-      ['Groupes', 'index.html#groupes'], ['Messages', 'index.html#messages', 'badge-msg'],
+      ['Groupes', 'index.html#groupes'],
     ];
+    if (aDroit(session, 'messages')) liensResa.push(['Messages', 'index.html#messages', 'badge-msg']);
     if (responsable) liensResa.push(['Plans', 'index.html#plans']);
     var liensPlanning = responsable
       ? [['Planning du mois', planning + '?page=planning'], ['Demandes', planning + '?page=demandes', 'badge-dem'], ['Équipe', planning + '?page=equipe'], ['Heures', planning + '?page=heures']]
@@ -232,7 +233,7 @@
         if (!r.error) badge('badge-insc', r.count, 'à valider');
       } catch (e) {}
     })();
-    (async function () {
+    if (aDroit(session, 'messages')) (async function () {
       try {
         var r = await supabaseClient.from('messages').select('id', { count: 'exact', head: true }).eq('lu', false).not('contenu', 'is', null);
         if (!r.error) badge('badge-msg', r.count, 'non lus');

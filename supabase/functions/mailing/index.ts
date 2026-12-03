@@ -16,7 +16,7 @@ const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 const esc = (s: string) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const LOT_MAX = 120   // e-mails au plus par passage (la fonction a un temps limité ; la suite part au passage suivant)
-const DROITS_TOUS = ['reservations', 'plans', 'levee_suspension', 'evenements', 'reglement_liens', 'export_adresses', 'planning_voir', 'planning_modifier', 'recrutement', 'reglages', 'mailing', 'comptes']
+const DROITS_TOUS = ['reservations', 'messages', 'plans', 'levee_suspension', 'evenements', 'reglement_liens', 'export_adresses', 'planning_voir', 'planning_modifier', 'recrutement', 'reglages', 'mailing', 'comptes']
 // deno-lint-ignore no-explicit-any
 const droitsDe = (u: any): string[] => { const m = u?.app_metadata ?? {}; if (m.role !== 'staff') return []; return Array.isArray(m.droits) ? m.droits : m.responsable ? DROITS_TOUS : ['reservations'] }
 const site = () => (Deno.env.get('SITE_URL') ?? 'https://alexooosss.github.io/handiplage-reservation').replace(/\/$/, '')

@@ -346,7 +346,7 @@ async function cloreRenfort(admin: any, id: string) {
 /* ───────── Comptes et profils de l'équipe administrative ───────── */
 // Un profil = un nom et une liste de droits. Chaque compte de l'équipe a un profil ; ses droits sont recopiés
 // dans son compte (app_metadata.droits, lus par la base avec auth_droit). Un compte retiré est bloqué à la connexion.
-export const DROITS = ['reservations', 'plans', 'levee_suspension', 'evenements', 'reglement_liens', 'export_adresses',
+export const DROITS = ['reservations', 'messages', 'plans', 'levee_suspension', 'evenements', 'reglement_liens', 'export_adresses',
   'planning_voir', 'planning_modifier', 'recrutement', 'reglages', 'mailing', 'comptes']
 // deno-lint-ignore no-explicit-any
 export function droitsDe(u: any): string[] {
