@@ -49,6 +49,8 @@ var REC_ARTICLES_DEFAUT = [
 ];
 var REC_TAILLES = { vetement: ['S', 'M', 'L', 'XL', 'XXL'], tete: ['S/M', 'L/XL'], pointure: ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45'] };
 function articleDe(articles, cle) { return (articles || REC_ARTICLES_DEFAUT).find(function (a) { return a.cle === cle; }) || null; }
+// Tailles proposées pour un article (réglables) ; sinon la liste par défaut de sa sorte
+function taillesDe(a) { return a && a.tailles && a.tailles.length ? a.tailles : REC_TAILLES[(a && a.taille) || 'vetement'] || []; }
 function articlesAjoutes(articles) { return (articles || []).filter(function (a) { return !a.cle && a.actif && a.taille !== 'aucune'; }); }
 function actif(articles, cle) { var a = articleDe(articles, cle); return !!(a && a.actif); }
 
@@ -181,6 +183,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     if (lbl) lbl.innerHTML = 'Vos ' + nbT + ' t-shirts : combien de chaque sorte ? <span class="req" aria-hidden="true">*</span>';
     ['r-coton', 'r-antiuv'].forEach(function (id) { if ($(id)) $(id).max = nbT; });
     // Articles ajoutés : une liste de tailles chacun, après les articles d'origine
+    // Listes des articles d'origine : tailles réglées (une taille déjà saisie hors liste est gardée)
+    var SELECTS = { tshirt: ['r-tshirt', 'tshirt_taille'], short: ['r-short', 'short_taille'], tete: ['r-tete', 'tour_tete'], chaussures: ['r-pointure', 'pointure'] };
+    Object.keys(SELECTS).forEach(function (cle) {
+      var sel = $(SELECTS[cle][0]), a = articleDe(articles, cle), val = dossier[SELECTS[cle][1]];
+      if (!sel || !a) return;
+      var liste = taillesDe(a).slice();
+      if (val != null && val !== '' && liste.indexOf(String(val)) < 0) liste.push(String(val));
+      sel.innerHTML = '<option value="">Choisir</option>' + liste.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
+    });
     var ajoutes = articlesAjoutes(articles);
     var section = $('r-pointure') && $('r-pointure').closest('section');
     if (section && ajoutes.length) {
@@ -192,7 +203,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
           REC_CHAMPS['art-' + a.id] = 'r-art-' + a.id;
           return '<div class="pub-field"><label for="r-art-' + a.id + '">' + esc(a.nom) + ' (' + a.quantite + ') <span class="req" aria-hidden="true">*</span></label>'
             + '<select id="r-art-' + a.id + '" aria-required="true"><option value="">Choisir</option>'
-            + REC_TAILLES[a.taille].map(function (t) { return '<option' + ((dossier.tenues || {})[a.id] === t ? ' selected' : '') + '>' + t + '</option>'; }).join('')
+            + taillesDe(a).map(function (t) { return '<option' + ((dossier.tenues || {})[a.id] === t ? ' selected' : '') + '>' + t + '</option>'; }).join('')
             + '</select></div>';
         }).join('') + '</div>';
       section.insertAdjacentHTML('beforeend', html);
@@ -200,8 +211,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
   })();
 
   /* ── Formulaire : remplissage et lecture ── */
-  var pointure = $('r-pointure');
-  for (var p = 36; p <= 45; p++) { var o = document.createElement('option'); o.value = p; o.textContent = p; pointure.appendChild(o); }
 
   var CHAMPS_TEXTE = { prenom: 'r-prenom', nom: 'r-nom', date_naissance: 'r-naissance', telephone: 'r-tel', adresse: 'r-adresse', code_postal: 'r-cp',
     ville: 'r-ville', urgence_nom: 'r-urg-nom', urgence_lien: 'r-urg-lien', urgence_tel: 'r-urg-tel', tshirt_taille: 'r-tshirt',
@@ -213,7 +222,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
   function lire() {
     var d = {};
     Object.keys(CHAMPS_TEXTE).forEach(function (k) { var v = $(CHAMPS_TEXTE[k]).value.trim(); d[k] = v === '' ? null : v; });
-    ['tshirt_coton', 'tshirt_antiuv', 'pointure'].forEach(function (k) { if (d[k] !== null) d[k] = Number(d[k]); });
+    ['tshirt_coton', 'tshirt_antiuv'].forEach(function (k) { if (d[k] !== null) d[k] = Number(d[k]); });
     var psc1 = document.querySelector('input[name="psc1"]:checked');
     d.psc1_possede = psc1 ? psc1.value === 'oui' : null;
     if (d.psc1_possede !== true) d.psc1_date = null;
