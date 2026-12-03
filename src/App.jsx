@@ -901,8 +901,10 @@ export default function App() {
 
       {isAdmin && (() => {
         // Téléphone : les 4 écrans du quotidien à portée du pouce (Aujourd’hui d’abord), le reste dans « Plus »
-        const MAIN = ["aujourdhui", "planning", "renforts", "demandes"];
         const all = NAV.flatMap(([, items]) => items), byId = Object.fromEntries(all.map((x) => [x[0], x]));
+        // Onglets du téléphone : ceux du profil (ex. recrutement seul), complétés jusqu'à 4 par d'autres pages permises
+        const MAIN_DEFAUT = ["aujourdhui", "planning", "renforts", "demandes"];
+        const MAIN = [...MAIN_DEFAUT.filter((id) => byId[id]), ...all.map((x) => x[0]).filter((id) => !MAIN_DEFAUT.includes(id))].slice(0, 4);
         const go = (id) => { setPage(id); setSel(null); setMoreOpen(false); window.scrollTo(0, 0); };
         const inMore = !MAIN.includes(page);
         return (
