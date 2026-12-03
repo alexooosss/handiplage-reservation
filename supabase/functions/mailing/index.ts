@@ -173,14 +173,60 @@ async function restantDuJour(admin: any) {
   return { quota, envoyes: count ?? 0, restant: Math.max(0, quota - (count ?? 0)) }
 }
 // deno-lint-ignore no-explicit-any
+// Enregistre la liste des destinataires d'un envoi (une adresse une seule fois, même si deux traitements se croisent)
+async function enregistrerListe(admin: any, envoiId: string, liste: Dest[]): Promise<string | null> {
+  for (let i = 0; i < liste.length; i += 500) {
+    const { error } = await admin.from('mailing_destinataires').upsert(liste.slice(i, i + 500).map((d) => ({ envoi_id: envoiId, email: d.email, prenom: d.prenom, nom: d.nom, inscription_id: d.inscription_id })),
+      { onConflict: 'envoi_id,email', ignoreDuplicates: true })
+    if (error) return error.message
+  }
+  return null
+}
+
+// Usagers qui ont retiré leur accord depuis l'établissement de la liste (pour les « Informations du CCAS »)
+async function sansAccord(admin: any, lot: any[]): Promise<Set<string>> {
+  const ids = [...new Set(lot.map((d) => d.inscription_id).filter(Boolean))]
+  const refus = new Set<string>()
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await admin.from('inscriptions').select('id, metadata->ccasCommunications').in('id', ids.slice(i, i + 200))
+    const vus = new Set((data ?? []).map((x: any) => x.id))
+    for (const x of data ?? []) if (x.ccasCommunications !== 'accepte') refus.add(x.id)
+    for (const id of ids.slice(i, i + 200)) if (!vus.has(id)) refus.add(id) // inscription supprimée entre-temps
+  }
+  return refus
+}
+
 async function envoyerLot(admin: any) {
   let { restant } = await restantDuJour(admin)
   let max = Math.min(restant, LOT_MAX), partis = 0
   const { data: envois } = await admin.from('mailing_envois').select('*').in('statut', ['programme', 'en_cours']).lte('programme_le', new Date().toISOString()).order('programme_le')
   for (const e of envois ?? []) {
     if (max <= 0) break
-    if (e.statut === 'programme') await admin.from('mailing_envois').update({ statut: 'en_cours' }).eq('id', e.id)
-    const { data: lot } = await admin.from('mailing_destinataires').select('*').eq('envoi_id', e.id).eq('statut', 'a_envoyer').limit(max)
+    if (e.statut === 'programme') {
+      // Envoi programmé : la liste est établie maintenant, au moment de l'envoi
+      const { count } = await admin.from('mailing_destinataires').select('id', { count: 'exact', head: true }).eq('envoi_id', e.id)
+      if (!count) {
+        const { liste, exclus } = await destinataires(admin, e.groupe ?? {}, e.type)
+        const err = await enregistrerListe(admin, e.id, liste)
+        if (err) continue // nouvel essai au prochain passage
+        e.nb_exclus = exclus
+        await admin.from('mailing_envois').update({ nb_total: liste.length, nb_exclus: exclus }).eq('id', e.id)
+      }
+      await admin.from('mailing_envois').update({ statut: 'en_cours' }).eq('id', e.id)
+    }
+    let { data: lot } = await admin.from('mailing_destinataires').select('*').eq('envoi_id', e.id).eq('statut', 'a_envoyer').limit(max)
+    // Dernière vérification avant l'envoi : un usager qui a refusé les informations entre-temps est retiré
+    if (e.type === 'information' && lot?.length) {
+      const refus = await sansAccord(admin, lot)
+      const retires = lot.filter((d: any) => d.inscription_id && refus.has(d.inscription_id))
+      if (retires.length) {
+        await admin.from('mailing_destinataires').delete().in('id', retires.map((d: any) => d.id))
+        const { count: total } = await admin.from('mailing_destinataires').select('id', { count: 'exact', head: true }).eq('envoi_id', e.id)
+        e.nb_exclus = (e.nb_exclus ?? 0) + retires.length
+        await admin.from('mailing_envois').update({ nb_total: total ?? 0, nb_exclus: e.nb_exclus }).eq('id', e.id)
+        lot = lot.filter((d: any) => !retires.includes(d))
+      }
+    }
     for (const d of lot ?? []) {
       // L'envoi a pu être annulé entre-temps
       const { data: st } = await admin.from('mailing_envois').select('statut').eq('id', e.id).single()
@@ -259,16 +305,18 @@ Deno.serve(async (req) => {
       const { liste, exclus } = await destinataires(admin, c.groupe ?? {}, c.type)
       if (!liste.length) return json({ error: 'Aucun destinataire pour ce choix' }, 400)
       const quand = c.programme_le ? new Date(c.programme_le) : new Date()
+      const plusTard = quand > new Date(Date.now() + 60000)
       const nom = [user.user_metadata?.prenom, user.user_metadata?.nom].filter(Boolean).join(' ') || user.email
       const { data: e, error } = await admin.from('mailing_envois').insert({ sujet: String(c.sujet).trim(), corps: nettoyer(c.corps), type: c.type, groupe: c.groupe ?? {},
         groupe_texte: String(c.groupe_texte || '').slice(0, 300), piece_jointe: c.piece_jointe ?? null, programme_le: quand.toISOString(), nb_total: liste.length, nb_exclus: exclus, cree_par: nom }).select('*').single()
       if (error) return json({ error: error.message }, 500)
-      for (let i = 0; i < liste.length; i += 500) {
-        const { error: e2 } = await admin.from('mailing_destinataires').insert(liste.slice(i, i + 500).map((d) => ({ envoi_id: e.id, email: d.email, prenom: d.prenom, nom: d.nom, inscription_id: d.inscription_id })))
-        if (e2) { await admin.from('mailing_envois').delete().eq('id', e.id); return json({ error: e2.message }, 500) }
-      }
-      // Pas programmé plus tard : le premier lot part tout de suite
-      const lot = quand <= new Date(Date.now() + 60000) ? await envoyerLot(admin) : null
+      // Programmé plus tard : la liste sera établie au moment de l'envoi (nouveaux inscrits compris, refus retirés) ;
+      // le nombre enregistré ici n'est qu'une estimation
+      if (plusTard) return json({ success: true, id: e.id, total: liste.length, exclus, partis: 0, estimation: true, jour: await restantDuJour(admin) })
+      const e2 = await enregistrerListe(admin, e.id, liste)
+      if (e2) { await admin.from('mailing_envois').delete().eq('id', e.id); return json({ error: e2 }, 500) }
+      // Envoi immédiat : le premier lot part tout de suite
+      const lot = await envoyerLot(admin)
       return json({ success: true, id: e.id, total: liste.length, exclus, partis: lot?.partis ?? 0, jour: await restantDuJour(admin) })
     }
     if (c.action === 'annuler' && c.id) {

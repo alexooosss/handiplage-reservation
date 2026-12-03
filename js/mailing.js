@@ -322,7 +322,8 @@
     var n = dernierCompte ? dernierCompte.total : '?';
     var z = $('ml-confirmer');
     z.innerHTML = '<div class="ml-recap" role="group" aria-label="Confirmer l\'envoi"><p><b>' + (plusTard ? 'Programmer' : 'Envoyer') + ' « ' + esc($('ml-sujet').value.trim()) + ' »</b></p>'
-      + '<ul><li>À : ' + esc(texteGroupe()) + ' — <b>' + n + ' destinataire' + (n > 1 ? 's' : '') + '</b></li>'
+      + '<ul><li>À : ' + esc(texteGroupe()) + ' — <b>' + (plusTard ? 'environ ' : '') + n + ' destinataire' + (n > 1 ? 's' : '') + '</b>'
+      + (plusTard ? '<br><small>La liste sera établie au moment de l\'envoi : les personnes ajoutées d\'ici là seront comprises, celles qui auront refusé seront retirées.</small>' : '') + '</li>'
       + '<li>' + (brouillon.type === 'information' ? 'Information du CCAS (avec lien de désinscription)' : 'Message de service') + '</li>'
       + (brouillon.pj ? '<li>Pièce jointe : ' + esc(brouillon.pj.nom) + '</li>' : '')
       + '<li>' + (plusTard ? 'Le ' + new Date(quand).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'Tout de suite') + '</li></ul>'
@@ -336,7 +337,7 @@
           groupe_texte: texteGroupe(), piece_jointe: brouillon.pj, programme_le: plusTard ? new Date(quand).toISOString() : null });
         brouillon = { groupe: { source: 'usagers_accord' }, type: 'information', sujet: '', html: '', pj: null, quand: '' };
         onglet = 'historique'; majOnglets(); await historique();
-        var msg = plusTard ? 'Envoi programmé pour ' + r.total + ' destinataire' + (r.total > 1 ? 's' : '') + '.'
+        var msg = plusTard ? 'Envoi programmé (environ ' + r.total + ' destinataire' + (r.total > 1 ? 's' : '') + ' aujourd\'hui ; la liste sera établie au moment de l\'envoi).'
           : r.partis >= r.total ? 'Envoyé à ' + r.total + ' destinataire' + (r.total > 1 ? 's' : '') + '.' : r.partis + ' e-mail' + (r.partis > 1 ? 's' : '') + ' déjà partis sur ' + r.total + ' ; la suite part automatiquement (toutes les 15 minutes, dans la limite du jour).';
         corps.insertAdjacentHTML('afterbegin', '<p class="ml-succes" role="status">' + esc(msg) + '</p>');
       } catch (e) { b.disabled = false; b.textContent = plusTard ? 'Programmer l\'envoi' : 'Envoyer maintenant'; etat('Envoi impossible : ' + e.message); }
@@ -357,7 +358,7 @@
         + '<p class="ml-note">' + (e.type === 'information' ? 'Information du CCAS' : 'Message de service') + ' · ' + esc(e.groupe_texte) + ' · par ' + esc(e.cree_par) + '</p>'
         + '<p class="ml-note">' + (e.statut === 'programme' ? 'Programmé le ' : 'Lancé le ') + new Date(e.programme_le).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + (e.termine_le && e.statut === 'termine' ? ' · terminé le ' + new Date(e.termine_le).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + '</p>'
         + '<div class="ml-progres" aria-hidden="true"><span style="width:' + part + '%"></span></div>'
-        + '<p>' + e.nb_envoyes + ' / ' + e.nb_total + ' envoyés' + (e.nb_echecs ? ' · <span class="ml-ko">' + e.nb_echecs + ' échec' + (e.nb_echecs > 1 ? 's' : '') + '</span>' : '') + (e.nb_exclus ? ' · ' + e.nb_exclus + ' retirés (refus des informations)' : '') + '</p>'
+        + '<p>' + (e.statut === 'programme' ? 'Environ ' + e.nb_total + ' destinataires (liste établie au moment de l\'envoi)' : e.nb_envoyes + ' / ' + e.nb_total + ' envoyés') + (e.nb_echecs ? ' · <span class="ml-ko">' + e.nb_echecs + ' échec' + (e.nb_echecs > 1 ? 's' : '') + '</span>' : '') + (e.nb_exclus ? ' · ' + e.nb_exclus + ' retirés (refus des informations)' : '') + '</p>'
         + '<div class="ml-actions-msg">'
         + (e.statut === 'programme' || e.statut === 'en_cours' ? '<button type="button" class="ml-bouton" data-annuler="' + e.id + '">Annuler l\'envoi</button>' : '')
         + '<button type="button" class="ml-bouton" data-voir="' + e.id + '">Voir le message</button>'
