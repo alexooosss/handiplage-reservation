@@ -53,4 +53,24 @@ assert.deepStrictEqual(verifierDossier(complet, refuse).map((e) => e.champ), ['d
 verifierDossier({}, []).forEach((e) => assert.ok(/^[A-ZÉ]/.test(e.msg) && /\.$/.test(e.msg), 'message mal formé : ' + e.msg));
 console.log('✓ verifierDossier');
 
+// Tenue réglable (Planning › Recrutement › Commande des tenues)
+assert.deepStrictEqual(verifierTshirts(2, 1, true, 3), [], "3 t-shirts : 2 + 1");
+assert.strictEqual(verifierTshirts(3, 2, true, 3).length, 1, "3 t-shirts : 5 refusé");
+{
+  const base = { prenom: "A", nom: "B", date_naissance: "2000-01-01", telephone: "06", adresse: "x", code_postal: "06600", ville: "Antibes", urgence_nom: "C", urgence_lien: "mère", urgence_tel: "06", psc1_possede: false };
+  const articles = [
+    { cle: "tshirt", nom: "T-shirts", quantite: 5, taille: "vetement", actif: false },
+    { cle: "short", nom: "Shorts de bain", quantite: 3, taille: "vetement", actif: true },
+    { cle: "tete", nom: "Casquettes ou bobs", quantite: 2, taille: "tete", actif: true },
+    { cle: "chaussures", nom: "Chaussures de plage", quantite: 1, taille: "pointure", actif: true },
+    { id: "A1", cle: null, nom: "Coupe-vent", quantite: 1, taille: "vetement", actif: true },
+  ];
+  const champs = (d) => verifierDossier(d, [], articles).map((e) => e.champ);
+  const c = champs({ ...base, short_taille: "M", tour_tete: "S/M", pointure: 40 });
+  assert.ok(!c.includes("tshirt_taille") && !c.includes("tshirts"), "article désactivé : pas demandé");
+  assert.ok(c.includes("art-A1"), "article ajouté : taille demandée");
+  assert.ok(!champs({ ...base, short_taille: "M", tour_tete: "S/M", pointure: 40, tenues: { A1: "L" } }).includes("art-A1"), "article ajouté rempli");
+}
+console.log("✓ tenue réglable");
+
 console.log('✓ test-recrutement.js OK');

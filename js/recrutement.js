@@ -39,9 +39,22 @@ function documentsDemandes(psc1Possede) {
   return REC_DOCUMENTS.filter(function (d) { return !d.siPsc1 || psc1Possede === true; });
 }
 
-// Vérifie un dossier complet avant envoi. d = valeurs du formulaire, docs = fichiers déposés.
-// Renvoie [{ champ, msg }] (champ = clé de REC_CHAMPS ou « doc-<type> »).
-function verifierDossier(d, docs) {
+// Articles de la tenue (table tenues_articles, réglée dans Planning › Recrutement › Commande des tenues).
+// Sans la table : les 4 articles d'origine, 5 t-shirts.
+var REC_ARTICLES_DEFAUT = [
+  { cle: 'tshirt', nom: 'T-shirts', quantite: 5, taille: 'vetement', actif: true },
+  { cle: 'short', nom: 'Shorts de bain', quantite: 3, taille: 'vetement', actif: true },
+  { cle: 'tete', nom: 'Casquettes ou bobs', quantite: 2, taille: 'tete', actif: true },
+  { cle: 'chaussures', nom: 'Chaussures de plage', quantite: 1, taille: 'pointure', actif: true },
+];
+var REC_TAILLES = { vetement: ['S', 'M', 'L', 'XL', 'XXL'], tete: ['S/M', 'L/XL'], pointure: ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45'] };
+function articleDe(articles, cle) { return (articles || REC_ARTICLES_DEFAUT).find(function (a) { return a.cle === cle; }) || null; }
+function articlesAjoutes(articles) { return (articles || []).filter(function (a) { return !a.cle && a.actif && a.taille !== 'aucune'; }); }
+function actif(articles, cle) { var a = articleDe(articles, cle); return !!(a && a.actif); }
+
+// Vérifie un dossier complet avant envoi. d = valeurs du formulaire, docs = fichiers déposés,
+// articles = articles de la tenue (facultatif). Renvoie [{ champ, msg }] (champ = clé de REC_CHAMPS ou « doc-<type> »).
+function verifierDossier(d, docs, articles) {
   var e = [];
   function err(champ, msg) { e.push({ champ: champ, msg: msg }); }
   if (!d.prenom) err('prenom', 'Indiquez votre prénom.');
@@ -54,11 +67,14 @@ function verifierDossier(d, docs) {
   if (!d.urgence_nom) err('urgence_nom', 'Indiquez le nom de la personne à prévenir.');
   if (!d.urgence_lien) err('urgence_lien', 'Indiquez votre lien avec la personne à prévenir.');
   if (!d.urgence_tel) err('urgence_tel', 'Indiquez le téléphone de la personne à prévenir.');
-  if (!d.tshirt_taille) err('tshirt_taille', 'Choisissez votre taille de t-shirt.');
-  if (!d.short_taille) err('short_taille', 'Choisissez votre taille de short.');
-  e.push.apply(e, verifierTshirts(d.tshirt_coton, d.tshirt_antiuv, true));
-  if (!d.tour_tete) err('tour_tete', 'Choisissez votre tour de tête.');
-  if (!d.pointure) err('pointure', 'Choisissez votre pointure.');
+  if (actif(articles, 'tshirt') && !d.tshirt_taille) err('tshirt_taille', 'Choisissez votre taille de t-shirt.');
+  if (actif(articles, 'short') && !d.short_taille) err('short_taille', 'Choisissez votre taille de short.');
+  if (actif(articles, 'tshirt')) e.push.apply(e, verifierTshirts(d.tshirt_coton, d.tshirt_antiuv, true, articleDe(articles, 'tshirt').quantite));
+  if (actif(articles, 'tete') && !d.tour_tete) err('tour_tete', 'Choisissez votre tour de tête.');
+  if (actif(articles, 'chaussures') && !d.pointure) err('pointure', 'Choisissez votre pointure.');
+  articlesAjoutes(articles).forEach(function (a) {
+    if (!(d.tenues && d.tenues[a.id])) err('art-' + a.id, 'Choisissez votre taille : ' + a.nom.toLowerCase() + '.');
+  });
   if (d.psc1_possede !== true && d.psc1_possede !== false) err('psc1', 'Indiquez si vous avez le PSC1.');
   if (d.psc1_possede === true && !d.psc1_date) err('psc1_date', 'Indiquez la date d\'obtention ou du dernier recyclage de votre PSC1.');
   documentsDemandes(d.psc1_possede).forEach(function (doc) {
@@ -68,12 +84,13 @@ function verifierDossier(d, docs) {
   return e;
 }
 
-// Les 5 t-shirts : coton + anti-UV = 5 (obligatoire = les deux nombres doivent être remplis)
-function verifierTshirts(coton, antiuv, obligatoire) {
+// Les t-shirts : coton + anti-UV = total (5 par défaut ; réglable). obligatoire = les deux nombres doivent être remplis
+function verifierTshirts(coton, antiuv, obligatoire, total) {
+  var n = total || 5;
   var vide = function (v) { return v === null || v === undefined || v === ''; };
-  if (vide(coton) && vide(antiuv)) return obligatoire ? [{ champ: 'tshirts', msg: 'Indiquez combien de t-shirts en coton et en anti-UV (5 au total).' }] : [];
-  if (vide(coton) || vide(antiuv)) return [{ champ: 'tshirts', msg: 'Indiquez les deux nombres : coton et anti-UV (5 au total).' }];
-  if (Number(coton) + Number(antiuv) !== 5) return [{ champ: 'tshirts', msg: 'Le total doit faire 5 t-shirts (vous en avez indiqué ' + (Number(coton) + Number(antiuv)) + ').' }];
+  if (vide(coton) && vide(antiuv)) return obligatoire ? [{ champ: 'tshirts', msg: 'Indiquez combien de t-shirts en coton et en anti-UV (' + n + ' au total).' }] : [];
+  if (vide(coton) || vide(antiuv)) return [{ champ: 'tshirts', msg: 'Indiquez les deux nombres : coton et anti-UV (' + n + ' au total).' }];
+  if (Number(coton) + Number(antiuv) !== n) return [{ champ: 'tshirts', msg: 'Le total doit faire ' + n + ' t-shirts (vous en avez indiqué ' + (Number(coton) + Number(antiuv)) + ').' }];
   return [];
 }
 
@@ -102,7 +119,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
   $('btn-deconnexion').addEventListener('click', signOut);
 
   var recrueId = session.user.app_metadata.recrue_id;
-  var dossier = null, docs = [], config = {};
+  var dossier = null, docs = [], config = {}, articles = null;
 
   async function charger() {
     var r = await supabaseClient.from('recrues').select('*').eq('id', recrueId).single();
@@ -112,6 +129,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     docs = d.data || [];
     var c = await supabaseClient.from('recrutement_config').select('*').eq('id', 1).maybeSingle();
     config = c.data || {};
+    var a = await supabaseClient.from('tenues_articles').select('*').order('ordre');
+    articles = a.error || !(a.data || []).length ? null : a.data;
   }
 
   try { await charger(); }
@@ -152,6 +171,34 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     $('rec-envoyer').textContent = dossier.statut === 'envoye' ? 'Renvoyer mon dossier' : 'Envoyer mon dossier';
   }
 
+  /* ── Tenue : la section suit la liste d'articles réglée par les responsables ── */
+  (function tenue() {
+    var nbT = (articleDe(articles, 'tshirt') || {}).quantite || 5;
+    var champ = function (id) { var el = $(id); return el && el.closest('.pub-field'); };
+    var masquer = function (cle, ids) { if (!actif(articles, cle)) ids.forEach(function (id) { var f = champ(id) || $(id); if (f) f.hidden = true; }); };
+    masquer('tshirt', ['r-tshirt', 'grp-tshirts']); masquer('short', ['r-short']); masquer('tete', ['r-tete']); masquer('chaussures', ['r-pointure']);
+    var lbl = $('lbl-tshirts');
+    if (lbl) lbl.innerHTML = 'Vos ' + nbT + ' t-shirts : combien de chaque sorte ? <span class="req" aria-hidden="true">*</span>';
+    ['r-coton', 'r-antiuv'].forEach(function (id) { if ($(id)) $(id).max = nbT; });
+    // Articles ajoutés : une liste de tailles chacun, après les articles d'origine
+    var ajoutes = articlesAjoutes(articles);
+    var section = $('r-pointure') && $('r-pointure').closest('section');
+    if (section && ajoutes.length) {
+      var deja = dossier.tshirt_taille || dossier.short_taille;
+      var manque = ajoutes.filter(function (a) { return !(dossier.tenues && dossier.tenues[a.id]); });
+      var html = (deja && manque.length && dossier.statut !== 'valide'
+        ? '<p class="note-nouveau" role="status">Une nouvelle taille est à indiquer : ' + esc(manque.map(function (a) { return a.nom.toLowerCase(); }).join(', ')) + '.</p>' : '')
+        + '<div class="pub-row rec-articles-ajoutes">' + ajoutes.map(function (a) {
+          REC_CHAMPS['art-' + a.id] = 'r-art-' + a.id;
+          return '<div class="pub-field"><label for="r-art-' + a.id + '">' + esc(a.nom) + ' (' + a.quantite + ') <span class="req" aria-hidden="true">*</span></label>'
+            + '<select id="r-art-' + a.id + '" aria-required="true"><option value="">Choisir</option>'
+            + REC_TAILLES[a.taille].map(function (t) { return '<option' + ((dossier.tenues || {})[a.id] === t ? ' selected' : '') + '>' + t + '</option>'; }).join('')
+            + '</select></div>';
+        }).join('') + '</div>';
+      section.insertAdjacentHTML('beforeend', html);
+    }
+  })();
+
   /* ── Formulaire : remplissage et lecture ── */
   var pointure = $('r-pointure');
   for (var p = 36; p <= 45; p++) { var o = document.createElement('option'); o.value = p; o.textContent = p; pointure.appendChild(o); }
@@ -171,6 +218,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     d.psc1_possede = psc1 ? psc1.value === 'oui' : null;
     if (d.psc1_possede !== true) d.psc1_date = null;
     d.accord_vivier = $('r-accord-vivier').checked;
+    // Tailles des articles ajoutés
+    var tenues = Object.assign({}, dossier.tenues || {});
+    articlesAjoutes(articles).forEach(function (a) { var el = $('r-art-' + a.id); if (el) { if (el.value) tenues[a.id] = el.value; else delete tenues[a.id]; } });
+    d.tenues = tenues;
+    // Article désactivé : pas de taille demandée
+    if (!actif(articles, 'tshirt')) { d.tshirt_taille = dossier.tshirt_taille; d.tshirt_coton = dossier.tshirt_coton; d.tshirt_antiuv = dossier.tshirt_antiuv; }
     return d;
   }
 
@@ -178,7 +231,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
   function majAides() {
     var d = lire();
     var total = (d.tshirt_coton || 0) + (d.tshirt_antiuv || 0);
-    $('rec-total').textContent = (d.tshirt_coton !== null || d.tshirt_antiuv !== null) ? 'Total : ' + total + ' / 5' + (total === 5 ? ' ✓' : '') : '';
+    var nbT = (articleDe(articles, 'tshirt') || {}).quantite || 5;
+    $('rec-total').textContent = (d.tshirt_coton !== null || d.tshirt_antiuv !== null) ? 'Total : ' + total + ' / ' + nbT + (total === nbT ? ' ✓' : '') : '';
     $('bloc-psc1-date').hidden = d.psc1_possede !== true;
     var f = d.psc1_possede === null ? null : formationPsc1(d.psc1_possede, d.psc1_date);
     var txt = '';
@@ -218,7 +272,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
 
   async function enregistrer() {
     var d = lire();
-    var tshirts = verifierTshirts(d.tshirt_coton, d.tshirt_antiuv, false);
+    var tshirts = actif(articles, 'tshirt') ? verifierTshirts(d.tshirt_coton, d.tshirt_antiuv, false, (articleDe(articles, 'tshirt') || {}).quantite) : [];
     if (tshirts.length) { afficherErreurs(tshirts, true); return false; }
     d.statut = dossier.statut === 'envoye' ? 'envoye' : 'en_cours';
     var r = await supabaseClient.from('recrues').update(d).eq('id', recrueId).select().single();
@@ -307,7 +361,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
 
   /* ── Envoi du dossier ── */
   $('rec-envoyer').addEventListener('click', async function () {
-    var erreurs = verifierDossier(lire(), docs);
+    var erreurs = verifierDossier(lire(), docs, articles);
     if (erreurs.length) { afficherErreurs(erreurs, true); return; }
     if (!(await enregistrer())) return;
     var r = await supabaseClient.from('recrues').update({ statut: 'envoye' }).eq('id', recrueId).select().single();
