@@ -56,3 +56,12 @@ Liste de demandes du CCAS, cadrée question par question (18 questions). Ordre d
 3. Comptes (Marie, Valérie, compte commun) et droits.
 4. Commande des tenues.
 5. Interface de mailing.
+
+## Réalisation du mailing (lot 5, 3 décembre 2026)
+
+- **Écran de choix** : case « Mailing » pour les profils qui ont le droit « mailing » ; un profil avec le mailing mais sans Planning voit Réservations + Mailing.
+- **Page `mailing.html`** : onglets Nouveau message (À qui ? avec nombre de destinataires en direct, type, message, envoi), Historique (avancement, échecs, annulation, reprise d'un message), Modèles (renommer, supprimer).
+- **Fonction serveur `mailing`** (Supabase, « Verify JWT » désactivé : elle vérifie elle-même le droit « mailing ») : calcul des destinataires (adresses dédoublonnées et vérifiées, refus retirés pour les informations), essai, création de l'envoi, envoi par lots via Brevo.
+- **Étalement** : une tâche planifiée passe toutes les 15 minutes et envoie dans la limite du jour (`reglages.mailing_quota_jour`, 250 par défaut, sur les 300 de Brevo) ; la suite part le lendemain.
+- **Désinscription** : lien personnel en bas des « Informations du CCAS » vers `desinscription.html`, qui passe l'usager en « refus » (il reçoit toujours les messages de service).
+- Migration : `supabase/migration-demandes-lot5.sql` (modèles, envois, destinataires, quota, espace de fichiers « mailing », tâche planifiée).

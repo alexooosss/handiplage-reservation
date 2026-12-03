@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ne plus recevoir les informations du CCAS — Handiplage</title>
+  <link rel="icon" type="image/svg+xml" sizes="any" href="icons/icone-handiplage.svg">
+  <link rel="stylesheet" href="css/public.css">
+</head>
+<body>
+<main class="pub-main" id="contenu" tabindex="-1" style="max-width:640px;margin:0 auto;padding:40px 20px">
+  <div class="pub-card" style="text-align:center">
+    <h1 class="pub-card-title" style="font-size:22px">Informations du CCAS</h1>
+    <div id="desin-zone" aria-live="polite">
+      <p id="desin-texte">Vous ne souhaitez plus recevoir par e-mail les informations du CCAS d'Antibes (actualités, programme de l'été, ateliers…) ?</p>
+      <p class="pub-hint">Vous continuerez à recevoir les messages liés à vos réservations et à vos inscriptions (par exemple une fermeture de la plage).</p>
+      <button type="button" class="pub-submit" id="desin-btn" style="margin-top:12px">Ne plus recevoir ces informations</button>
+    </div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/env.js"></script>
+<script src="js/supabase-client.js"></script>
+<script>
+  // Lien en bas des e-mails « Information du CCAS » : …/desinscription.html?j=<jeton>
+  (function () {
+    var jeton = new URLSearchParams(location.search).get('j') || '';
+    var zone = document.getElementById('desin-zone');
+    if (!/^[0-9a-f-]{36}$/i.test(jeton)) { zone.innerHTML = '<p>Ce lien n\'est pas valide. Pour ne plus recevoir les informations, écrivez-nous depuis votre espace (Contact).</p>'; return; }
+    document.getElementById('desin-btn').addEventListener('click', async function () {
+      var b = this; b.disabled = true; b.textContent = 'Un instant…';
+      var r = await supabaseClient.functions.invoke('mailing', { body: { action: 'desinscrire', jeton: jeton } });
+      if (r.error || (r.data && r.data.error)) { b.disabled = false; b.textContent = 'Ne plus recevoir ces informations'; zone.insertAdjacentHTML('beforeend', '<p class="pub-err">Cela n\'a pas fonctionné. Réessayez, ou écrivez-nous depuis votre espace (Contact).</p>'); return; }
+      zone.innerHTML = '<p><strong>C\'est noté.</strong> Vous ne recevrez plus les informations du CCAS. Vous pouvez changer d\'avis à tout moment en nous écrivant.</p>';
+      zone.focus && zone.focus();
+    });
+  })();
+</script>
+</body>
+</html>

@@ -41,6 +41,8 @@ assert.strictEqual(getUserRole(noUser), null, 'getUserRole retourne null si user
 const sess = (meta) => ({ user: { app_metadata: meta } });
 assert.strictEqual(pageApresConnexion(sess({ role: 'staff', responsable: true })), 'choix.html', 'responsable administratif → écran de choix');
 assert.strictEqual(pageApresConnexion(sess({ role: 'staff', responsable: false })), 'index.html', "compte commun de l'équipe → Réservations directement");
+assert.strictEqual(pageApresConnexion(sess({ role: 'staff', droits: ['reservations', 'mailing'] })), 'choix.html', 'profil avec le mailing (sans Planning) → écran de choix');
+assert.strictEqual(pageApresConnexion(sess({ role: 'staff', droits: ['reservations', 'evenements'] })), 'index.html', 'profil Réservations seulement → Réservations');
 assert.strictEqual(pageApresConnexion(sess({ role: 'retire' })), null, 'compte retiré → aucune page');
 assert.ok(pageApresConnexion(sess({ role: 'agent', pkey: 'marie|dupont' })).endsWith('/Planning-Handiplage/'), 'handiplagiste → planning');
 assert.strictEqual(pageApresConnexion(sess({ role: 'user' })), 'usager.html', 'usager → espace usager');

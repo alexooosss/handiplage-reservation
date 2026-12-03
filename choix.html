@@ -69,6 +69,17 @@
         <a class="choix-ouvrir" id="ouvrir-planning" href="#">Ouvrir le planning <span aria-hidden="true">→</span></a>
       </div>
     </section>
+
+    <section class="choix-carte mailing" id="carte-mailing" aria-labelledby="titre-mailing" hidden>
+      <div class="choix-visuel choix-visuel-mailing" aria-hidden="true">
+        <svg viewBox="0 0 120 80" width="120" height="80" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"><rect x="10" y="12" width="100" height="58" rx="8"/><path d="M12 16l48 34 48-34"/></svg>
+      </div>
+      <div class="choix-corps">
+        <h2 id="titre-mailing">Mailing</h2>
+        <p>Écrire aux usagers, aux inscrits d'un événement, à l'équipe ou aux anciens.</p>
+        <a class="choix-ouvrir" href="mailing.html">Ouvrir le mailing <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
   </div>
 
 </main>
@@ -102,8 +113,11 @@
     if (getUserRole(session) !== 'staff') { window.location.href = pageApresConnexion(session) || 'login.html'; return; }
 
     var responsable = estResponsable(session);
-    // Profil sans accès au Planning : Réservations seulement, pas d'écran de choix
-    if (!accesPlanning(session)) { window.location.replace('index.html'); return; }
+    // Profil sans Planning ni Mailing : Réservations seulement, pas d'écran de choix
+    if (!accesPlanning(session) && !aDroit(session, 'mailing')) { window.location.replace('index.html'); return; }
+    // Cartes selon les droits du profil
+    if (!accesPlanning(session)) { var cp = document.querySelector('.choix-carte.planning'); if (cp) cp.hidden = true; }
+    if (aDroit(session, 'mailing')) { document.getElementById('carte-mailing').hidden = false; document.querySelector('.choix-espaces').classList.add('trois'); }
     var planning = urlPlanning();
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };

@@ -51,7 +51,8 @@ function urlPlanning() {
 //   user (usager)                              → son espace usager
 function pageApresConnexion(session) {
   var role = getUserRole(session);
-  if (role === 'staff') return accesPlanning(session) ? 'choix.html' : 'index.html';
+  // Écran de choix s'il y a plus d'un espace (Planning ou Mailing en plus des Réservations)
+  if (role === 'staff') return accesPlanning(session) || aDroit(session, 'mailing') ? 'choix.html' : 'index.html';
   if (role === 'agent') return urlPlanning();
   if (role === 'recrue') return 'recrutement.html';
   if (role === 'user')  return 'usager.html';

@@ -665,3 +665,9 @@ body.rec-page { background: #f6f8fb; }
 .telp-drapeau, .telp-liste li > span:first-child { font-family: "Drapeaux", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .lien-reglement { color: #1565c0; font-weight: 700; }
 .note-nouveau { margin: 4px 0 0; padding: 10px 12px; border-radius: 10px; background: #fff3e0; color: #8a4b00; font-weight: 700; }
+/* Écran de choix : 3e espace « Mailing » (droit du profil) */
+.choix-espaces.trois { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 1000px) { .choix-espaces.trois { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) { .choix-espaces.trois { grid-template-columns: 1fr; } }
+.choix-carte[hidden] { display: none; }
+.choix-visuel-mailing { display: grid; place-items: center; background: linear-gradient(135deg, #05559b, #2a7fd1); }
