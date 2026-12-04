@@ -432,7 +432,7 @@ function openPlacementPickerModal(arrivedList, spotId, onConfirm, onWalkin) {
         ].filter(Boolean).join(' · ');
         return `<button type="button" class="placement-picker-item fw-pers" data-index="${i}">
           <span class="vp-av ${couleur}" aria-hidden="true">${_esc(ini)}</span>
-          <span class="fw-qui"><b>${_esc(r.nom)} ${_esc(r.prenom)} ${typeTag}</b><small>${_esc(detail)}</small></span>
+          <span class="fw-qui"><b>${_esc(r.nom)} ${_esc(r.prenom)}${typeof giletBadge === 'function' ? giletBadge(r) : ''} ${typeTag}</b><small>${_esc(detail)}</small></span>
           <span class="fw-placer">Placer</span>
         </button>`;
       }).join('')
@@ -644,7 +644,7 @@ function openSpotDetailModal(spotId, resa, callbacks, history) {
     <div class="fw">
       <div class="fw-carte fw-hd">
         <span class="fw-place ${sansResa ? 'orange' : 'bleu'}">${_esc(spotId)}</span>
-        <h3>${_esc(resa.nom)} ${_esc(resa.prenom)}<small>${sansResa ? 'Sans réservation' : 'Avec réservation'}${attente ? ' · attendu·e' : ''}</small></h3>
+        <h3>${_esc(resa.nom)} ${_esc(resa.prenom)}${(typeof giletBadge === 'function' ? giletBadge(resa) : '')}<small>${sansResa ? 'Sans réservation' : 'Avec réservation'}${attente ? ' · attendu·e' : ''}</small></h3>
         <button type="button" class="pm-fermer" id="modal-close" aria-label="Fermer">✕</button>
       </div>
       ${tempsHtml}
@@ -703,7 +703,7 @@ function openDepartedModal(spotId, resa, history) {
     <div class="fw">
       <div class="fw-carte fw-hd">
         <span class="fw-place gris">${_esc(spotId)}</span>
-        <h3>${_esc(resa.nom)} ${_esc(resa.prenom)}<small>Parti·e${resa.departTime ? ' à ' + _fwHeure(resa.departTime) : ''} · ${sansResa ? 'sans réservation' : 'avec réservation'}${resa.nbCreneaux > 1 ? ' · 2 créneaux' : ''}</small></h3>
+        <h3>${_esc(resa.nom)} ${_esc(resa.prenom)}${(typeof giletBadge === 'function' ? giletBadge(resa) : '')}<small>Parti·e${resa.departTime ? ' à ' + _fwHeure(resa.departTime) : ''} · ${sansResa ? 'sans réservation' : 'avec réservation'}${resa.nbCreneaux > 1 ? ' · 2 créneaux' : ''}</small></h3>
         <button type="button" class="pm-fermer" id="modal-close" aria-label="Fermer">✕</button>
       </div>
       <div class="fw-carte fw-trois">
@@ -746,7 +746,7 @@ function openWaitingDetailModal(resa, history, callbacks) {
     <div class="fw">
       <div class="fw-carte fw-hd">
         <span class="vp-av fw-av ${couleur}" aria-hidden="true">${_esc(ini)}</span>
-        <h3>${_esc(resa.nom)} ${_esc(resa.prenom)}<small>${statusLabel}${resa.type === 'walkin' ? ' · sans réservation' : ''}</small></h3>
+        <h3>${_esc(resa.nom)} ${_esc(resa.prenom)}${(typeof giletBadge === 'function' ? giletBadge(resa) : '')}<small>${statusLabel}${resa.type === 'walkin' ? ' · sans réservation' : ''}</small></h3>
         <button type="button" class="pm-fermer" id="modal-close" aria-label="Fermer">✕</button>
       </div>
       <div class="fw-carte fw-details" id="waiting-detail-body">
@@ -1005,7 +1005,7 @@ function openSlotPlanningModal(dateISO, slot, callbacks) {
     return '<div class="planning-list-item pm-ligne' + (o.present ? ' planning-list-present' : '') + '">'
       + '<span class="pm-av' + (o.av ? ' ' + o.av : '') + '" aria-hidden="true">' + _esc(ini) + '</span>'
       + '<span class="plan-name-link pm-qui" data-insc-id="' + _esc(o.inscriptionId || '') + '" data-groupe-id="' + _esc(o.groupeId || '') + '" data-nom="' + _esc(o.nom) + '" data-prenom="' + _esc(o.prenom) + '">'
-      +   '<b>' + _esc(o.titre) + '</b><small>' + o.sous + '</small></span>'
+      +   '<b>' + _esc(o.titre) + (o.groupeId || typeof giletBadge !== 'function' ? '' : giletBadge({ inscriptionId: o.inscriptionId })) + '</b><small>' + o.sous + '</small></span>'
       + (o.tag ? '<span class="pm-tag ' + o.tagCls + '">' + o.tag + '</span>' : '')
       + (o.removeId ? '<button type="button" class="btn-remove pm-suppr" data-id="' + _esc(o.removeId) + '" aria-label="Retirer">✕</button>' : '<span class="pm-suppr-vide"></span>')
       + '</div>';

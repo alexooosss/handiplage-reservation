@@ -41,3 +41,13 @@ async function fetchActiveInscriptionsCount() {
   if (result.error) throw result.error;
   return result.count || 0;
 }
+
+// Inscrits validés qui ont accepté le gilet de sauvetage (obligatoire pour eux dans l'eau)
+async function fetchGiletCount() {
+  var result = await supabaseClient
+    .from('inscriptions')
+    .select('id, gilet:metadata->>gilet')
+    .eq('statut', 'valide');
+  if (result.error) throw result.error;
+  return (result.data || []).filter(function(r) { return r.gilet === 'oui'; }).length;
+}

@@ -127,7 +127,10 @@ function renderMapSpots(container, reservations, onSpotClick, selectionMode) {
     // Contenu (initiales ou numéro)
     const label = _spotLabel(spot, resa);
     const badge = _timerBadge(resa);
-    el.innerHTML = label + badge;
+    const gilet = (resa && resa.status !== 'free' && resa.status !== 'absent' && typeof GiletSignature !== 'undefined' && resa.resaType !== 'groupe' && GiletSignature.porteGilet(resa.inscriptionId))
+      ? '<span class="spot-gilet" aria-hidden="true">' + GiletSignature.picto + '</span>' : '';
+    el.innerHTML = label + badge + gilet;
+    if (gilet) el.title += ' · gilet de sauvetage obligatoire';
   });
 }
 

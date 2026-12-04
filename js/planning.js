@@ -365,7 +365,8 @@ async function exportSlotPDF(dateISO, slot, capa) {
 
   const ligne = (r, i) => '<tr>'
     + '<td class="num">' + (i + 1) + '</td>'
-    + '<td class="nom"><b>' + ep(String(r.nom || '').toUpperCase()) + '</b> ' + ep(r.prenom) + '</td>'
+    + '<td class="nom"><b>' + ep(String(r.nom || '').toUpperCase()) + '</b> ' + ep(r.prenom)
+      + (typeof GiletSignature !== 'undefined' && GiletSignature.porteGilet(r.inscriptionId) ? ' <span class="g" title="Gilet de sauvetage obligatoire">' + GiletSignature.picto + '</span>' : '') + '</td>'
     + '<td class="c">' + acc(r.accompagnants) + '</td>'
     + '<td>' + statut(r) + '</td>'
     + '<td class="c spot">' + ep(r._spot || '—') + '</td>'
@@ -417,6 +418,7 @@ async function exportSlotPDF(dateISO, slot, capa) {
     + '.st.vert{background:#e8f5e9;color:#1b5e20}.st.bleu{background:#eaf2fb;color:#05559b}.st.orange{background:#fff4e5;color:#8a4b00}.st.rouge{background:#ffebee;color:#c62828}.st.gris{background:#eef2f6;color:#4a5568}'
     + '.pied{margin-top:24px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:8pt;color:#94a3b8;display:flex;justify-content:space-between}'
     + '.imprimer{position:fixed;top:14px;right:14px;background:#05559b;color:#fff;border:none;border-radius:999px;padding:10px 20px;font:inherit;font-size:11pt;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(5,85,155,.3)}'
+    + '.g{display:inline-flex;color:#c2410c;font-size:14px;vertical-align:-2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.g svg path[stroke]{stroke:#fff}'
     + '@media print{.imprimer{display:none}.wrap{padding:0}}'
     + '</style></head><body>'
     + '<button class="imprimer" onclick="window.print()">Imprimer / Enregistrer en PDF</button>'

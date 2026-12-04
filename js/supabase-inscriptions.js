@@ -138,6 +138,9 @@ function _rowToInscription(row) {
     derniereSaisonValidee: row.derniere_saison_validee !== undefined ? row.derniere_saison_validee : null,
   };
 
+  // Version légère (chargerCacheInscriptions) : le gilet est lu seul dans metadata
+  if (row.gilet !== undefined) obj.gilet = row.gilet;
+
   // Étale les champs metadata au top-level
   if (row.metadata && typeof row.metadata === 'object') {
     var keys = Object.keys(row.metadata);
@@ -227,7 +230,7 @@ async function getInscriptionsListe() {
 async function chargerCacheInscriptions() {
   var result = await supabaseClient
     .from('inscriptions')
-    .select('id,user_id,nom,prenom,mail,telephone,statut,pass_actif,pass_activated_at,derniere_saison_validee,created_at,updated_at')
+    .select('id,user_id,nom,prenom,mail,telephone,statut,pass_actif,pass_activated_at,derniere_saison_validee,created_at,updated_at,gilet:metadata->>gilet')
     .order('nom');
   if (result.error) throw result.error;
   _inscriptionsCache = (result.data || []).map(_rowToInscription);

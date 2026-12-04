@@ -264,6 +264,7 @@ async function renderInscription(container, selectedId) {
     +     '</div>'
     +   '</div>'
     +   '<div id="insc-list" class="insc-list">' + _renderListItems(inscriptions, '') + '</div>'
+    +   '<button type="button" class="insc-gilets-btn" id="insc-gilets-btn">' + (typeof GiletSignature !== 'undefined' ? '<span class="gilet-g" aria-hidden="true">' + GiletSignature.picto + '</span>' : '') + 'Liste des gilets obligatoires</button>'
     +   '<div class="insc-saison">'
     +     '<span>Saison en cours : <b>' + saisonCourante + '</b></span>'
     +     '<button type="button" class="insc-saison-btn" id="insc-open-season-btn">Ouvrir la saison ' + (saisonCourante + 1) + '…</button>'
@@ -295,6 +296,10 @@ async function renderInscription(container, selectedId) {
     // Téléphone : formulaire d'inscription classique, celui des usagers
     if (typeof estTelStaff === 'function' && estTelStaff()) { location.href = 'inscription-publique.html?depuis=staff'; return; }
     _showForm(container, null);
+  });
+
+  document.getElementById('insc-gilets-btn').addEventListener('click', function() {
+    if (typeof imprimerListeGilets === 'function') imprimerListeGilets();
   });
 
   document.getElementById('insc-open-season-btn').addEventListener('click', function() {

@@ -309,6 +309,7 @@ var StatsView = (function () {
     add('Présents', L.b.presents); add('Absents', L.b.absents); add('En attente', L.b.attentes); add('Annulées', L.b.annules);
     add('Taux de présence (%)', L.b.taux == null ? '' : L.b.taux);
     add('Inscrits actifs', L.active);
+    add('Dont gilet de sauvetage obligatoire', L.gilet == null ? '' : L.gilet);
     add('');
     add('Fréquentation (main courante, ' + L.mc.jours + ' jour(s) remplis)');
     add('Usagers avec réservation', L.mc.resa); add('Usagers sans réservation', L.mc.walkin);
@@ -450,7 +451,7 @@ var StatsView = (function () {
     var daily = _dailySeries(data.periodResas, range);
     var creneaux = _creneauSeries(data.periodResas);
     var weeks = _weeklySeries(data.seasonResas, sy);
-    _last = { range: range, b: b, g: g, mc: mc, daily: daily, creneaux: creneaux, active: data.activeCount };
+    _last = { range: range, b: b, g: g, mc: mc, daily: daily, creneaux: creneaux, active: data.activeCount, gilet: data.giletCount };
 
     var periodes = [
       { id: 'week', label: 'Cette semaine' },
@@ -480,7 +481,7 @@ var StatsView = (function () {
       +   _kpi('k-blue', b.total, 'Réservations', cmp(b.total, bp && bp.total) || 'usagers, hors annulations')
       +   _kpi('k-green', b.taux == null ? '—' : b.taux + ' %', 'Taux de présence', b.taux == null ? 'aucun pointage sur la période' : (cmp(b.taux, bp && bp.taux, ' pt') || b.presents + ' présents / ' + (b.presents + b.absents) + ' pointés'))
       +   _kpi('k-red', b.absents, 'Absences', cmp(b.absents, bp && bp.absents) || 'réservations non honorées')
-      +   _kpi('k-blue', data.activeCount, 'Inscrits actifs', 'inscriptions validées')
+      +   _kpi('k-blue', data.activeCount, 'Inscrits actifs', data.giletCount == null ? 'inscriptions validées' : 'dont ' + data.giletCount + ' avec gilet obligatoire')
       + '</div>'
 
       // Fréquentation & matériel (main courante)
@@ -592,6 +593,7 @@ var StatsView = (function () {
         fetchActiveInscriptionsCount(),
         typeof fetchMcStats === 'function' ? fetchMcStats(range.start, range.end).catch(function () { return []; }) : Promise.resolve([]),
         fetchStatsResas(prev.start, prev.end).catch(function () { return null; }),
+        typeof fetchGiletCount === 'function' ? fetchGiletCount().catch(function () { return null; }) : Promise.resolve(null),
       ]);
       var periodResas = res[0];
       var absentIds = [];
@@ -604,7 +606,7 @@ var StatsView = (function () {
 
       _render(container, {
         range: range, periodResas: periodResas, seasonResas: res[1] || periodResas,
-        activeCount: res[2], mcRows: res[3], prevResas: prevResas, phonesMap: phonesMap,
+        activeCount: res[2], giletCount: res[5], mcRows: res[3], prevResas: prevResas, phonesMap: phonesMap,
       });
     } catch (e) {
       container.innerHTML = '<div class="stats-error">Erreur : ' + _esc(e.message) + '</div>';

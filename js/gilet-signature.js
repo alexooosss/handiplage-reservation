@@ -108,7 +108,25 @@ var GiletSignature = (function () {
     });
   }
 
-  return { statutHtml: statutHtml, boutonHtml: boutonHtml, brancher: brancher, _ouvrirSignature: ouvrirSignature };
+  // Badge « G » sur la plage : la personne a accepté le gilet, il est obligatoire pour elle
+  function porteGilet(inscOuId) {
+    var insc = inscOuId && typeof inscOuId === 'object' ? inscOuId
+      : (inscOuId && typeof getCachedInscriptions === 'function' ? getCachedInscriptions().find(function (i) { return i.id === inscOuId; }) : null);
+    return !!(insc && insc.gilet === 'oui');
+  }
+  // Pictogramme de gilet de sauvetage (deux pans, col en V, deux sangles)
+  var PICTO = '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8.2 2.5 5 4.3c-.6.3-1 1-1 1.7V20c0 .8.7 1.5 1.5 1.5H11V9.2L8.2 2.5Zm7.6 0L13 9.2v12.3h5.5c.8 0 1.5-.7 1.5-1.5V6c0-.7-.4-1.4-1-1.7l-3.2-1.8Z"/><path stroke="#fff" stroke-width="1.6" d="M4 13h7m2 0h7M4 17h7m2 0h7"/></svg>';
+  function badgeHtml(inscOuId) {
+    return porteGilet(inscOuId) ? '<span class="gilet-g" role="img" title="Gilet de sauvetage obligatoire" aria-label="Gilet de sauvetage obligatoire">' + PICTO + '</span>' : '';
+  }
+
+  return { statutHtml: statutHtml, boutonHtml: boutonHtml, brancher: brancher, porteGilet: porteGilet, badgeHtml: badgeHtml, picto: PICTO, _ouvrirSignature: ouvrirSignature };
 })();
+
+// Badge d'une réservation (rien pour un groupe ou une personne non inscrite)
+function giletBadge(resa) {
+  if (!resa || resa.resaType === 'groupe' || !resa.inscriptionId) return '';
+  return GiletSignature.badgeHtml(resa.inscriptionId);
+}
 
 if (typeof module !== 'undefined') module.exports = GiletSignature;

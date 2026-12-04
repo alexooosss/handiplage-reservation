@@ -168,7 +168,7 @@ function telPlacer(mode, reservations, onPick, onCancel) {
   var html = '<div class="tel-voile" data-annuler="1"></div>'
     + '<div class="tel-feuille" role="dialog" aria-modal="true" aria-labelledby="tel-placer-t">'
     +   '<div class="tel-poignee" aria-hidden="true"></div>'
-    +   '<div class="tel-feuille-hd"><div><h3 id="tel-placer-t">Placer ' + _telEsc((resa.nom || '') + ' ' + (resa.prenom || '')) + '</h3>'
+    +   '<div class="tel-feuille-hd"><div><h3 id="tel-placer-t">Placer ' + _telEsc((resa.nom || '') + ' ' + (resa.prenom || '')) + (typeof giletBadge === 'function' ? giletBadge(resa) : '') + '</h3>'
     +     '<p>' + sousTitre + '</p></div>'
     +     '<button type="button" class="tel-feuille-x" data-annuler="1" aria-label="Annuler">✕</button></div>'
     +   '<div class="tel-rangees">'
@@ -433,7 +433,7 @@ async function telProfil(container, id) {
   var initiales = ((insc.prenom || '').charAt(0) + (insc.nom || '').charAt(0)).toUpperCase();
   var html = '<div class="tel-carte tel-fiche">'
     + '<div class="tel-fiche-hd"><span class="tel-av">' + _telEsc(initiales) + '</span><div>'
-    +   '<b>' + _telEsc((insc.nom || '').toUpperCase()) + ' ' + _telEsc(insc.prenom || '') + '</b>'
+    +   '<b>' + _telEsc((insc.nom || '').toUpperCase()) + ' ' + _telEsc(insc.prenom || '') + (typeof GiletSignature !== 'undefined' ? GiletSignature.badgeHtml(insc) : '') + '</b>'
     +   '<div class="tel-badges">' + badge + (passTxt ? '<span class="tel-badge bleu">' + passTxt + '</span>' : '') + '</div></div></div>'
     + (insc.telephone
         ? '<a class="tel-appel" href="' + _telTelLien(insc.telephone) + '">' + _telSvg(TEL_ICO.tel, 18)

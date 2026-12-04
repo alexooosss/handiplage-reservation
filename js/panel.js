@@ -199,7 +199,7 @@ function _renderArrivedUnplacedItem(resa, index) {
     <div class="resa-item vp-ligne arrived-unplaced-item" data-index="${index}">
       <div class="resa-avatar vp-av vert">${_vpInitiales(resa)}</div>
       <div class="resa-info">
-        <div class="resa-name">${_esc(resa.nom)} ${_esc(resa.prenom)}</div>
+        <div class="resa-name">${_esc(resa.nom)} ${_esc(resa.prenom)}${(typeof giletBadge === 'function' ? giletBadge(resa) : '')}</div>
         <div class="resa-meta">${_esc(detail)}</div>
       </div>
       ${isGroupe
@@ -230,7 +230,7 @@ function _renderWaitingItem(resa, index, showActions) {
       <div class="vp-ligne-l">
         <div class="resa-avatar vp-av ${couleur}">${_vpInitiales(resa)}</div>
         <div class="resa-info">
-          <div class="resa-name">${_esc(resa.nom)} ${_esc(resa.prenom)}</div>
+          <div class="resa-name">${_esc(resa.nom)} ${_esc(resa.prenom)}${(typeof giletBadge === 'function' ? giletBadge(resa) : '')}</div>
           <div class="resa-meta">${_esc(detail)}</div>
         </div>
       </div>
@@ -252,7 +252,7 @@ function _renderPresentItem(spotId, resa, dureeSlotMs) {
       <div class="vp-ligne-l">
         <div class="resa-avatar vp-av ${sansResa ? 'orange' : 'bleu'}">${_vpInitiales(resa)}</div>
         <div class="resa-info">
-          <div class="resa-name">${_esc(resa.nom)} ${_esc(resa.prenom)}</div>
+          <div class="resa-name">${_esc(resa.nom)} ${_esc(resa.prenom)}${(typeof giletBadge === 'function' ? giletBadge(resa) : '')}</div>
           <div class="resa-meta">${_esc(detail)}</div>
         </div>
         <div class="vp-temps ${urgence}">${_vpTemps(ms)}</div>
@@ -268,7 +268,7 @@ function _renderDepartedItem(spotId, resa) {
       <div class="vp-ligne-l">
         <div class="resa-avatar vp-av gris">${_vpInitiales(resa)}</div>
         <div class="resa-info">
-          <div class="resa-name">${_esc(resa.nom)} ${_esc(resa.prenom)}</div>
+          <div class="resa-name">${_esc(resa.nom)} ${_esc(resa.prenom)}${(typeof giletBadge === 'function' ? giletBadge(resa) : '')}</div>
           <div class="resa-meta">${_esc(_vpJoin([spotId, _vpAcc(resa.accompagnants)]))}</div>
         </div>
         <div class="vp-temps muted">Parti·e</div>
@@ -283,7 +283,7 @@ function _renderAbsentItem(spotId, resa) {
       <div class="vp-ligne-l">
         <div class="resa-avatar vp-av gris">${_vpInitiales(resa)}</div>
         <div class="resa-info">
-          <div class="resa-name">${_esc(resa.nom)} ${_esc(resa.prenom)}</div>
+          <div class="resa-name">${_esc(resa.nom)} ${_esc(resa.prenom)}${(typeof giletBadge === 'function' ? giletBadge(resa) : '')}</div>
           <div class="resa-meta">${_esc(spotId)} · absent·e</div>
         </div>
       </div>
