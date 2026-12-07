@@ -10,6 +10,7 @@ const GROUPES = [
   ["Réservations", [
     ["reservations", "Accès aux Réservations", "plage, réservations, main courante, inscriptions, groupes, statistiques, événements (consultation)"],
     ["messages", "Messages des usagers", "lire et y répondre, annonce aux usagers"],
+    ["groupes", "Demandes des groupes", "valider les créneaux et les comptes de l’espace groupe, régler les délais"],
     ["plans", "Plans de la plage", "onglet Plans, réglage des places"],
     ["levee_suspension", "Lever une suspension", "après 3 absences sans prévenir"],
     ["evenements", "Créer et modifier les événements", ""],
