@@ -544,3 +544,5 @@ table.data.compact td, table.data.compact th { padding: 6px 8px; }
   .hp-deco span { display: none; }
   .hp-deco { padding: 9px 11px; }
 }
+.mcell.on[data-t="J"] { background: var(--s-J); color: var(--s-J-ink); }
+.pc[data-t="J"] { background: var(--s-J); color: var(--s-J-ink); }

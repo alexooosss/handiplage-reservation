@@ -700,3 +700,7 @@ table.plan { min-width: calc(200px + var(--days, 19) * 28px); }
 @keyframes fade-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .more-sheet, .more-wrap { animation: none; } }
 :root[data-theme="dark"] .tabbar { background: rgb(5 20 51 / 0.96); }
+
+/* Journée entière : bleu océan (texte blanc, contraste 5,4:1) */
+:root { --s-J: #0E7490; --s-J-ink: #FFFFFF; }
+.pc[data-t="J"] { background: #0E7490; color: #FFFFFF; }

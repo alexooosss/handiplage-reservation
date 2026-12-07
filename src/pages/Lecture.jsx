@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Eye, Flag, Sun, Sunset, Clock, Phone } from "lucide-react";
-import { SHIFTS, ROLES, WD, keyOf, dayLabel, deM, cap, pkey } from "../data.js";
+import { SHIFTS, shiftDu, plagesDu, matinDe, apremDe, minDuJour, estJournee, ROLES, WD, keyOf, dayLabel, deM, cap, pkey } from "../data.js";
 import { supabase } from "../supabase.js";
 import { Shift, PersonName, RoleDot, PageHead, Legend, Cov } from "../ui.jsx";
 import { halfCounts } from "./Planning.jsx";
@@ -13,7 +13,8 @@ const PLAGES = {
   AD: [["08:30", "17:00"]],
 };
 const enMinutes = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
-export const presentA = (type, minutes) => (PLAGES[type] || []).some(([a, b]) => minutes >= enMinutes(a) && minutes < enMinutes(b));
+// dk : date du jour, pour suivre les horaires de la grille horaire (septembre…)
+export const presentA = (type, minutes, dk) => ((dk && plagesDu(type, dk)) || PLAGES[type] || []).some(([a, b]) => minutes >= enMinutes(a) && minutes < enMinutes(b));
 const ORDRE_ROLE = { chef: 0, agent: 1, adm: 2 };
 
 /**
@@ -62,9 +63,9 @@ export default function Lecture({ team, plan, dates, mk, mName, season, dayNotes
   const minutes = maintenant.getHours() * 60 + maintenant.getMinutes();
   const typeDe = (a) => plan[a.id]?.[today]?.type;
   const parRole = (l) => [...l].sort((x, y) => (ORDRE_ROLE[x.role] ?? 9) - (ORDRE_ROLE[y.role] ?? 9));
-  const presents = aujourdhui ? parRole(team.filter((a) => presentA(typeDe(a), minutes))) : [];
-  const matin = aujourdhui ? parRole(team.filter((a) => ["M", "CP"].includes(typeDe(a)))) : [];
-  const apresMidi = aujourdhui ? parRole(team.filter((a) => ["AM", "CP"].includes(typeDe(a)))) : [];
+  const presents = aujourdhui ? parRole(team.filter((a) => presentA(typeDe(a), minutes, today))) : [];
+  const matin = aujourdhui ? parRole(team.filter((a) => matinDe(typeDe(a)))) : [];
+  const apresMidi = aujourdhui ? parRole(team.filter((a) => apremDe(typeDe(a)))) : [];
   const chefsPresents = presents.filter((a) => a.role === "chef");
   // Absents du jour (maladie, congé, formation…), sans les repos
   const absents = aujourdhui ? parRole(team.filter((a) => SHIFTS[typeDe(a)]?.absence && typeDe(a) !== "R")) : [];
@@ -77,7 +78,7 @@ export default function Lecture({ team, plan, dates, mk, mName, season, dayNotes
           <span className="lect-role">{ROLES[a.role]?.short}</span>
           {c?.telephone && <a className="lect-appel" href={`tel:${c.telephone.replace(/s/g, "")}`} aria-label={`Appeler ${a.first} ${a.last}, ${c.telephone}`}><Phone size={14} />Appeler</a>}
           <Shift t={typeDe(a)} size="sm" />
-          <span className="muted lect-heure">{SHIFTS[typeDe(a)]?.time}</span>
+          <span className="muted lect-heure">{shiftDu(typeDe(a), today)?.time}</span>
         </div>
         {c?.urgence_tel && (
           <details className="lect-urgence">
@@ -179,13 +180,13 @@ export default function Lecture({ team, plan, dates, mk, mName, season, dayNotes
             {[["Matin", "m"], ["Après-midi", "am"]].map(([label, k]) => (
               <tr key={k}>
                 <th className="who" scope="row">{label} <span className="muted" style={{ fontWeight: 500 }}>· min {season.minHalf}</span></th>
-                {counts.map((c, i) => <td key={i} className={c.d.getDay() === 1 && i > 0 ? "wk" : undefined}><Cov n={c[k]} min={season.minHalf} /></td>)}
+                {counts.map((c, i) => <td key={i} className={c.d.getDay() === 1 && i > 0 ? "wk" : undefined}><Cov n={c[k]} min={minDuJour(keyOf(c.d), season.minHalf)} /></td>)}
               </tr>
             ))}
           </tfoot>
         </table>
       </div>
-      <Legend minHalf={season.minHalf} />
+      <Legend minHalf={season.minHalf} journee={dates.some((d) => estJournee(keyOf(d)))} />
     </>
   );
 }

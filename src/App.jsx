@@ -8,7 +8,8 @@ import {
   monthsInSeason, monthDates, monthName, buildPlanning, keyOf, pkey, uid, todayKey, frDate, loadState, emptyState, DATA_VERSION, seasonHours, deM, parseDate, dayLabel, SHIFTS, fmtH,
   monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear,
   resoudreConditions, verifierConditions, conditionDepuisSouhait, conditionsDuMois, fixSeason,
-  regles, definirAbsences, cellulesParPersonne, changementsPublies, OT_ADD, simulationTest, suiteAvant } from "./data.js";
+  regles, definirAbsences, cellulesParPersonne, changementsPublies, OT_ADD, simulationTest, suiteAvant,
+  installerGrilles, figerHoraires, horairesDuMois, minDuJour } from "./data.js";
 import { Avatar } from "./ui.jsx";
 import Planning from "./pages/Planning.jsx";
 import Equipe from "./pages/Equipe.jsx";
@@ -94,6 +95,14 @@ export default function App() {
   const isResp = mode === "admin";
   const TABLE = isResp ? "planning_state" : "planning_publie";
   const [db, setDb] = useState(null);       // état complet de la saison
+  // Grilles horaires (site Réservations, « Plans et horaires ») : horaires de l'équipe selon la période.
+  // Sans les tables (migration pas encore passée) : horaires de base.
+  const [, setGrillesChargees] = useState(false);
+  useEffect(() => {
+    Promise.all([supabase.from("grilles").select("id, nom, equipe, par_defaut"), supabase.from("grilles_programmation").select("grille_id, date_debut, date_fin, created_at")])
+      .then(([g, p]) => { if (g.error || p.error) return; installerGrilles(g.data, p.data); setGrillesChargees(true); })
+      .catch(() => { /* horaires de base */ });
+  }, []);
   const [legacy, setLegacy] = useState(null); // données de l'ancien site, conservées telles quelles
   const legacyRef = useRef(null); legacyRef.current = legacy;
   const [loadError, setLoadError] = useState(false);
@@ -380,6 +389,7 @@ export default function App() {
   // Temps de travail : types d'absence (connus de tout le site), contrat, seuils ; cases de toute la saison
   const R = regles(db);
   definirAbsences(R.absences);
+  figerHoraires(db.archives);   // mois clôturés : horaires figés à la clôture
   const cells = cellulesParPersonne(db);
 
   // Mois ouvert par défaut : le mois en cours ; hors saison, le dernier mois planifié (ou le premier avant la saison)
@@ -478,7 +488,7 @@ export default function App() {
   };
   const close = () => {
     if (!ended) { say(`${mName} n’est pas terminé : la clôture sera possible après son dernier jour.`); return; }
-    setArchives((as) => [...as.filter((a) => a.mk !== mk), { mk, validatedAt: frDate(todayKey()), snapshot: clone(db.plans[mk]), team: clone(team.filter((a) => db.plans[mk]?.[a.id])), log: [] }]);
+    setArchives((as) => [...as.filter((a) => a.mk !== mk), { mk, validatedAt: frDate(todayKey()), snapshot: clone(db.plans[mk]), team: clone(team.filter((a) => db.plans[mk]?.[a.id])), log: [], horaires: horairesDuMois(mk) }]);
     journal(mk, `${mName} clôturé`);
     setConfirm(null);
     say(`${mName} clôturé : figé et prêt pour la paie.`);
@@ -763,7 +773,7 @@ export default function App() {
   const isAdmin = mode === "admin";
   const status = (m) => monthState(db, m);
   const souhaitsAttente = souhaits.filter((s) => s.statut === "pending").length;
-  const lowCount = plan ? dates.reduce((s, d) => { const k = keyOf(d); let m = 0, am = 0; team.forEach((a) => { const t = plan[a.id]?.[k]?.type; if (t === "M" || t === "CP") m++; if (t === "AM" || t === "CP") am++; }); return s + (m < season.minHalf) + (am < season.minHalf); }, 0) : 0;
+  const lowCount = plan ? dates.reduce((s, d) => { const k = keyOf(d); let m = 0, am = 0; team.forEach((a) => { const t = plan[a.id]?.[k]?.type; if (t === "M" || t === "CP" || t === "J") m++; if (t === "AM" || t === "CP" || t === "J") am++; }); const mn = minDuJour(k, season.minHalf); return s + (m < mn) + (am < mn); }, 0) : 0;
   const badgeTodo = team.filter((a) => badgeStatus(a, db.badges) !== "ok").length;
 
   // Renforts : absences signalées à traiter + personnes disponibles à choisir

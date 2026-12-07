@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, LifeBuoy, Sun, Sunset, UserX, Flag, CheckCircle2, ArrowRight } from "lucide-react";
-import { SHIFTS, ROLES, WD, keyOf, parseDate, addDays, dayLabel, cap, monthDates } from "../data.js";
+import { SHIFTS, shiftDu, matinDe, apremDe, minDuJour, estJournee, ROLES, WD, keyOf, parseDate, addDays, dayLabel, cap, monthDates } from "../data.js";
 import { PageHead, Panel, RoleDot, Cov, Shift } from "../ui.jsx";
 
 const ORDRE_ROLE = { chef: 0, agent: 1, adm: 2 };
@@ -24,8 +24,8 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
     const ouvert = monthDates(m, season.open, season.close).some((d) => keyOf(d) === dk);
     if (!plan || !ouvert || !team.length) return { m, team, plan: null, ouvert };
     const cell = (a) => plan[a.id]?.[dk] || { type: "R", ot: 0 };
-    const matin = parRole(team.filter((a) => ["M", "CP"].includes(cell(a).type)));
-    const aprem = parRole(team.filter((a) => ["AM", "CP"].includes(cell(a).type)));
+    const matin = parRole(team.filter((a) => matinDe(cell(a).type)));
+    const aprem = parRole(team.filter((a) => apremDe(cell(a).type)));
     const adm = team.filter((a) => cell(a).type === "AD");
     const absents = parRole(team.filter((a) => SHIFTS[cell(a).type]?.absence && cell(a).type !== "R"));
     const repos = parRole(team.filter((a) => cell(a).type === "R"));
@@ -62,8 +62,8 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
               <button key={dk} className={`auj-sjour${dk === today ? " today" : ""}`} onClick={() => { setJour(dk); setVue("jour"); }}>
                 <span className="auj-sdate"><span>{WD[d.getDay()]}</span><b>{d.getDate()}</b></span>
                 {!i.plan ? <span className="muted small">{i.ouvert ? "pas de planning" : "fermé"}</span> : <>
-                  <span className="auj-scov"><Sun size={14} /><Cov n={i.matin.length} min={season.minHalf} /></span>
-                  <span className="auj-scov"><Sunset size={14} /><Cov n={i.aprem.length} min={season.minHalf} /></span>
+                  <span className="auj-scov"><Sun size={14} /><Cov n={i.matin.length} min={minDuJour(dk, season.minHalf)} /></span>
+                  <span className="auj-scov"><Sunset size={14} /><Cov n={i.aprem.length} min={minDuJour(dk, season.minHalf)} /></span>
                   <span className="auj-smarks">
                     {i.absents.length > 0 && <span className="chip warn"><UserX size={11} /> {i.absents.length}</span>}
                     {ev(dk).length > 0 && <span className="chip brand"><Flag size={11} /> {ev(dk).length}</span>}
@@ -78,7 +78,10 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
   }
 
   const i = infoJour(jour);
-  const bas = i.plan ? [["M", "matin", i.matin.length], ["AM", "après-midi", i.aprem.length]].filter(([, , n]) => n < season.minHalf) : [];
+  const minJour = minDuJour(jour, season.minHalf);
+  const bas = !i.plan ? [] : estJournee(jour)
+    ? [["M", "journée", Math.min(i.matin.length, i.aprem.length)]].filter(([, , n]) => n < minJour)
+    : [["M", "matin", i.matin.length], ["AM", "après-midi", i.aprem.length]].filter(([, , n]) => n < minJour);
   const signales = signalements.filter((s) => s.statut === "nouveau");
   const ouverts = renforts.filter((r) => r.statut === "ouvert" && r.dk >= today);
   const ligne = (a) => {
@@ -94,13 +97,13 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
       ) : (
         <div className="auj">
           {bas.map(([demi, l, n]) => (
-            <div key={demi} className="note danger auj-alerte"><AlertTriangle size={18} /><span><b>{cap(l)} : {n} / {season.minHalf}</b> (sous le minimum)</span>
+            <div key={demi} className="note danger auj-alerte"><AlertTriangle size={18} /><span><b>{cap(l)} : {n} / {minJour}</b> (sous le minimum)</span>
               {ouvrirRenfort && <button className="btn btn-primary btn-sm" onClick={() => ouvrirRenfort({ mk: i.m, dk: jour, demi })}><LifeBuoy size={15} />Appel à renfort</button>}</div>
           ))}
-          <Panel title={<><Sun size={16} style={{ verticalAlign: -3 }} /> Matin · {i.matin.length} <span className="muted small">7h20 – 13h10</span></>} flush>
+          <Panel title={<><Sun size={16} style={{ verticalAlign: -3 }} /> Matin · {i.matin.length} <span className="muted small">{shiftDu("M", jour).time}</span></>} flush>
             <ul className="auj-liste">{i.matin.map(ligne)}</ul>
           </Panel>
-          <Panel title={<><Sunset size={16} style={{ verticalAlign: -3 }} /> Après-midi · {i.aprem.length} <span className="muted small">13h10 – 19h00</span></>} flush>
+          <Panel title={<><Sunset size={16} style={{ verticalAlign: -3 }} /> Après-midi · {i.aprem.length} <span className="muted small">{shiftDu("AM", jour).time}</span></>} flush>
             <ul className="auj-liste">{i.aprem.map(ligne)}</ul>
           </Panel>
           {(i.absents.length > 0 || i.adm.length > 0 || i.repos.length > 0) && (

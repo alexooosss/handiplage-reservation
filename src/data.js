@@ -6,16 +6,91 @@ export const SHIFTS = {
   AM: { code: "AM", label: "Après-midi",     time: "13h10 – 19h00", hours: 5.8333, present: [13, 14, 15, 16, 17, 18] },
   CP: { code: "CP", label: "Coupé",          time: "7h20 – 19h00",  hours: 9.9167, present: [7, 8, 9, 10, 11, 12, 15, 16, 17, 18] },
   AD: { code: "AD", label: "Administratif",  time: "8h30 – 17h00",  hours: 7,      present: [8, 9, 10, 11, 13, 14, 15, 16] },
+  // Journée entière : seulement sur les dates d'une grille horaire « journée » (septembre…), horaires réglés dans la grille
+  J:  { code: "J",  label: "Journée",        time: "8h30 – 17h00",  hours: 7,      present: [8, 9, 10, 11, 13, 14, 15, 16] },
   R:  { code: "R",  label: "Repos hebdo",    time: "",              hours: 0,      present: [] },
   RC: { code: "RC", label: "Récup heures",   time: "",              hours: 0,      present: [] },
   IN: { code: "IN", label: "Indisponible",   time: "",              hours: 0,      present: [] },
 };
-export const WORK = ["M", "AM", "CP", "AD"];
+export const WORK = ["M", "AM", "CP", "AD", "J"];
+// Demi-journées couvertes par un horaire (comptage du minimum) : la journée et le coupé couvrent les deux
+export const matinDe = (t) => t === "M" || t === "CP" || t === "J";
+export const apremDe = (t) => t === "AM" || t === "CP" || t === "J";
 // Codes d'absence : la liste se règle dans Réglages (definirAbsences). OFF = tous les codes connus,
 // OFF_ACTIFS = ceux proposés dans les menus (un type retiré reste lisible dans les anciens plannings).
 export const OFF = ["R", "RC", "IN"];
 export const OFF_ACTIFS = ["R", "RC", "IN"];
 export const HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+
+/* ---------- Grilles horaires (onglet « Plans et horaires » du site Réservations) ----------
+   Une grille peut changer les horaires de l'équipe sur une période (septembre…).
+   equipe : { M: { debut: "08:50", fin: "13:00" }, CP: { debut, fin, pause_debut, pause_fin }, … } ; absent = horaires de base.
+   Les mois clôturés gardent les horaires figés à la clôture (archive.horaires ; aucun = horaires de base). */
+const _HOR = { grilles: [], progs: [], figes: {} };
+export function installerGrilles(grilles, progs) { _HOR.grilles = grilles || []; _HOR.progs = progs || []; }
+export function figerHoraires(archives) {
+  _HOR.figes = {};
+  (archives || []).forEach((a) => { _HOR.figes[a.mk] = a.horaires || {}; });
+}
+const _jours = (p) => (new Date(p.date_fin) - new Date(p.date_debut)) / 864e5;
+// Horaires d'équipe d'une grille en service à une date (même règle que grille_du_jour() en base)
+function equipeGrille(dk) {
+  const p = _HOR.progs.filter((x) => dk >= x.date_debut && dk <= x.date_fin)
+    .sort((a, b) => _jours(a) - _jours(b) || String(b.created_at || "").localeCompare(String(a.created_at || "")))[0];
+  const g = (p && _HOR.grilles.find((x) => x.id === p.grille_id)) || _HOR.grilles.find((x) => x.par_defaut);
+  return g?.equipe || null;
+}
+export function equipeDuJour(dk) {
+  if (!dk) return null;
+  const f = _HOR.figes[dk.slice(0, 7)];
+  if (f) return f[dk] || null;
+  return equipeGrille(dk);
+}
+/** Horaires d'équipe des jours d'un mois qui sortent de la base (à figer dans l'archive à la clôture). */
+export function horairesDuMois(mk) {
+  const out = {}, [y, m] = mk.split("-").map(Number), n = new Date(y, m, 0).getDate();
+  for (let j = 1; j <= n; j++) { const dk = `${mk}-${String(j).padStart(2, "0")}`, e = equipeGrille(dk); if (e) out[dk] = e; }
+  return out;
+}
+const _min = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
+const _hfr = (t) => { const [h, m] = String(t).split(":"); return `${Number(h)}h${m || "00"}`; };
+// Heures de présence (Couverture) : on compte l'heure si l'on y travaille et que la pause n'en prend pas plus de 30 min
+function _presence(e) {
+  const deb = _min(e.debut), fin = _min(e.fin), pd = e.pause_debut ? _min(e.pause_debut) : null, pf = e.pause_fin ? _min(e.pause_fin) : null;
+  const inter = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+  return HOURS.filter((h) => inter(h * 60, h * 60 + 60, deb, fin) > 0 && (pd == null || inter(h * 60, h * 60 + 60, pd, pf) <= 30));
+}
+/** Heures sup d'une case. Un coupé de compensation garde « coupé − matin » de base (OT_ADD) dans ot :
+ *  avec une grille, la part ajoutée devient « coupé − matin » du jour. */
+export function otCase(c, dk) {
+  const ot = Number(c?.ot) || 0;
+  if (!c?.comp || !equipeDuJour(dk)) return ot;
+  return Math.max(0, ot - (SHIFTS.CP.hours - SHIFTS.M.hours) + shiftDu("CP", dk).hours - shiftDu("M", dk).hours);
+}
+/** Jour en « journée entière » : grille horaire en mode journée (les handiplagistes font J ou repos). */
+export const estJournee = (dk) => equipeDuJour(dk)?.mode === "journee";
+/** Minimum de handiplagistes par demi-journée ce jour-là (journée entière : minimum réglé dans la grille). */
+export function minDuJour(dk, minHalf) {
+  const e = equipeDuJour(dk);
+  return e?.mode === "journee" && Number(e.min) > 0 ? Number(e.min) : minHalf;
+}
+/** Horaires proposés ce jour-là dans les menus. */
+export const horairesDuJour = (dk) => (estJournee(dk) ? ["J", "AD"] : ["M", "AM", "CP", "AD"]);
+/** Plages de présence d'un horaire à une date ([["07:20", "13:10"], …]) ; null = horaires de base. */
+export function plagesDu(type, dk) {
+  const e = equipeDuJour(dk)?.[type];
+  if (!e || !e.debut || !e.fin) return null;
+  return e.pause_debut && e.pause_fin ? [[e.debut, e.pause_debut], [e.pause_fin, e.fin]] : [[e.debut, e.fin]];
+}
+/** Horaire d'un type de case à une date : celui de la grille du jour, sinon celui de base. */
+export function shiftDu(type, dk) {
+  const s = SHIFTS[type];
+  if (!s || !WORK.includes(type)) return s;
+  const e = equipeDuJour(dk)?.[type];
+  if (!e || !e.debut || !e.fin) return s;
+  const pause = e.pause_debut && e.pause_fin ? Math.max(0, _min(e.pause_fin) - _min(e.pause_debut)) : 0;
+  return { ...s, time: `${_hfr(e.debut)} – ${_hfr(e.fin)}`, hours: Math.max(0, _min(e.fin) - _min(e.debut) - pause) / 60, present: _presence(e), grille: true };
+}
 export const OT_ADD = SHIFTS.CP.hours - SHIFTS.M.hours; // ~4h05 : une demi-journée complétée en coupé
 
 export const ROLES = {
@@ -85,7 +160,7 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
   // Conditions : règle d'une personne un jour donné, et règles de la personne sur le mois
   const dayRule = (id, dk) => R.days[id]?.[dk] || null;
   const pr = (id) => R.people[id] || {};
-  const minFor = (dk, h) => Math.max(minHalf, R.minDay[dk]?.[h] || 0);
+  const minFor = (dk, h) => Math.max(minDuJour(dk, minHalf), R.minDay[dk]?.[h] || 0);
   const noCP = (id, dk, strict) => (pr(id).noCP && (strict || !pr(id).noCPSoft)) || (dayRule(id, dk)?.noCP && (strict || !dayRule(id, dk).noCPSoft));
   const onlyHalf = (id, dk, strict) => { const r = dayRule(id, dk); return r?.only && (strict || !r.onlySoft) ? r.only : null; };
   const hMaxOk = (id, extra, strict) => { const p = pr(id); return p.hMax == null || (!strict && p.hSoft) || H[id] - P(id) + extra <= p.hMax + 0.001; }; // heures du mois
@@ -201,7 +276,7 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
     });
   });
   // Heures projetées de chacun : cumul de la saison + heures du mois après la répartition matin / après-midi
-  team.forEach((a) => { H[a.id] = P(a.id) + mDates.reduce((s, d) => s + (SHIFTS[next[a.id][keyOf(d)]?.type]?.hours || 0), 0); });
+  team.forEach((a) => { H[a.id] = P(a.id) + mDates.reduce((s, d) => s + (shiftDu(next[a.id][keyOf(d)]?.type, keyOf(d))?.hours || 0), 0); });
   // Coupés prévus : 2 à 3 par mois complet comme avant, mais les coupés « en plus » vont aux moins chargés
   const N = mDates.length, group = [...agentList, ...chefList];
   // Semaine (du lundi) d'un jour, et coupés d'une personne dans cette semaine
@@ -324,7 +399,7 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
   team.forEach((a) => {
     const p = pr(a.id);
     if (p.hMax == null || p.hSoft || a.role === "adm") return;
-    const heures = () => mDates.reduce((s, d) => { const c = next[a.id][keyOf(d)]; return s + (WORK.includes(c?.type) ? (c.comp ? SHIFTS.M.hours : SHIFTS[c.type].hours) + (c.ot || 0) : 0); }, 0);
+    const heures = () => mDates.reduce((s, d) => { const c = next[a.id][keyOf(d)], dk = keyOf(d); return s + (WORK.includes(c?.type) ? (c.comp ? shiftDu("M", dk).hours : shiftDu(c.type, dk).hours) + otCase(c, dk) : 0); }, 0);
     const marge = (dk) => { const t = next[a.id][dk].type; return team.filter((x) => coversH(x.id, dk, t)).length - minFor(dk, t); };
     let guard = 0;
     while (heures() > p.hMax + 0.001 && guard++ < 31) {
@@ -495,7 +570,36 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
     });
   }
   team.forEach((a) => mDates.forEach((d) => { const c = next[a.id][keyOf(d)]; if (c) delete c.half; }));
+  appliquerJournees(next, team, mDates, minHalf, R, rand);
   return next;
+}
+
+/**
+ * Jours « journée entière » (grille horaire) : les handiplagistes (hors administratif) font Journée ou repos.
+ * Parmi ceux que la génération faisait travailler, on garde le minimum du jour (au moins un·e chef·fe s'il y en a),
+ * en priorité les présences obligatoires, puis ceux qui ont fait le moins de journées dans le mois. Les autres : repos.
+ * Les cases posées à la main et les absences ne sont pas touchées.
+ */
+function appliquerJournees(next, team, mDates, minHalf, R, rand) {
+  const nbJ = {};
+  mDates.forEach((d) => {
+    const dk = keyOf(d);
+    if (!estJournee(dk)) return;
+    const min = Math.max(minDuJour(dk, minHalf), R.minDay?.[dk]?.M || 0, R.minDay?.[dk]?.AM || 0);
+    const pers = team.filter((a) => a.role !== "adm" && next[a.id]?.[dk]);
+    const dispo = pers.filter((a) => ["M", "AM", "CP", "J"].includes(next[a.id][dk].type));
+    const doit = (a) => !!R.days?.[a.id]?.[dk]?.must;
+    const ordre = [...dispo].sort((x, y) => (doit(y) - doit(x)) || ((nbJ[x.id] || 0) - (nbJ[y.id] || 0)) || (rand() - 0.5));
+    const garde = [];
+    const chef = ordre.find((a) => a.role === "chef");
+    if (chef) garde.push(chef);
+    ordre.forEach((a) => { if (!garde.includes(a) && (garde.length < min || doit(a))) garde.push(a); });
+    dispo.forEach((a) => {
+      const c = next[a.id][dk];
+      if (garde.includes(a)) { next[a.id][dk] = { ...c, type: "J", comp: false, compHalf: null, ot: 0, tag: null }; nbJ[a.id] = (nbJ[a.id] || 0) + 1; }
+      else next[a.id][dk] = { ...c, type: "R", comp: false, compHalf: null, ot: 0, tag: null };
+    });
+  });
 }
 
 /* ---------- Conditions de génération ---------- */
@@ -723,8 +827,8 @@ export function totalsFor(a, dates, plan) {
   let base = 0, ot = 0, worked = 0, cp = 0, autres = 0;
   const parType = {};
   dates.forEach((d) => {
-    const c = plan?.[a.id]?.[keyOf(d)]; if (!c) return;
-    if (WORK.includes(c.type)) { base += c.comp ? SHIFTS.M.hours : SHIFTS[c.type].hours; worked++; ot += Number(c.ot) || 0; }
+    const dk = keyOf(d), c = plan?.[a.id]?.[dk]; if (!c) return;
+    if (WORK.includes(c.type)) { base += c.comp ? shiftDu("M", dk).hours : shiftDu(c.type, dk).hours; worked++; ot += otCase(c, dk); }
     else { parType[c.type] = (parType[c.type] || 0) + 1; autres += SHIFTS[c.type]?.hours || 0; }
     if (c.type === "CP") cp++;
   });
@@ -781,12 +885,12 @@ export function definirAbsences(absences) {
 definirAbsences(ABSENCES_DEFAUT);
 
 /** Heures d'une case : horaire (+ heures sup ajoutées), ou absence qui compte (formation…). */
-export function heuresCase(c) {
+export function heuresCase(c, dk) {
   if (!c) return 0;
-  if (WORK.includes(c.type)) return (c.comp ? SHIFTS.M.hours : SHIFTS[c.type].hours) + (Number(c.ot) || 0);
+  if (WORK.includes(c.type)) return (c.comp ? shiftDu("M", dk).hours : shiftDu(c.type, dk).hours) + otCase(c, dk);
   return SHIFTS[c.type]?.hours || 0;
 }
-const travailleCase = (c) => !!c && (WORK.includes(c.type) || heuresCase(c) > 0);
+const travailleCase = (c, dk) => !!c && (WORK.includes(c.type) || heuresCase(c, dk) > 0);
 
 /** Toutes les cases de la saison, par personne : { id: { "AAAA-MM-JJ": case } } (mois clôturés en priorité). */
 export function cellulesParPersonne(st) {
@@ -814,12 +918,12 @@ export function bilanTemps(a, dates, cells, R) {
     let cumul = 0, sup = 0;
     const jours = [];
     for (let i = 0; i < 7; i++) {
-      const d = addDays(parseDate(lk), i), dk = keyOf(d), c = cases[dk], h = heuresCase(c);
+      const d = addDays(parseDate(lk), i), dk = keyOf(d), c = cases[dk], h = heuresCase(c, dk);
       const avant = Math.max(0, cumul - contrat);
       cumul += h;
       const s = minute(Math.max(0, Math.max(0, cumul - contrat) - avant));
       sup += s;
-      jours.push({ d, dk, c, heures: h, cumul, sup: s, ajoutees: c && WORK.includes(c.type) ? Number(c.ot) || 0 : 0, dansMois: dansMois.has(dk) });
+      jours.push({ d, dk, c, heures: h, cumul, sup: s, ajoutees: c && WORK.includes(c.type) ? otCase(c, dk) : 0, dansMois: dansMois.has(dk) });
     }
     return { lundi: lk, heures: cumul, sup: minute(sup), jours };
   });
@@ -841,7 +945,7 @@ export function bilanTemps(a, dates, cells, R) {
   let serie = 0, signale = false;
   for (let d = addDays(dates[0], -14); keyOf(d) <= keyOf(dates[dates.length - 1]); d = addDays(d, 1)) {
     const dk = keyOf(d);
-    if (travailleCase(cases[dk])) serie++; else { serie = 0; signale = false; }
+    if (travailleCase(cases[dk], dk)) serie++; else { serie = 0; signale = false; }
     if (serie > S.affilee && !signale && dansMois.has(dk)) { alertes.push({ type: "affilee", dk, texte: `${serie} jours travaillés d’affilée au ${dayLabel(d)} (seuil ${S.affilee})` }); signale = true; }
   }
   return { contrat, semaines, jours, supMois, ajoutees, coupes, alertes };
@@ -1069,7 +1173,7 @@ export function publicFrom(st) {
   const months = {};
   (st.archives || []).forEach((a) => {
     const team = (a.team || st.monthTeams[a.mk] || []).filter((p) => a.snapshot?.[p.id]);
-    months[a.mk] = { status: "cloture", at: a.validatedAt, team: team.map(pubPerson), plan: pubPlan(a.snapshot) };
+    months[a.mk] = { status: "cloture", at: a.validatedAt, team: team.map(pubPerson), plan: pubPlan(a.snapshot), ...(a.horaires ? { horaires: a.horaires } : {}) };
   });
   Object.entries(st.published || {}).forEach(([mk, p]) => {
     if (months[mk] || !st.plans[mk]) return;
@@ -1089,7 +1193,7 @@ export function fromPublic(raw) {
   if (Array.isArray(raw.absences)) st.regles = { absences: raw.absences };
   Object.entries(raw.months || {}).forEach(([mk, m]) => {
     st.monthTeams[mk] = m.team || [];
-    if (m.status === "cloture") st.archives.push({ mk, validatedAt: m.at, snapshot: m.plan || {}, team: m.team || [], log: [] });
+    if (m.status === "cloture") st.archives.push({ mk, validatedAt: m.at, snapshot: m.plan || {}, team: m.team || [], log: [], ...(m.horaires ? { horaires: m.horaires } : {}) });
     else { st.plans[mk] = m.plan || {}; st.published[mk] = { at: m.at }; }
   });
   return st;
@@ -1143,7 +1247,7 @@ export function simulationTest(today = todayKey()) {
 }
 
 /* ---------- Appel à renfort : remplaçants classés pour une demi-journée ---------- */
-const moitiesDe = (t) => (t === "CP" || t === "AD" ? ["M", "AM"] : t === "M" || t === "AM" ? [t] : []);
+const moitiesDe = (t) => (t === "CP" || t === "AD" || t === "J" ? ["M", "AM"] : t === "M" || t === "AM" ? [t] : []);
 /**
  * Remplaçants possibles pour la demi-journée « demi » (M ou AM) du jour dk.
  * - écarté·es : déjà là, absent·es (maladie, congé…), administratif, ou qui dépasseraient 10 h dans la journée
@@ -1163,13 +1267,13 @@ export function candidatsRenfort({ team, plan, dates, dk, demi, cells = {}, R, c
     const c = plan[a.id]?.[dk] || { type: "R", ot: 0 };
     if (moitiesDe(c.type).includes(demi)) return;
     let nouvelle;
-    if (c.type === "R") nouvelle = { type: demi, ot: 0, tag: null };
+    if (c.type === "R") nouvelle = estJournee(dk) ? { type: "J", ot: 0, tag: null } : { type: demi, ot: 0, tag: null };
     else if ((c.type === "M" || c.type === "AM") && c.type !== demi) nouvelle = { type: "CP", comp: true, manual: true, compHalf: demi, tag: null, ot: (Number(c.ot) || 0) + OT_ADD };
     else return;
     const base = { ...(plan[a.id] || {}), ...(cells[a.id] || {}) };
     const avant = bilanTemps(a, dates, base, Rx), apres = bilanTemps(a, dates, { ...base, [dk]: nouvelle }, Rx);
     const semaine = apres.semaines.find((s) => s.jours.some((j) => j.dk === dk));
-    const h = heuresCase(nouvelle);
+    const h = heuresCase(nouvelle, dk);
     const ecarte = h > Rx.seuils.jour + 0.01 ? `dépasserait ${Rx.seuils.jour} h dans la journée`
       : semaine && semaine.heures > Rx.seuils.semaine + 0.01 ? `dépasserait ${Rx.seuils.semaine} h dans la semaine (${fmtH(semaine.heures)})` : null;
     const cle = (x) => `${x.type}|${x.dk || ""}`;
@@ -1183,8 +1287,8 @@ export function candidatsRenfort({ team, plan, dates, dk, demi, cells = {}, R, c
 
 /* ---------- Changements à signaler aux handiplagistes (mois publié) ---------- */
 /** Libellé d'une case tel que l'agent le lit : « Matin (7h20 – 13h10) », « Coupé (7h20 – 19h00) + 1h sup », « Maladie ». */
-export function libelleCase(c) {
-  const t = c?.type || "R", s = SHIFTS[t] || { label: t, time: "" };
+export function libelleCase(c, dk) {
+  const t = c?.type || "R", s = shiftDu(t, dk) || { label: t, time: "" };
   const sup = WORK.includes(t) && !c?.comp && Number(c?.ot) > 0 ? ` + ${fmtH(c.ot)} sup` : "";
   return `${s.label}${s.time ? ` (${s.time})` : ""}${sup}`;
 }
@@ -1202,7 +1306,7 @@ export function changementsPublies(avant, apres) {
       const A = avant.plans?.[mk]?.[p.id], B = apres.plans[mk][p.id];
       if (!A || !B) return; // personne ajoutée ou retirée : pas un changement d'horaire
       new Set([...Object.keys(A), ...Object.keys(B)]).forEach((dk) => {
-        const la = libelleCase(A[dk]), lb = libelleCase(B[dk]);
+        const la = libelleCase(A[dk], dk), lb = libelleCase(B[dk], dk);
         if (la !== lb) out.push({ uid: p.uid, nom: fullName(p), mk, dk, jour: cap(dayLabel(parseDate(dk))), avant: la, apres: lb });
       });
     });

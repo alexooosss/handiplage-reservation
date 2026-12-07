@@ -59,10 +59,11 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 99, format =
 export function Field({ label, hint, children }) {
   return <label className="field"><span className="field-label">{label}</span>{children}{hint && <span className="hint">{hint}</span>}</label>;
 }
-export function Legend({ minHalf, extra = true }) {
+// journee : afficher « Journée » (mois avec des jours en journée entière)
+export function Legend({ minHalf, extra = true, journee = false }) {
   return (
     <div className="legend" aria-label="Légende">
-      {[...WORK, ...OFF_ACTIFS].map((k) => <span key={k}><Shift t={k} size="sm" /><span>{SHIFTS[k].label}{SHIFTS[k].time && <span className="muted"> · {SHIFTS[k].time}</span>}</span></span>)}
+      {[...WORK.filter((k) => k !== "J" || journee), ...OFF_ACTIFS].map((k) => <span key={k}><Shift t={k} size="sm" /><span>{SHIFTS[k].label}{SHIFTS[k].time && <span className="muted"> · {SHIFTS[k].time}</span>}</span></span>)}
       {extra && <>
         <span><span className="mark v">v</span>veille de repos (matin)</span>
         <span><span className="mark l">l</span>lendemain de repos (après-midi)</span>

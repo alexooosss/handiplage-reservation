@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { SHIFTS, HOURS, WD, keyOf, cap, WD_FULL } from "../data.js";
+import { SHIFTS, shiftDu, HOURS, WD, keyOf, cap, WD_FULL } from "../data.js";
 import { PageHead, Panel, NoPlan, Stepper, RoleDot, Shift, Cov } from "../ui.jsx";
 
 // Une heure est « en heures sup » quand elle tombe dans la demi-journée ajoutée d'un coupé de compensation
@@ -10,7 +10,7 @@ export default function Couverture({ team, plan, dates, mName, season, setSeason
   if (!plan) return <><PageHead title="Couverture" /><NoPlan month={mName} onGenerate={generate} /></>;
   const min = season.minEffectif;
   const di = Math.min(covDay, dates.length - 1), d = dates[di], dk = keyOf(d);
-  const count = (k, h) => team.filter((a) => SHIFTS[plan[a.id][k]?.type]?.present.includes(h)).length;
+  const count = (k, h) => team.filter((a) => shiftDu(plan[a.id][k]?.type, k)?.present.includes(h)).length;
   // Lecture « au feu » : bien en dessous = rouge, un de moins = rouge clair, au seuil = vert clair, +1 = émeraude, +2 et plus = vert foncé
   const lvl = (n) => (n < min - 1 ? "h0" : n === min - 1 ? "h1" : n === min ? "h2" : n === min + 1 ? "h3" : "h4");
   const lows = dates.reduce((s, x) => s + HOURS.filter((h) => count(keyOf(x), h) < min).length, 0);
@@ -57,7 +57,7 @@ export default function Couverture({ team, plan, dates, mName, season, setSeason
                     <tr key={h}>
                       <th className="hcol num">{String(h).padStart(2, "0")}h</th>
                       {team.map((a) => {
-                        const c = plan[a.id][dk], on = SHIFTS[c?.type]?.present.includes(h), ot = on && isOtHour(c, h);
+                        const c = plan[a.id][dk], on = shiftDu(c?.type, dk)?.present.includes(h), ot = on && isOtHour(c, h);
                         return <td key={a.id}><span className={`mcell${on ? " on" : ""}${ot ? " ot" : ""}`} data-t={on ? c.type : undefined} title={ot ? "Heures sup (coupé de compensation)" : on ? SHIFTS[c.type].label : ""}>{on ? c.type : ""}</span></td>;
                       })}
                       <td className="tot"><Cov n={n} min={min} /></td>

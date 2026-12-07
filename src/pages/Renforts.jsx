@@ -19,7 +19,7 @@ export default function Renforts(p) {
   };
   const compte = (g, dk) => {
     let m = 0, am = 0;
-    g.team.forEach((a) => { const t = g.plan[a.id][dk]?.type; if (t === "M" || t === "CP") m++; if (t === "AM" || t === "CP") am++; });
+    g.team.forEach((a) => { const t = g.plan[a.id][dk]?.type; if (t === "M" || t === "CP" || t === "J") m++; if (t === "AM" || t === "CP" || t === "J") am++; });
     return { M: m, AM: am };
   };
   // Demi-journées sous le minimum, d'aujourd'hui à J+7 (mois non clôturés), sans appel ouvert

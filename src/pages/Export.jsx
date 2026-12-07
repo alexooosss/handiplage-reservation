@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Printer, Info, AlertTriangle, LayoutGrid, CalendarRange } from "lucide-react";
-import { SHIFTS, WORK, OFF, OFF_ACTIFS, HOURS, WD, WD_FULL, keyOf, fmtH, totalsFor } from "../data.js";
+import { SHIFTS, shiftDu, estJournee, WORK, OFF, OFF_ACTIFS, HOURS, WD, WD_FULL, keyOf, fmtH, totalsFor } from "../data.js";
 import { PageHead, Panel, NoPlan, Shift, RoleDot, Legend } from "../ui.jsx";
 import { halfCounts } from "./Planning.jsx";
 
@@ -48,7 +48,7 @@ function WeekPoster({ team, plan, dates, mName, dayNotes }) {
   return (
     <div className="poster-doc">
       <div className="poster-title">PLANNING HANDIPLAGE · {mName.toUpperCase()} {year}</div>
-      <div className="poster-legend">{[...WORK, ...OFF_ACTIFS].map((k) => <span key={k}><Shift t={k} size="xs" />{SHIFTS[k].label}{SHIFTS[k].time ? ` ${SHIFTS[k].time}` : ""}</span>)}<span><span className="pc hs" data-t="CP">CP</span>heures sup</span><span><b>Prés.</b> personnes présentes à l’heure</span></div>
+      <div className="poster-legend">{[...WORK.filter((k) => k !== "J" || dates.some((d) => estJournee(keyOf(d)))), ...OFF_ACTIFS].map((k) => <span key={k}><Shift t={k} size="xs" />{SHIFTS[k].label}{SHIFTS[k].time ? ` ${SHIFTS[k].time}` : ""}</span>)}<span><span className="pc hs" data-t="CP">CP</span>heures sup</span><span><b>Prés.</b> personnes présentes à l’heure</span></div>
       {weeksOf(dates).map((week, wi) => (
         <div className="poster-week" key={wi} style={{ "--n": team.length }}>
           {/* Semaine calée du lundi au dimanche : cases vides avant le 1er et après le dernier jour */}
@@ -60,11 +60,11 @@ function WeekPoster({ team, plan, dates, mName, dayNotes }) {
                 <div className="pd-title">{WD_FULL[d.getDay()].toUpperCase()} {d.getDate()}</div>
                 <div className="pd-row head"><span />{team.map((a) => <span key={a.id} className="vn">{a.first}</span>)}<span className="vn">Prés.</span></div>
                 {HOURS.map((h) => {
-                  const n = team.filter((a) => SHIFTS[plan[a.id][dk]?.type]?.present.includes(h)).length;
+                  const n = team.filter((a) => shiftDu(plan[a.id][dk]?.type, dk)?.present.includes(h)).length;
                   return (
                     <div className="pd-row" key={h}>
                       <span className="hh">{h}</span>
-                      {team.map((a) => { const c = plan[a.id][dk], on = SHIFTS[c?.type]?.present.includes(h); return <span key={a.id} className={`pc${c?.ot > 0 && on ? " hs" : ""}`} data-t={on ? c.type : c?.type === "R" ? "R" : undefined}>{on ? c.type : ""}</span>; })}
+                      {team.map((a) => { const c = plan[a.id][dk], on = shiftDu(c?.type, dk)?.present.includes(h); return <span key={a.id} className={`pc${c?.ot > 0 && on ? " hs" : ""}`} data-t={on ? c.type : c?.type === "R" ? "R" : undefined}>{on ? c.type : ""}</span>; })}
                       <span className="pn">{n}</span>
                     </div>
                   );

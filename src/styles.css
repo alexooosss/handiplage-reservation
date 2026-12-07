@@ -467,3 +467,7 @@ table.data .r { text-align: right; }
   .grid-scroll { max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Journée entière (grilles horaires « journée », ex. septembre) */
+:root { --s-J: oklch(88% 0.06 220); --s-J-ink: oklch(35% 0.08 230); }
+.shift[data-t="J"] { background: var(--s-J); color: var(--s-J-ink); }

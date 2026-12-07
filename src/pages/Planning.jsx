@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { AlertTriangle, ArrowRight, ArrowLeftRight, CalendarDays, CheckCircle2, Inbox, Lock, Plus, Wand2, X, Archive, Flag, Send, Undo2, History } from "lucide-react";
-import { SHIFTS, WORK, OFF, OFF_ACTIFS, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM, verifierConditions, conditionsDuMois, resumeCondition, memeContenu, alertesEquipe } from "../data.js";
+import { SHIFTS, shiftDu, otCase, matinDe, apremDe, minDuJour, horairesDuJour, estJournee, WORK, OFF, OFF_ACTIFS, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM, verifierConditions, conditionsDuMois, resumeCondition, memeContenu, alertesEquipe } from "../data.js";
 import { Shift, Avatar, PersonName, RoleDot, PageHead, Legend, NoPlan, Stepper, Cov } from "../ui.jsx";
 
 export const halfCounts = (team, plan, d) => {
   const dk = keyOf(d); let m = 0, am = 0;
-  team.forEach((a) => { const t = plan[a.id]?.[dk]?.type; if (t === "M" || t === "CP") m++; if (t === "AM" || t === "CP") am++; });
+  team.forEach((a) => { const t = plan[a.id]?.[dk]?.type; if (matinDe(t)) m++; if (apremDe(t)) am++; });
   return { m, am };
 };
 // Règles de permutation du site actuel : demi-journée simple, pas de repos la veille ni le lendemain, même fonction
@@ -30,7 +30,12 @@ export default function Planning(p) {
   }, [p.sel]);
   if (!plan) return <><PageHead title={`Planning ${deM(mName)}`} /><NoPlan month={mName} onGenerate={generate} /></>;
   const counts = dates.map((d) => ({ d, ...halfCounts(team, plan, d) }));
-  const lows = counts.flatMap((c) => [c.m < season.minHalf && { ...c, half: "matin", n: c.m }, c.am < season.minHalf && { ...c, half: "après-midi", n: c.am }].filter(Boolean));
+  // Minimum du jour : celui des Réglages, ou celui de la grille horaire les jours en journée entière
+  const minDe = (d) => minDuJour(keyOf(d), season.minHalf);
+  const journeeMois = dates.some((d) => estJournee(keyOf(d)));
+  const lows = counts.flatMap((c) => estJournee(keyOf(c.d))
+    ? [Math.min(c.m, c.am) < minDe(c.d) && { ...c, half: "journée", n: Math.min(c.m, c.am) }].filter(Boolean)
+    : [c.m < minDe(c.d) && { ...c, half: "matin", n: c.m }, c.am < minDe(c.d) && { ...c, half: "après-midi", n: c.am }].filter(Boolean));
   const rows = team.filter((a) => filter === "all" || a.role === filter);
   const evByDay = Object.fromEntries(happenings.map((e) => [e.date, e]));
   const ecarts = verifierConditions(p.conditions || [], team, dates, plan, season.minHalf, mk);
@@ -52,8 +57,8 @@ export default function Planning(p) {
 
       <div className="todo" aria-label="À traiter">
         {lows.length > 0
-          ? <button className="todo-item danger" onClick={() => setSel({ day: keyOf(lows[0].d) })}><AlertTriangle size={16} />Effectif insuffisant : {lows.length} demi-journée{lows.length > 1 ? "s" : ""} sous {season.minHalf} ({lows.slice(0, 3).map((l) => `${WD[l.d.getDay()]} ${l.d.getDate()} ${l.half}`).join(", ")}{lows.length > 3 ? "…" : ""})<ArrowRight size={15} className="arrow" /></button>
-          : <span className="todo-item ok"><CheckCircle2 size={16} />Toutes les demi-journées ont au moins {season.minHalf} personnes</span>}
+          ? <button className="todo-item danger" onClick={() => setSel({ day: keyOf(lows[0].d) })}><AlertTriangle size={16} />Effectif insuffisant : {lows.length} demi-journée{lows.length > 1 ? "s" : ""} sous le minimum ({lows.slice(0, 3).map((l) => `${WD[l.d.getDay()]} ${l.d.getDate()} ${l.half}`).join(", ")}{lows.length > 3 ? "…" : ""})<ArrowRight size={15} className="arrow" /></button>
+          : <span className="todo-item ok"><CheckCircle2 size={16} />Toutes les demi-journées ont au moins le minimum de personnes</span>}
         {(p.signalements || []).some((s) => s.statut === "nouveau") && <button className="todo-item danger" onClick={() => setPage("renforts")}><AlertTriangle size={16} />{(p.signalements || []).filter((s) => s.statut === "nouveau").length} absence(s) imprévue(s) signalée(s) : à confirmer, puis renfort si besoin<ArrowRight size={15} className="arrow" /></button>}
         {pending.length > 0 && <button className="todo-item magenta" onClick={() => setPage("demandes")}><Inbox size={16} />{pending.length} demande{pending.length > 1 ? "s" : ""} d’agents en attente<ArrowRight size={15} className="arrow" /></button>}
         {ecarts.length > 0 && <button className={`todo-item ${ecarts.some((v) => v.force === "obligatoire") ? "danger" : "warn"}`} onClick={() => setPage("conditions")}><AlertTriangle size={16} />{ecarts.length} condition{ecarts.length > 1 ? "s" : ""} non respectée{ecarts.length > 1 ? "s" : ""} : {ecarts[0].texte}{ecarts.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
@@ -131,8 +136,8 @@ export default function Planning(p) {
             <tfoot>
               {[["Matin", "m"], ["Après-midi", "am"]].map(([label, k]) => (
                 <tr key={k}>
-                  <th className="who" scope="row">{label} <span className="muted" style={{ fontWeight: 500 }}>· min {season.minHalf}</span></th>
-                  {counts.map((c, i) => <td key={i} className={c.d.getDay() === 1 && i > 0 ? "wk" : undefined}><Cov n={c[k]} min={season.minHalf} /></td>)}
+                  <th className="who" scope="row">{label} <span className="muted" style={{ fontWeight: 500 }}>· min {season.minHalf}{journeeMois ? " (journées : grille)" : ""}</span></th>
+                  {counts.map((c, i) => <td key={i} className={c.d.getDay() === 1 && i > 0 ? "wk" : undefined}><Cov n={c[k]} min={minDe(c.d)} /></td>)}
                 </tr>
               ))}
             </tfoot>
@@ -140,7 +145,7 @@ export default function Planning(p) {
         </div>
         {sel && <Inspector {...p} counts={counts} lows={lows} />}
       </div>
-      <Legend minHalf={season.minHalf} />
+      <Legend minHalf={season.minHalf} journee={journeeMois} />
     </>
   );
 }
@@ -248,6 +253,7 @@ function Inspector({ team, plan, dates, sel, setSel, setCell, swapCells, counts,
   const d = dates.find((x) => keyOf(x) === sel.day);
   if (!d) return null;
   const cnt = counts.find((c) => keyOf(c.d) === sel.day);
+  const minJ = minDuJour(sel.day, season.minHalf);
   const ev = happenings.find((e) => e.date === sel.day);
   const head = (
     <div className="panel-head">
@@ -259,14 +265,16 @@ function Inspector({ team, plan, dates, sel, setSel, setCell, swapCells, counts,
     <>
       {(ev || dayNotes[sel.day]) && <div className="note brand"><CalendarDays size={16} /><span>{dayNotes[sel.day] && <b>{dayNotes[sel.day]} </b>}{ev && <>{ev.time.replace(":", "h")} · {ev.title}{ev.instructions && <span className="block muted">{ev.instructions}</span>}</>}</span></div>}
       <dl className="kv">
-        <dt>Matin (min {season.minHalf})</dt><dd><Cov n={cnt.m} min={season.minHalf} /></dd>
-        <dt>Après-midi (min {season.minHalf})</dt><dd><Cov n={cnt.am} min={season.minHalf} /></dd>
+        {estJournee(sel.day)
+          ? <><dt>Journée (min {minJ})</dt><dd><Cov n={Math.min(cnt.m, cnt.am)} min={minJ} /></dd></>
+          : <><dt>Matin (min {minJ})</dt><dd><Cov n={cnt.m} min={minJ} /></dd>
+            <dt>Après-midi (min {minJ})</dt><dd><Cov n={cnt.am} min={minJ} /></dd></>}
       </dl>
       {!archived && ouvrirRenfort && (
         <div className="rf-acts">
-          {[["M", "matin", cnt.m], ["AM", "après-midi", cnt.am]].map(([demi, l, n]) => {
+          {(estJournee(sel.day) ? [["M", "journée", Math.min(cnt.m, cnt.am)]] : [["M", "matin", cnt.m], ["AM", "après-midi", cnt.am]]).map(([demi, l, n]) => {
             const enCours = renforts.some((r) => r.statut === "ouvert" && r.dk === sel.day && r.demi === demi);
-            return <button key={demi} className={`btn btn-sm ${n < season.minHalf && !enCours ? "btn-primary" : "btn-ghost"}`} onClick={() => ouvrirRenfort({ mk, dk: sel.day, demi })}>{enCours ? `Renfort ${l} en cours` : `Appel à renfort · ${l}`}</button>;
+            return <button key={demi} className={`btn btn-sm ${n < minJ && !enCours ? "btn-primary" : "btn-ghost"}`} onClick={() => ouvrirRenfort({ mk, dk: sel.day, demi })}>{enCours ? `Renfort ${l} en cours` : `Appel à renfort · ${l}`}</button>;
           })}
         </div>
       )}
@@ -275,7 +283,7 @@ function Inspector({ team, plan, dates, sel, setSel, setCell, swapCells, counts,
 
   // Vue journée : qui est où
   if (!sel.id) {
-    const groups = [["Matin", (t) => t === "M"], ["Après-midi", (t) => t === "AM"], ["Coupé (journée)", (t) => t === "CP"], ["Administratif", (t) => t === "AD"], ["Absents", (t) => OFF.includes(t)]];
+    const groups = [["Matin", (t) => t === "M"], ["Après-midi", (t) => t === "AM"], ["Coupé (journée)", (t) => t === "CP"], ["Journée", (t) => t === "J"], ["Administratif", (t) => t === "AD"], ["Absents", (t) => OFF.includes(t)]];
     return (
       <aside className="panel inspector" aria-label="Détail de la journée">
         {head}
@@ -303,7 +311,7 @@ function Inspector({ team, plan, dates, sel, setSel, setCell, swapCells, counts,
   const me = swapInfo(plan, a.id, d);
   const mates = team.filter((b) => b.id !== a.id && b.role === a.role && (plan[b.id][sel.day]?.type === "M" || plan[b.id][sel.day]?.type === "AM") && plan[b.id][sel.day]?.type !== c.type)
     .map((b) => ({ b, info: swapInfo(plan, b.id, d) }));
-  const removesMin = (c.type === "M" || c.type === "CP") && cnt.m <= season.minHalf || (c.type === "AM" || c.type === "CP") && cnt.am <= season.minHalf;
+  const removesMin = matinDe(c.type) && cnt.m <= minJ || apremDe(c.type) && cnt.am <= minJ;
   const canComplete = (c.type === "M" || c.type === "AM") && !c.tag;
   const other = c.type === "M" ? "AM" : "M";
 
@@ -320,13 +328,13 @@ function Inspector({ team, plan, dates, sel, setSel, setCell, swapCells, counts,
         <div>
           <span className="field-label">Horaire</span>
           <div className="shift-pick" role="group" aria-label="Horaire">
-            {[...WORK, ...OFF_ACTIFS].map((k) => (
+            {[...horairesDuJour(sel.day), ...(horairesDuJour(sel.day).includes(c.type) || OFF_ACTIFS.includes(c.type) ? [] : [c.type]), ...OFF_ACTIFS].map((k) => (
               <button key={k} className="shift-opt" aria-pressed={c.type === k} onClick={() => k !== c.type && setCell(a.id, sel.day, { type: k, comp: false, compHalf: null, manual: false, tag: null, ot: OFF.includes(k) ? 0 : c.comp ? Math.max(0, +((c.ot || 0) - OT_ADD).toFixed(4)) : c.ot || 0 })}>
                 <Shift t={k} size="sm" /><span>{SHIFTS[k].label}</span>
               </button>
             ))}
           </div>
-          {SHIFTS[c.type].time && <p className="muted small" style={{ marginTop: 8 }}>{SHIFTS[c.type].time} · {fmtH(SHIFTS[c.type].hours)}{c.ot ? ` + ${fmtH(c.ot)} sup` : ""}</p>}
+          {shiftDu(c.type, sel.day)?.time && <p className="muted small" style={{ marginTop: 8 }}>{shiftDu(c.type, sel.day).time} · {fmtH(shiftDu(c.type, sel.day).hours)}{otCase(c, sel.day) ? ` + ${fmtH(otCase(c, sel.day))} sup` : ""}{shiftDu(c.type, sel.day).grille ? " · horaires de la grille du jour" : ""}</p>}
         </div>
 
         {WORK.includes(c.type) && (

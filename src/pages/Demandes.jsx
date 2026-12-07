@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Check, CheckCircle2, Trash2, X } from "lucide-react";
-import { SHIFTS, parseDate, dayLabel, keyOf, pkey, since, findPerson } from "../data.js";
+import { SHIFTS, minDuJour, parseDate, dayLabel, keyOf, pkey, since, findPerson } from "../data.js";
 import { PageHead, Shift } from "../ui.jsx";
 import { halfCounts } from "./Planning.jsx";
 
@@ -30,8 +30,8 @@ export default function Demandes({ monthTeams, plans, archives, requests, remove
           const a = findPerson(team, r.fromUid, r.from) || ghost(r.from), b = r.target ? findPerson(team, r.targetUid, r.target) || ghost(r.target) : null, d = parseDate(r.date);
           const ca = plan?.[a.id]?.[r.date], cb = b && plan?.[b.id]?.[r.date];
           const cnt = plan ? halfCounts(team, plan, d) : null;
-          const after = r.type === "leave" && cnt && ca ? { m: cnt.m - (ca.type === "M" || ca.type === "CP" ? 1 : 0), am: cnt.am - (ca.type === "AM" || ca.type === "CP" ? 1 : 0) } : null;
-          const low = after && Math.min(after.m, after.am) < season.minHalf;
+          const after = r.type === "leave" && cnt && ca ? { m: cnt.m - (["M", "CP", "J"].includes(ca.type) ? 1 : 0), am: cnt.am - (["AM", "CP", "J"].includes(ca.type) ? 1 : 0) } : null;
+          const low = after && Math.min(after.m, after.am) < minDuJour(r.date, season.minHalf);
           return (
             <article key={r.id} className="panel req">
               <span className={`req-ico ${r.type}`}>{r.type === "swap" ? <ArrowLeftRight size={20} /> : <CalendarDays size={20} />}</span>

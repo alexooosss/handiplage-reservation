@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox, BellRing, Check, UserX, LifeBuoy, Phone, X } from "lucide-react";
-import { SHIFTS, OFF, WD, MONTHS_ABBR, keyOf, parseDate, fmtH, shortDay, dayLabel, monthName, totalsFor, pkey, deM, findPerson, since } from "../data.js";
+import { SHIFTS, shiftDu, heuresCase, otCase, estJournee, OFF, WD, MONTHS_ABBR, keyOf, parseDate, fmtH, shortDay, dayLabel, monthName, totalsFor, pkey, deM, findPerson, since } from "../data.js";
 import { Panel, Shift, RoleDot, Field } from "../ui.jsx";
 import { supabase } from "../supabase.js";
 import AgentSouhaits from "./AgentSouhaits.jsx";
@@ -107,14 +107,14 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
                 <div><b className="num hs-sum">{t.ot ? `+${fmtH(t.ot)}` : "0h"}</b><span>heures sup</span></div>
               </div>
               {weeks.map((wk, i) => {
-                const days = wm.get(wk), wh = days.reduce((s, d) => { const c = myPlan[keyOf(d)]; return s + SHIFTS[c.type].hours + (c.ot || 0); }, 0);
+                const days = wm.get(wk), wh = days.reduce((s, d) => { const c = myPlan[keyOf(d)]; return s + heuresCase(c, keyOf(d)); }, 0);
                 return (
                   <div key={wk} className="week">
                     <div className="week-head"><span>Semaine {i + 1}</span><span className="num">{fmtH(wh)}</span></div>
                     {days.map((d) => {
-                      const k = keyOf(d), c = myPlan[k], s = SHIFTS[c.type], isOpen = open === k;
+                      const k = keyOf(d), c = myPlan[k], s = shiftDu(c.type, k) || SHIFTS[c.type], isOpen = open === k;
                       const col = team.filter((a) => a.id !== me.id && plan[a.id]?.[k] && !OFF.includes(plan[a.id][k].type)).map((a) => {
-                        const sh = SHIFTS[plan[a.id][k].type]; return { a, c: plan[a.id][k], with: sh.present.filter((h) => s.present.includes(h)).length >= 2 };
+                        const sh = shiftDu(plan[a.id][k].type, k); return { a, c: plan[a.id][k], with: sh.present.filter((h) => s.present.includes(h)).length >= 2 };
                       });
                       return (
                         <div key={k} className={`aday${isOpen ? " open" : ""}${k === TODAY ? " today" : ""}${joursModifies.has(k) ? " modifie" : ""}`}>
@@ -122,7 +122,7 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
                             <span className="aday-date"><span>{WD[d.getDay()]}</span><b>{d.getDate()}</b></span>
                             <Shift c={c} />
                             <span className="aday-main"><b>{s.label}</b>{joursModifies.has(k) && <span className="chip magenta nouveau">modifié</span>}{c.tag && <span className="aday-tag">{c.tag === "VR" ? "veille de repos" : "lendemain de repos"}</span>}<span className="block muted num small">{s.time}</span></span>
-                            <span className="aday-h num">{s.hours ? fmtH(s.hours) : ""}{c.ot > 0 && <span className="block hs-txt">+{fmtH(c.ot)} sup</span>}</span>
+                            <span className="aday-h num">{s.hours ? fmtH(s.hours) : ""}{otCase(c, k) > 0 && <span className="block hs-txt">+{fmtH(otCase(c, k))} sup</span>}</span>
                             <ChevronRight size={16} className="chev" />
                           </button>
                           {isOpen && (
@@ -221,7 +221,9 @@ function HistoriqueChangements({ notifs }) {
 }
 
 /* Appels à renfort reçus : répondre « Disponible » ou « Pas disponible » tant que l'appel est ouvert */
-const DEMI_TXT = { M: "matin (7h20 – 13h10)", AM: "après-midi (13h10 – 19h00)" };
+// Demi-journée d'un appel à renfort, avec les horaires de ce jour-là (grille horaire)
+const DEMI_TXT = { M: "matin", AM: "après-midi" };
+const demiTxt = (demi, dk) => (estJournee(dk) ? `journée (${shiftDu("J", dk).time})` : `${DEMI_TXT[demi]} (${shiftDu(demi, dk).time})`);
 function RenfortsDemandes({ renforts, repondre }) {
   const ouverts = renforts.filter((r) => r.statut === "ouvert" && ["prevenu", "dispo", "pas_dispo"].includes(r.moi.statut));
   const recents = renforts.filter((r) => !ouverts.includes(r)).slice(0, 3);
@@ -230,7 +232,7 @@ function RenfortsDemandes({ renforts, repondre }) {
     <Panel title={<><LifeBuoy size={15} style={{ verticalAlign: -2 }} /> Renfort demandé{ouverts.length > 1 ? "s" : ""}</>} flush>
       {ouverts.map((r) => (
         <div key={r.id} className="chg nouveau rf-agent">
-          <div><b>{dayLabel(parseDate(r.dk))}</b>, {DEMI_TXT[r.demi]}<span className="block muted small">Il manque une personne. Êtes-vous disponible ?</span></div>
+          <div><b>{dayLabel(parseDate(r.dk))}</b>, {demiTxt(r.demi, r.dk)}<span className="block muted small">Il manque une personne. Êtes-vous disponible ?</span></div>
           <div className="rf-acts">
             <button className={`btn btn-sm ${r.moi.statut === "dispo" ? "btn-primary" : "btn-ghost"}`} aria-pressed={r.moi.statut === "dispo"} onClick={() => repondre(r.moi.id, true)}><Check size={15} />Disponible</button>
             <button className={`btn btn-sm ${r.moi.statut === "pas_dispo" ? "btn-primary" : "btn-ghost"}`} aria-pressed={r.moi.statut === "pas_dispo"} onClick={() => repondre(r.moi.id, false)}><X size={15} />Pas disponible</button>
@@ -240,7 +242,7 @@ function RenfortsDemandes({ renforts, repondre }) {
       ))}
       {recents.map((r) => (
         <div key={r.id} className="chg">
-          <b>{dayLabel(parseDate(r.dk))}</b>, {DEMI_TXT[r.demi]} :{" "}
+          <b>{dayLabel(parseDate(r.dk))}</b>, {demiTxt(r.demi, r.dk)} :{" "}
           {r.moi.statut === "retenu" ? <span className="chip ok">vous êtes retenu·e</span> : r.statut === "annule" ? <span className="chip neutral">plus nécessaire</span> : <span className="chip neutral">pourvu, merci</span>}
         </div>
       ))}
