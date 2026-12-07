@@ -638,7 +638,8 @@ function openSpotDetailModal(spotId, resa, callbacks, history) {
   const actionBtns = attente
     ? `<button type="button" class="fw-secondaire" id="btn-absent">✕ Absent·e</button>
        <button type="button" class="fw-valider fw-vert" id="btn-checkin">✓ Confirmer l'arrivée</button>`
-    : `<button type="button" class="fw-valider fw-depart" id="btn-depart">↩ Marquer le départ</button>`;
+    : (callbacks.onMove ? `<button type="button" class="fw-secondaire fw-bouger" id="btn-bouger">⇄ Changer de place</button>` : '')
+      + `<button type="button" class="fw-valider fw-depart" id="btn-depart">↩ Marquer le départ</button>`;
 
   _dialog().innerHTML = `
     <div class="fw">
@@ -681,6 +682,8 @@ function openSpotDetailModal(spotId, resa, callbacks, history) {
     document.getElementById('btn-absent').addEventListener('click', () => { closeModal(); callbacks.onAbsent && callbacks.onAbsent(spotId); });
   } else {
     document.getElementById('btn-depart').addEventListener('click', () => { closeModal(); callbacks.onDepart && callbacks.onDepart(spotId); });
+    const bBouger = document.getElementById('btn-bouger');
+    if (bBouger) bBouger.addEventListener('click', () => { closeModal(); callbacks.onMove(spotId); });
   }
 
   _fermerAuClicDehors();
@@ -1062,10 +1065,13 @@ function openSlotPlanningModal(dateISO, slot, callbacks) {
   }
 
   async function _refreshSection(resaType, listId, capId, capacity) {
-    const [all, spotsMap] = await Promise.all([
+    const [all, spotsMap, partis] = await Promise.all([
       getReservationList(dateISO, slot.id),
       getReservations(dateISO, slot.id),
+      typeof getPartisSansPlace === 'function' ? getPartisSansPlace(dateISO, slot.id).catch(() => []) : [],
     ]);
+    // Partis dont la place a été reprise : toujours comptés comme venus, sans emplacement
+    const partisRes = partis.filter(r => r.type === 'reserved').map(r => ({ ...r, _spotId: r.ancienneSpot || null }));
     // Les personnes venues sans réservation ont leur propre liste, placées ou non
     const pending = all.filter(r => r.status !== 'annule' && r.type !== 'walkin' && (resaType === 'normal'
       ? (!r.resaType || r.resaType === 'normal')
@@ -1075,6 +1081,7 @@ function openSlotPlanningModal(dateISO, slot, callbacks) {
       ? Object.entries(spotsMap)
               .filter(([, r]) => r.type === 'reserved' && r.status !== 'annule' && (!r.resaType || r.resaType === 'normal'))
               .map(([spotId, r]) => ({ ...r, _spotId: spotId }))
+              .concat(partisRes.filter(r => !r.resaType || r.resaType === 'normal'))
       : [];
 
     // Spots groupe assignés (présents ET partis) — pour compteur et historique
@@ -1082,6 +1089,7 @@ function openSlotPlanningModal(dateISO, slot, callbacks) {
       ? Object.entries(spotsMap)
               .filter(([, r]) => r.resaType === 'groupe' && r.type === 'reserved')
               .map(([spotId, r]) => ({ ...r, _spotId: spotId }))
+              .concat(partisRes.filter(r => r.resaType === 'groupe'))
       : [];
 
     const total = resaType === 'groupe'
@@ -1129,7 +1137,7 @@ function openSlotPlanningModal(dateISO, slot, callbacks) {
         if (_seen[key]) return html;
         _seen[key] = true;
         const groupSpots = arrivedGroupSpots.filter(function(g) { return (g.nom || '').toUpperCase() === key; });
-        const spotList = groupSpots.map(function(g) { return g._spotId; }).join(', ');
+        const spotList = groupSpots.map(function(g) { return g._spotId; }).filter(Boolean).join(', ');
         const empl = groupSpots.length + ' empl.';
         const time = r.checkinTime ? ' · ' + _fmtCheckinTime(r.checkinTime) : '';
         const surPlage = groupSpots.some(function(g) { return g.status === 'present'; });
@@ -1147,7 +1155,7 @@ function openSlotPlanningModal(dateISO, slot, callbacks) {
         return _ligne({
           nom: r.nom, prenom: r.prenom, inscriptionId: r.inscriptionId, present: true,
           titre: r.nom + (r.prenom ? ' ' + r.prenom : ''), sous: _details([r._spotId, _acc(r.accompagnants), time.replace(' · ', '')]),
-          tag: 'Arrivé·e', tagCls: 'vert',
+          tag: r.status === 'departed' ? 'Parti·e' : 'Arrivé·e', tagCls: r.status === 'departed' ? 'gris' : 'vert',
         });
       }).join('');
     }
@@ -1171,9 +1179,11 @@ function openSlotPlanningModal(dateISO, slot, callbacks) {
   }
 
   async function _refreshWalkins() {
-    const [spots, attente] = await Promise.all([getReservations(dateISO, slot.id), getReservationList(dateISO, slot.id)]);
+    const [spots, attente, partis] = await Promise.all([getReservations(dateISO, slot.id), getReservationList(dateISO, slot.id),
+      typeof getPartisSansPlace === 'function' ? getPartisSansPlace(dateISO, slot.id).catch(() => []) : []]);
     const nonPlaces = attente.filter(r => r.type === 'walkin' && r.status !== 'annule');
     const items = Object.entries(spots).filter(([, r]) => r.type === 'walkin')
+      .concat(partis.filter(r => r.type === 'walkin').map(r => [r.ancienneSpot || null, r]))
       .concat(nonPlaces.map(r => [null, r]));
     const section = document.getElementById('plan-walkins-section');
     if (!section) return;
@@ -1190,7 +1200,7 @@ function openSlotPlanningModal(dateISO, slot, callbacks) {
       return _ligne({
         nom: r.nom, prenom: r.prenom, inscriptionId: r.inscriptionId,
         titre: r.nom + (r.prenom ? ' ' + r.prenom : ''), sous: _details([spotId, _acc(r.accompagnants), time]), av: 'orange',
-        tag: spotId ? '' : 'À placer', tagCls: 'orange',
+        tag: r.status === 'departed' ? 'Parti·e' : spotId ? '' : 'À placer', tagCls: r.status === 'departed' ? 'gris' : 'orange',
       });
     }).join('');
     listEl.querySelectorAll('.plan-name-link').forEach(function(span) {

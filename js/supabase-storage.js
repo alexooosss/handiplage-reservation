@@ -39,6 +39,8 @@ function _rowToSpotResa(row) {
     slotId:        row.creneau_id,
     // pour walk-ins : nb_usagers stocke le nombre de créneaux (1 ou 2)
     nbCreneaux:    row.type === 'walkin' ? (row.nb_usagers || 1) : 1,
+    // personne partie dont la place a été reprise : la place qu'elle occupait
+    ancienneSpot:  row.ancienne_place || null,
   };
 }
 
@@ -50,6 +52,7 @@ function _rowToWaitingResa(row) {
     accompagnants: row.accompagnants,
     status:        row.statut === 'attente' ? 'waiting' : _dbStatutToLocal(row.statut),
     checkinTime:   _tsToMs(row.checkin_time),
+    departTime:    _tsToMs(row.depart_time),
     inscriptionId: row.inscription_id || null,
     groupeId:      row.groupe_id || null,
     resaType:      row.resa_type || 'normal',
@@ -72,13 +75,45 @@ async function getReservations(date, slotId) {
 
 async function getReservationList(date, slotId) {
   var result = await supabaseClient.from('reservations').select('*')
-    .eq('date', date).eq('creneau_id', slotId).is('spot_id', null).neq('statut', 'suspendu')
+    .eq('date', date).eq('creneau_id', slotId).is('spot_id', null).not('statut', 'in', '(suspendu,parti)')
     .order('created_at', { ascending: true });
   if (result.error) throw result.error;
   return (result.data || []).map(_rowToWaitingResa);
 }
 
+// Personnes parties dont la place a été reprise par quelqu'un d'autre (voir libererPlacePartie)
+async function getPartisSansPlace(date, slotId) {
+  var result = await supabaseClient.from('reservations').select('*')
+    .eq('date', date).eq('creneau_id', slotId).is('spot_id', null).eq('statut', 'parti')
+    .order('depart_time', { ascending: true });
+  if (result.error) throw result.error;
+  return (result.data || []).map(function(row) { return Object.assign(_rowToSpotResa(row), { id: row.id }); });
+}
+
+// Une seule ligne par place et par créneau (contrainte en base) : avant de poser quelqu'un sur la place
+// d'une personne partie, sa ligne quitte la place. Elle reste enregistrée (statut « parti »,
+// heures d'arrivée et de départ) et s'affiche toujours dans « Partis ».
+// La place quittée est gardée dans « ancienne_place » (supabase/migration-place-partie.sql) ;
+// tant que cette migration n'est pas passée, la place est libérée sans garder son numéro.
+async function libererPlacePartie(date, slotId, spotId) {
+  var filtre = function(q) { return q.eq('date', date).eq('creneau_id', slotId).eq('spot_id', spotId).eq('statut', 'parti'); };
+  var r = await filtre(supabaseClient.from('reservations').update({ spot_id: null, ancienne_place: spotId }));
+  if (r.error && /ancienne_place/.test(r.error.message || '')) {
+    r = await filtre(supabaseClient.from('reservations').update({ spot_id: null }));
+  }
+  if (r.error) throw r.error;
+}
+
+// Changer de place une personne déjà placée (elle a bougé sur la plage)
+async function deplacerPlace(date, slotId, deSpot, versSpot) {
+  await libererPlacePartie(date, slotId, versSpot);
+  var r = await supabaseClient.from('reservations').update({ spot_id: versSpot })
+    .eq('date', date).eq('creneau_id', slotId).eq('spot_id', deSpot).neq('statut', 'parti');
+  if (r.error) throw r.error;
+}
+
 async function saveCheckin(date, slotId, spotId, data) {
+  await libererPlacePartie(date, slotId, spotId);
   var row = {
     date:          date,
     creneau_id:    slotId,
@@ -355,7 +390,7 @@ function unsubscribeSlot() {
 if (typeof module !== 'undefined') {
   module.exports = {
     _rowToSpotResa, _rowToWaitingResa, _localStatusToDb, _dbStatutToLocal,
-    getTodayISO, getReservations, getReservationList, saveCheckin, updateStatus,
+    getTodayISO, getReservations, getReservationList, getPartisSansPlace, saveCheckin, libererPlacePartie, deplacerPlace, updateStatus,
     updateSpotField, clearSlot, addReservation, removeReservation,
     updateReservationStatus, updateReservationField,
     getWeekReservationCounts, getAbsentsThisMonthCount, getPassRemainingCount,

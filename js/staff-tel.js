@@ -168,7 +168,7 @@ function telPlacer(mode, reservations, onPick, onCancel) {
   var html = '<div class="tel-voile" data-annuler="1"></div>'
     + '<div class="tel-feuille" role="dialog" aria-modal="true" aria-labelledby="tel-placer-t">'
     +   '<div class="tel-poignee" aria-hidden="true"></div>'
-    +   '<div class="tel-feuille-hd"><div><h3 id="tel-placer-t">Placer ' + _telEsc((resa.nom || '') + ' ' + (resa.prenom || '')) + (typeof giletBadge === 'function' ? giletBadge(resa) : '') + '</h3>'
+    +   '<div class="tel-feuille-hd"><div><h3 id="tel-placer-t">' + (mode.move ? 'Déplacer ' : 'Placer ') + _telEsc((resa.nom || '') + ' ' + (resa.prenom || '')) + (typeof giletBadge === 'function' ? giletBadge(resa) : '') + '</h3>'
     +     '<p>' + sousTitre + '</p></div>'
     +     '<button type="button" class="tel-feuille-x" data-annuler="1" aria-label="Annuler">✕</button></div>'
     +   '<div class="tel-rangees">'

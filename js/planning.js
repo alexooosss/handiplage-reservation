@@ -336,15 +336,18 @@ async function renderPlanning(container, weekOffset, onCellClick) {
 // Mêmes listes que la fenêtre du créneau : Réservations (attendues + placées), Sans réservation
 // (placées ou non), Groupes (en emplacements). capa : places du créneau (réglage du jour ou normal).
 async function exportSlotPDF(dateISO, slot, capa) {
-  const [list, spots] = await Promise.all([
+  const [list, spots, partis] = await Promise.all([
     getReservationList(dateISO, slot.id),
     getReservations(dateISO, slot.id),
+    typeof getPartisSansPlace === 'function' ? getPartisSansPlace(dateISO, slot.id).catch(() => []) : [],
   ]);
   const CAP_N = (capa && capa.usagers != null) ? capa.usagers : CAPACITY_NORMAL;
   const CAP_G = (capa && capa.groupes != null) ? capa.groupes : CAPACITY_GROUPE;
 
   const actives  = list.filter(r => r.status !== 'annule');
-  const placees  = Object.entries(spots).filter(([spotId]) => spotId && spotId !== 'null').map(([spotId, r]) => Object.assign({}, r, { _spot: spotId }));
+  const placees  = Object.entries(spots).filter(([spotId]) => spotId && spotId !== 'null').map(([spotId, r]) => Object.assign({}, r, { _spot: spotId }))
+    // Partis dont la place a été reprise : venus quand même
+    .concat(partis.map(r => Object.assign({}, r, { _spot: r.ancienneSpot || null })));
   const estNormal = r => !r.resaType || r.resaType === 'normal';
 
   // Réservations : en attente (pas encore placées) + arrivées et placées
@@ -398,7 +401,7 @@ async function exportSlotPDF(dateISO, slot, capa) {
     + '<td class="nom"><b>' + ep(g.nom) + '</b></td>'
     + '<td class="c">' + g.empl + '</td>'
     + '<td>' + (g.spots.length ? '<span class="st vert">Arrivé·e</span>' : '<span class="st bleu">Attendu</span>') + '</td>'
-    + '<td class="c spot">' + ep(g.spots.join(', ') || '—') + '</td>'
+    + '<td class="c spot">' + ep(g.spots.filter(Boolean).join(', ') || '—') + '</td>'
     + '<td class="c">' + heure(g.checkinTime) + '</td>'
     + '</tr>';
   const vide = '<tr><td colspan="6" class="vide">Personne</td></tr>';

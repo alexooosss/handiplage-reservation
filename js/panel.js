@@ -10,8 +10,8 @@ function _esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '
 // Présentation : le temps au centre (anneau), « Sans réservation » comme action principale,
 // les personnes à placer mises en avant, les présents avec la barre de leur temps restant.
 function renderPanel(container, slot, reservations, waitingList, callbacks) {
-  const { present, walkin, absent } = _categorizeSpots(reservations);
-  const { arrived, waiting, pasVenus, annules } = _categorizeWaiting(waitingList);
+  const { present, walkin, absent, departed } = _categorizeSpots(reservations);
+  const { arrived, waiting, pasVenus, annules, partis } = _categorizeWaiting(waitingList);
 
   const _slotMs = r => (typeof resaEndMs === 'function') ? resaEndMs(r) : ((typeof slotEndMs === 'function' && r.slotId) ? slotEndMs(r.slotId) : 0);
   const sortByTime = arr => arr.sort(([,a],[,b]) => _slotMs(a) - _slotMs(b));
@@ -24,7 +24,7 @@ function renderPanel(container, slot, reservations, waitingList, callbacks) {
   }).length;
   const dureeSlotMs = slot ? (timeToMinutes(slot.end) - timeToMinutes(slot.start)) * 60000 : 0;
 
-  const nbSections = arrived.length + waiting.length + presentSorted.length + absent.length + pasVenus.length + annules.length;
+  const nbSections = arrived.length + waiting.length + presentSorted.length + departed.length + partis.length + absent.length + pasVenus.length + annules.length;
   container.innerHTML = `
     ${_renderHeader(slot, presentCount, freeCount, waiting.length)}
     <div class="vp-actions">
@@ -46,6 +46,12 @@ function renderPanel(container, slot, reservations, waitingList, callbacks) {
         <section class="vp-carte">
           <div class="vp-sec-t">Présents <span class="vp-compte">${presentSorted.length}</span></div>
           ${presentSorted.map(([id, r]) => _renderPresentItem(id, r, dureeSlotMs)).join('')}
+        </section>` : ''}
+      ${departed.length + partis.length ? `
+        <section class="vp-carte vp-discret">
+          <div class="vp-sec-t">Partis <span class="vp-compte">${departed.length + partis.length}</span></div>
+          ${departed.map(([id, r]) => _renderDepartedItem(id, r)).join('')}
+          ${partis.map(r => _renderDepartedItem(null, r, waitingList.indexOf(r))).join('')}
         </section>` : ''}
       ${absent.length ? `
         <section class="vp-carte vp-discret">
@@ -96,11 +102,15 @@ function renderPanel(container, slot, reservations, waitingList, callbacks) {
     const resa = waitingList[idx];
     btn.addEventListener('click', e => { e.stopPropagation(); callbacks.onAnnule(resa && resa.id); });
   });
-  container.querySelectorAll('.resa-item[data-spot-id]').forEach(el => {
+  container.querySelectorAll('.resa-item[data-spot-id]:not(.departed-item)').forEach(el => {
     el.addEventListener('click', () => callbacks.onItemClick(el.dataset.spotId));
   });
   container.querySelectorAll('.departed-item[data-spot-id]').forEach(el => {
     el.addEventListener('click', () => callbacks.onDepartedClick && callbacks.onDepartedClick(el.dataset.spotId));
+  });
+  // Partis dont la place a été reprise par quelqu'un d'autre
+  container.querySelectorAll('.departed-item[data-index]').forEach(el => {
+    el.addEventListener('click', () => callbacks.onDepartedClick && callbacks.onDepartedClick(null, waitingList[parseInt(el.dataset.index, 10)]));
   });
   container.querySelectorAll('.waiting-item[data-index]').forEach(el => {
     el.addEventListener('click', e => {
@@ -138,7 +148,7 @@ function _categorizeSpots(reservations) {
   BEACH_CONFIG.spots.forEach(spot => {
     const r = reservations[spot.id];
     if (!r || r.status === 'free') return;
-    if (r.status === 'departed') { present.push([spot.id, r]); return; }
+    if (r.status === 'departed') { departed.push([spot.id, r]); return; }
     if (r.status === 'absent')   { absent.push([spot.id, r]);  return; }
     if (r.type === 'walkin')     { walkin.push([spot.id, r]);  return; }
     present.push([spot.id, r]);
@@ -151,7 +161,8 @@ function _categorizeWaiting(waitingList) {
   const waiting  = waitingList.filter(r => !r.status || r.status === 'waiting');
   const pasVenus = waitingList.filter(r => r.status === 'pas_venu');
   const annules  = waitingList.filter(r => r.status === 'annule');
-  return { arrived, waiting, pasVenus, annules };
+  const partis   = waitingList.filter(r => r.status === 'departed');
+  return { arrived, waiting, pasVenus, annules, partis };
 }
 
 // En-tête : anneau du temps restant, créneau, trois chiffres
@@ -262,14 +273,15 @@ function _renderPresentItem(spotId, resa, dureeSlotMs) {
   `;
 }
 
-function _renderDepartedItem(spotId, resa) {
+// index : partis dont la place a été reprise (ligne de la liste, sans emplacement)
+function _renderDepartedItem(spotId, resa, index) {
   return `
-    <div class="resa-item vp-ligne departed-item" data-state="departed" data-spot-id="${spotId}">
+    <div class="resa-item vp-ligne departed-item" data-state="departed" ${spotId ? `data-spot-id="${spotId}"` : `data-index="${index}"`}>
       <div class="vp-ligne-l">
         <div class="resa-avatar vp-av gris">${_vpInitiales(resa)}</div>
         <div class="resa-info">
           <div class="resa-name">${_esc(resa.nom)} ${_esc(resa.prenom)}${(typeof giletBadge === 'function' ? giletBadge(resa) : '')}</div>
-          <div class="resa-meta">${_esc(_vpJoin([spotId, _vpAcc(resa.accompagnants)]))}</div>
+          <div class="resa-meta">${_esc(_vpJoin([spotId || resa.ancienneSpot, _vpAcc(resa.accompagnants)]))}</div>
         </div>
         <div class="vp-temps muted">Parti·e</div>
       </div>

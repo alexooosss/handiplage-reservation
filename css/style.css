@@ -4989,3 +4989,5 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 .pl-f.hor-min { flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 10px; font-size: 14px; margin-top: 6px; }
 .pl-f.hor-min[hidden] { display: none; }
 .pl-f.hor-min input { width: 80px; font: inherit; padding: 6px 8px; border: 1.5px solid var(--border); border-radius: 8px; }
+.fw-secondaire.fw-bouger { color: #05559b; border-color: #b9cfe6; }
+.fw-secondaire.fw-bouger { color: #05559b; border-color: #b9cfe6; }

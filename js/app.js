@@ -469,13 +469,16 @@ const App = (() => {
     if (!_selectedSlotId || _refreshing) return;
     _refreshing = true;
     try {
-    const [reservations, waitingList, fermetures, suivantes] = await Promise.all([
+    const [reservations, attente, partisSansPlace, fermetures, suivantes] = await Promise.all([
       getReservations(_date, _selectedSlotId),
       getReservationList(_date, _selectedSlotId),
+      getPartisSansPlace(_date, _selectedSlotId).catch(() => []),
       typeof getFermetures === 'function' ? getFermetures(_date, _date).catch(() => []) : Promise.resolve([]),
       // Créneau suivant : sert à repérer les personnes qui restent 2 créneaux (temps restant juste)
       _idSuivant() ? getReservations(_date, _idSuivant()).catch(() => ({})) : Promise.resolve({}),
     ]);
+    // Les partis dont la place a été reprise s'affichent dans « Partis » avec les autres
+    const waitingList = attente.concat(partisSansPlace);
     Object.keys(reservations).forEach(spotId => {
       const r = reservations[spotId], n = suivantes[spotId];
       if (r && n && String(n.nom || '').toUpperCase() === String(r.nom || '').toUpperCase()
@@ -490,7 +493,7 @@ const App = (() => {
     const mapEl     = document.getElementById('beach-map');
     const panelEl   = document.getElementById('side-panel');
     const freeSpots = BEACH_CONFIG.spots
-      .filter(s => !reservations[s.id] || reservations[s.id].status === 'free')
+      .filter(s => !reservations[s.id] || reservations[s.id].status === 'free' || reservations[s.id].status === 'departed')
       .map(s => s.id);
 
     const mapHandler = _selectionMode
@@ -504,7 +507,7 @@ const App = (() => {
       banner.style.display = 'flex';
       const _escB = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
       banner.innerHTML = `
-        <span class="banner-text">📍 Cliquez sur un emplacement libre pour placer <strong>${_escB(_selectionMode.resa.nom)} ${_escB(_selectionMode.resa.prenom)}</strong></span>
+        <span class="banner-text">📍 Cliquez sur un emplacement libre pour ${_selectionMode.move ? 'déplacer' : 'placer'} <strong>${_escB(_selectionMode.resa.nom)} ${_escB(_selectionMode.resa.prenom)}</strong></span>
         <button class="btn-cancel-selection" id="btn-cancel-sel">✕ Annuler</button>
       `;
       document.getElementById('btn-cancel-sel').addEventListener('click', () => {
@@ -528,9 +531,12 @@ const App = (() => {
       onPlace:          resa => _openPlace(resa),
       onGroupCheckin:   (index, resa) => _openGroupCheckin(resa, freeSpots),
       onItemClick:      spotId => { _onSpotClick(spotId, reservations, freeSpots); },
-      onDepartedClick:  async spotId => {
-        const history = await _buildProfileHistory(reservations[spotId]);
-        openDepartedModal(spotId, reservations[spotId], history);
+      // Personne partie : sur sa place (spotId) ou, si la place a été reprise, dans la liste (r)
+      onDepartedClick:  async (spotId, r) => {
+        const resa = r || reservations[spotId];
+        if (!resa) return;
+        const history = await _buildProfileHistory(resa);
+        openDepartedModal(spotId || resa.ancienneSpot || '—', resa, history);
       },
       onWaitingClick: async resaId => {
         const resa = waitingList.find(r => r.id === resaId);
@@ -553,7 +559,7 @@ const App = (() => {
   // ── Spot click (carte ou liste) ──
   async function _onSpotClick(spotId, reservations, freeSpots) {
     const resa = reservations[spotId];
-    if (!resa || resa.status === 'free') {
+    if (!resa || resa.status === 'free' || resa.status === 'departed') {
       // Emplacement libre : proposer de placer une personne arrivée non placée
       const arrivedUnplaced = _waitingList.filter(r => r.status === 'present');
       openPlacementPickerModal(arrivedUnplaced, spotId, async selectedResa => {
@@ -585,6 +591,11 @@ const App = (() => {
           await updateStatus(_date, _selectedSlotId, id, 'departed', { departTime: now });
         }
         await refresh();
+      },
+      // Changer de place : on choisit ensuite une place libre sur le plan
+      onMove: id => {
+        _selectionMode = { move: id, resa };
+        refresh().catch(console.error);
       },
       onAbsent: async id => {
         await updateStatus(_date, _selectedSlotId, id, 'absent');
@@ -694,7 +705,36 @@ const App = (() => {
   }
 
   // ── Étape 2B : placer une personne sur un emplacement (depuis carte ou panneau) ──
+  // ── Changer de place une personne déjà placée (ce créneau, et le suivant si elle reste 2 créneaux) ──
+  async function _doMoveSpot(spotId, reservations) {
+    const { move: from, resa } = _selectionMode;
+    if (spotId === from) { _selectionMode = null; return refresh(); }
+    const occupant = reservations[spotId];
+    if (occupant && occupant.status !== 'free' && occupant.status !== 'departed') return;
+    const meme = r => r && String(r.nom || '').toUpperCase() === String(resa.nom || '').toUpperCase()
+      && String(r.prenom || '').toUpperCase() === String(resa.prenom || '').toUpperCase();
+    const creneaux = [_selectedSlotId];
+    const fin = typeof resaFinSlotId === 'function' ? resaFinSlotId(resa) : null;
+    if (fin && fin !== _selectedSlotId) {
+      const suivantes = await getReservations(_date, fin);
+      const occ = suivantes[spotId];
+      if (occ && occ.status !== 'departed' && !meme(occ)) {
+        alert('La place ' + spotId + ' est déjà prise au créneau suivant. Choisissez-en une autre.');
+        return;
+      }
+      if (meme(suivantes[from])) creneaux.push(fin);
+    }
+    _selectionMode = null;
+    try {
+      for (const sid of creneaux) await deplacerPlace(_date, sid, from, spotId);
+    } catch (e) {
+      alert('Impossible de changer de place : ' + (e.message || e));
+    }
+    await refresh();
+  }
+
   async function _doPlaceOnSpot(spotId, reservations) {
+    if (_selectionMode && _selectionMode.move) return _doMoveSpot(spotId, reservations);
     const occupant = reservations[spotId];
     if (occupant && occupant.status !== 'free' && occupant.status !== 'departed') return;
 
@@ -708,7 +748,8 @@ const App = (() => {
     const baseDuration = isDouble ? DURATION_MS_DOUBLE : DURATION_MS;
     const durationMs   = Math.max(0, Math.min(baseDuration, _slotEndTimestamp(maxSlotId) - Date.now()));
 
-    // Assigne le spot_id sur l'enregistrement existant (déjà statut=present)
+    // Assigne le spot_id sur l'enregistrement existant (déjà statut=present) ; place d'une personne partie : on la libère d'abord
+    if (occupant && occupant.status === 'departed') await libererPlacePartie(_date, _selectedSlotId, spotId);
     await assignSpotFromWaiting(waitingResaId, spotId);
 
     if (isDouble) {
@@ -739,9 +780,10 @@ const App = (() => {
     if (!resa) return [];
     const nom    = resa.nom.toUpperCase();
     const prenom = resa.prenom.toUpperCase();
-    const [allResas, allLists] = await Promise.all([
+    const [allResas, allLists, allPartis] = await Promise.all([
       Promise.all(SLOTS.map(s => getReservations(_date, s.id))),
       Promise.all(SLOTS.map(s => getReservationList(_date, s.id))),
+      Promise.all(SLOTS.map(s => getPartisSansPlace(_date, s.id).catch(() => []))),
     ]);
     const result = [];
     SLOTS.forEach((slot, i) => {
@@ -750,6 +792,12 @@ const App = (() => {
       Object.entries(resas).forEach(([sid, r]) => {
         if (r.nom?.toUpperCase() === nom && r.prenom?.toUpperCase() === prenom) {
           result.push({ slot, spotId: sid, resa: r });
+        }
+      });
+      // Partie, et sa place a été reprise ensuite
+      allPartis[i].forEach(r => {
+        if (r.nom?.toUpperCase() === nom && r.prenom?.toUpperCase() === prenom) {
+          result.push({ slot, spotId: r.ancienneSpot || null, resa: r });
         }
       });
       const alreadyInSlot = result.some(e => e.slot.id === slot.id);

@@ -102,8 +102,9 @@ function renderMapSpots(container, reservations, onSpotClick, selectionMode) {
 
   BEACH_CONFIG.spots.forEach(spot => {
     let el = container.querySelector(`[data-spot-id="${spot.id}"]`);
-    const resa = reservations[spot.id];
-    const state = (resa && resa.status !== 'departed') ? resa.status : 'free';
+    // Personne partie : la place est libre (plus d'initiales, de minuteur ni de gilet)
+    const resa = (reservations[spot.id] && reservations[spot.id].status !== 'departed') ? reservations[spot.id] : null;
+    const state = resa ? resa.status : 'free';
 
     if (!el) {
       // Création initiale
