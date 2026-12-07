@@ -37,6 +37,7 @@
       <li><strong>Données de réservation :</strong> dates, créneaux, statuts de présence</li>
       <li><strong>Contact d'urgence :</strong> nom et téléphone</li>
       <li><strong>Données de connexion :</strong> adresse IP, horodatage des connexions (logs Supabase)</li>
+      <li><strong>Espace groupe (structures : IME, ESAT, EHPAD…) :</strong> nom, type et adresse de la structure ; nom, fonction, e-mail et téléphone du ou de la référent·e ; demandes de créneaux (dates, nombre de personnes accompagnées et d'accompagnants, matériel souhaité, commentaire). Aucune donnée nominative ni médicale sur les personnes accompagnées n'est demandée.</li>
     </ul>
   </div>
 
@@ -47,6 +48,7 @@
       <tbody>
         <tr><td>Gestion des inscriptions et réservations de plage adaptée</td><td>Mission de service public (Art. 6.1.e RGPD)</td></tr>
         <tr><td>Besoins d'accompagnement et aides techniques (données de santé)</td><td>Consentement explicite (Art. 9.2.a RGPD)</td></tr>
+        <tr><td>Accueil des groupes et structures (compte, demandes de créneaux, e-mails de suivi)</td><td>Mission de service public (Art. 6.1.e RGPD)</td></tr>
         <tr><td>Communications du CCAS (informations saisonnières)</td><td>Consentement (Art. 6.1.a RGPD)</td></tr>
         <tr><td>Sécurité et journaux techniques</td><td>Intérêt légitime (Art. 6.1.f RGPD)</td></tr>
       </tbody>
@@ -59,6 +61,9 @@
       <thead><tr><th>Type de données</th><th>Durée</th></tr></thead>
       <tbody>
         <tr><td>Dossier d'inscription et réservations</td><td>2 ans à compter de la fermeture saisonnière</td></tr>
+        <tr><td>Espace groupe : demandes de créneaux</td><td>2 ans à compter de la fermeture saisonnière</td></tr>
+        <tr><td>Espace groupe : fiche et compte de la structure</td><td>Supprimés après 2 ans sans venue ni demande</td></tr>
+        <tr><td>Espace groupe : demandes d'ouverture de compte traitées (acceptées ou refusées)</td><td>3 mois</td></tr>
         <tr><td>Logs de connexion</td><td>1 an</td></tr>
         <tr><td>Données comptables (si applicable)</td><td>10 ans (obligation légale)</td></tr>
       </tbody>
@@ -72,6 +77,7 @@
     <ul class="legal-list">
       <li>GitHub, Inc. (hébergement des pages statiques) — Data Privacy Framework UE–USA</li>
       <li>Supabase Inc. via AWS eu-west-3 Paris (base de données) — données hébergées dans l'UE</li>
+      <li>Brevo (Sendinblue SAS, Paris) : envoi des e-mails du service (confirmations, rappels) — données hébergées dans l'UE</li>
     </ul>
     <p class="legal-p" style="margin-top:8px">Aucune donnée n'est vendue ou cédée à des tiers à des fins commerciales.</p>
   </div>

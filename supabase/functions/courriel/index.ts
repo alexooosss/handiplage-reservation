@@ -10,6 +10,9 @@
 //   « absences » (3e absence sans prévenir du mois : réservations à venir annulées, l'usager peut répondre).
 //   action « absences_levee » (responsable) : l'usager est prévenu qu'il peut de nouveau réserver.
 //   « evenement_place » (automatique) : une place s'est libérée, l'usager en liste d'attente est inscrit.
+//   Espace groupe : « groupe_demande », « groupe_statut », « groupe_compte_demande », « groupe_compte_refus », « groupe_fiche » (automatiques,
+//   appelés par la base) ; « groupe_inviter », « groupe_compte_valider », « groupe_retirer » (droit « groupes ») ;
+//   « groupes_rappels » (tâche de la nuit) : rappel de la veille aux groupes, relance des demandes en attente.
 //   Comptes et profils (droit « comptes ») : « comptes_liste », « profil_enregistrer », « profil_supprimer »,
 //   « compte_inviter », « compte_profil », « compte_retirer », « compte_reactiver ».
 // L'adresse et le nom d'envoi se règlent dans le Planning (Réglages › E-mails), table « reglages ».
@@ -346,7 +349,7 @@ async function cloreRenfort(admin: any, id: string) {
 /* ───────── Comptes et profils de l'équipe administrative ───────── */
 // Un profil = un nom et une liste de droits. Chaque compte de l'équipe a un profil ; ses droits sont recopiés
 // dans son compte (app_metadata.droits, lus par la base avec auth_droit). Un compte retiré est bloqué à la connexion.
-export const DROITS = ['reservations', 'messages', 'plans', 'levee_suspension', 'evenements', 'reglement_liens', 'export_adresses',
+export const DROITS = ['reservations', 'messages', 'groupes', 'plans', 'levee_suspension', 'evenements', 'reglement_liens', 'export_adresses',
   'planning_voir', 'planning_modifier', 'recrutement', 'reglages', 'mailing', 'comptes']
 // deno-lint-ignore no-explicit-any
 export function droitsDe(u: any): string[] {
@@ -520,6 +523,229 @@ async function nettoyerTest(admin: any, comptes: boolean) {
   return { success: true, comptes_supprimes: supprimes }
 }
 
+/* ───────── Espace groupe (migration-espace-groupe.sql) ───────── */
+// Demandes de créneaux des groupes et comptes des structures. Les appels automatiques (demande reçue, statut,
+// demande de compte) viennent de la base, protégés par le secret des tâches ; les autres de l'équipe (droit « groupes »).
+const siteGroupes = () => (Deno.env.get('SITE_URL') ?? 'https://alexooosss.github.io/handiplage-reservation').replace(/\/$/, '')
+const frJour = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+const hFr = (t: string) => String(t ?? '').slice(0, 5).replace(/^0/, '').replace(':00', 'h').replace(':', 'h')
+const BESOINS_G: Record<string, string> = { tiralo: 'Tiralo', hippocampe: 'Hippocampe', audioplage: 'Audioplage', baignade: 'accompagnement à la baignade (30 min max.)' }
+const plur = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
+
+// deno-lint-ignore no-explicit-any
+async function emailsDroitGroupes(admin: any): Promise<string[]> {
+  return (await tousLesComptes(admin)).filter((u) => u.email && aDroit(u, 'groupes')).map((u) => String(u.email).toLowerCase())
+}
+// deno-lint-ignore no-explicit-any
+async function demandeGroupe(admin: any, id: string) {
+  const { data: d } = await admin.from('demandes_groupe').select('*').eq('id', id).single()
+  if (!d) throw new Error('Demande introuvable')
+  const [{ data: g }, { data: c }, { data: reg }] = await Promise.all([
+    admin.from('groupes').select('*').eq('id', d.groupe_id).single(),
+    admin.from('creneaux').select('heure_debut, heure_fin').eq('id', d.creneau_id).single(),
+    admin.from('reglages_groupes').select('*').eq('id', 1).maybeSingle(),
+  ])
+  let email = g?.referent_email as string | null
+  if (!email && g?.user_id) email = await emailDe(admin, g.user_id)
+  const quand = `${frJour(d.date)}, ${c ? hFr(c.heure_debut) + ' – ' + hFr(c.heure_fin) : ''}`
+  const qui = `${plur(d.nb_personnes, 'personne')} accompagnée${d.nb_personnes > 1 ? 's' : ''} et ${plur(d.nb_accompagnants, 'accompagnant')} : ${plur(d.emplacements, 'emplacement')}`
+  return { d, g, email, quand, qui, reg: reg ?? {} }
+}
+// deno-lint-ignore no-explicit-any
+async function versGroupe(admin: any, email: string | null, nom: string, sujet: string, titre: string, paragraphes: string[]) {
+  if (!email) return { success: true, envoyes: 0, note: 'groupe sans e-mail' }
+  await envoyer(admin, { email, name: nom }, sujet, paragraphes.join('\n\n') + `\n\nVotre espace : ${siteGroupes()}/login.html`,
+    gabarit(titre, paragraphes, { texte: 'Mon espace groupe', url: `${siteGroupes()}/login.html` }))
+  return { success: true, envoyes: 1 }
+}
+// deno-lint-ignore no-explicit-any
+async function versResponsablesGroupes(admin: any, sujet: string, titre: string, paragraphes: string[]) {
+  const lien = `${siteGroupes()}/index.html#groupes`
+  let envoyes = 0
+  for (const email of await emailsDroitGroupes(admin)) {
+    try { await envoyer(admin, { email }, sujet, paragraphes.join('\n\n') + `\n\n${lien}`, gabarit(titre, paragraphes, { texte: 'Voir les demandes', url: lien })); envoyes++ } catch { /* suivant */ }
+  }
+  return envoyes
+}
+// Fiche de la structure modifiée par le ou la référent·e (espace groupe) : les responsables sont prévenus
+// deno-lint-ignore no-explicit-any
+async function groupeFicheModifiee(admin: any, id: string, changements: { champ: string; avant: string; apres: string }[]) {
+  if (!changements.length) return { success: true, responsables: 0 }
+  const { data: g } = await admin.from('groupes').select('nom').eq('id', id).maybeSingle()
+  const nom = g?.nom ?? 'Une structure'
+  const lignes = changements.slice(0, 20).map((x) => `${String(x.champ)} : ${String(x.avant || '(vide)')} → ${String(x.apres || '(vide)')}`)
+  const n = await versResponsablesGroupes(admin, `Handiplage : fiche modifiée (${nom})`, 'Fiche de structure modifiée',
+    [`${nom} a mis à jour sa fiche depuis l’espace groupe :`, ...lignes, 'La fiche est déjà à jour dans le Planning (onglet Groupes).'])
+  return { success: true, responsables: n }
+}
+const telGroupes = (reg: { telephone?: string }) => reg.telephone ? ` Pour toute question : ${reg.telephone}.` : ''
+
+// Nouvelle demande : accusé de réception au groupe, et e-mail aux responsables (droit « groupes »)
+// deno-lint-ignore no-explicit-any
+async function groupeDemandeRecue(admin: any, id: string) {
+  const x = await demandeGroupe(admin, id)
+  const besoins = (x.d.besoins ?? []).map((b: string) => BESOINS_G[b] ?? b)
+  await versGroupe(admin, x.email, x.g?.nom ?? '', 'Handiplage : demande de créneau reçue', 'Demande reçue', [
+    'Bonjour,', `Votre demande pour le ${x.quand} (${x.qui}) est bien enregistrée.`,
+    'Les emplacements vous sont réservés en attendant la validation de l’équipe. Vous recevrez un e-mail dès qu’elle sera traitée.' + telGroupes(x.reg)])
+  const resp = await versResponsablesGroupes(admin, `Handiplage : demande de groupe (${x.g?.nom ?? ''})`, 'Nouvelle demande de groupe', [
+    `${x.g?.nom ?? 'Un groupe'} demande le ${x.quand}.`, `${x.qui}.` + (besoins.length ? ` Besoins : ${besoins.join(', ')}.` : ''),
+    ...(x.d.commentaire ? [`Commentaire : « ${x.d.commentaire} »`] : []),
+    'Les emplacements sont bloqués jusqu’à votre réponse (onglet Groupes › Demandes à valider).'])
+  return { success: true, responsables: resp }
+}
+
+// Demande validée, refusée, annulée (par l'équipe : le groupe est prévenu ; par le groupe : les responsables)
+// deno-lint-ignore no-explicit-any
+async function groupeStatut(admin: any, id: string) {
+  const x = await demandeGroupe(admin, id)
+  const nom = x.g?.nom ?? ''
+  const motif = x.d.motif ? `Motif : ${x.d.motif}` : ''
+  if (x.d.statut === 'validee') {
+    return versGroupe(admin, x.email, nom, 'Handiplage : créneau validé', 'Votre créneau est validé', [
+      'Bonjour,', `Votre venue du ${x.quand} est confirmée (${x.qui}).`,
+      `Adresse : ${x.reg.adresse || 'Boulevard James Wyllie, Antibes'}. Merci d’arriver au début du créneau : passé 30 minutes, les emplacements peuvent être donnés à d’autres personnes.`,
+      'Un empêchement ? Annulez depuis votre espace groupe, jusqu’au début du créneau.' + telGroupes(x.reg)])
+  }
+  if (x.d.statut === 'refusee') {
+    return versGroupe(admin, x.email, nom, 'Handiplage : demande de créneau refusée', 'Demande refusée', [
+      'Bonjour,', `Nous ne pouvons pas accueillir votre groupe le ${x.quand}.`, ...(motif ? [motif] : []),
+      'Vous pouvez demander un autre créneau depuis votre espace groupe.' + telGroupes(x.reg)])
+  }
+  if (x.d.statut === 'annulee_equipe') {
+    return versGroupe(admin, x.email, nom, 'Handiplage : créneau annulé', 'Créneau annulé par l’équipe', [
+      'Bonjour,', `L’équipe de la Handiplage a dû annuler votre venue du ${x.quand}.`, ...(motif ? [motif] : []),
+      'Vous pouvez demander un autre créneau depuis votre espace groupe.' + telGroupes(x.reg)])
+  }
+  if (x.d.statut === 'annulee_groupe') {
+    const n = await versResponsablesGroupes(admin, `Handiplage : ${nom} annule sa venue`, 'Venue de groupe annulée', [
+      `${nom} a annulé sa venue du ${x.quand} (${x.qui}).`, 'Les emplacements sont de nouveau libres.'])
+    return { success: true, responsables: n }
+  }
+  return { success: true, envoyes: 0 }
+}
+
+// Demande de compte en ligne : responsables prévenus ; refus : le demandeur est prévenu
+// deno-lint-ignore no-explicit-any
+async function groupeCompteDemande(admin: any, id: string) {
+  const { data: c } = await admin.from('demandes_compte_groupe').select('*').eq('id', id).single()
+  if (!c) throw new Error('Demande introuvable')
+  const n = await versResponsablesGroupes(admin, `Handiplage : demande de compte groupe (${c.structure})`, 'Demande de compte groupe', [
+    `${c.structure} (${c.type_structure}${c.commune ? ', ' + c.commune : ''}) demande un compte pour l’espace groupe.`,
+    `Référent·e : ${c.referent_nom}${c.referent_fonction ? ', ' + c.referent_fonction : ''} · ${c.referent_email}${c.referent_tel ? ' · ' + c.referent_tel : ''}`,
+    ...(c.message ? [`Message : « ${c.message} »`] : []), 'À valider dans l’onglet Groupes › Demandes à valider.'])
+  return { success: true, responsables: n }
+}
+// deno-lint-ignore no-explicit-any
+async function groupeCompteRefus(admin: any, id: string) {
+  const { data: c } = await admin.from('demandes_compte_groupe').select('*').eq('id', id).single()
+  if (!c) throw new Error('Demande introuvable')
+  const { data: reg } = await admin.from('reglages_groupes').select('telephone').eq('id', 1).maybeSingle()
+  const p = ['Bonjour,', `Nous ne pouvons pas ouvrir de compte groupe pour ${c.structure}.`, ...(c.motif ? [`Motif : ${c.motif}`] : []),
+    'Pour en parler, contactez l’équipe de la Handiplage.' + telGroupes(reg ?? {})]
+  await envoyer(admin, { email: c.referent_email, name: c.referent_nom }, 'Handiplage : demande de compte groupe', p.join('\n\n'), gabarit('Demande de compte groupe', p))
+  return { success: true, envoyes: 1 }
+}
+
+// Invitation du ou de la référent·e (un seul compte par structure)
+// deno-lint-ignore no-explicit-any
+async function groupeInviter(admin: any, site: string, groupeId: string) {
+  const { data: g } = await admin.from('groupes').select('*').eq('id', groupeId).single()
+  if (!g) return { error: 'Groupe introuvable' }
+  const mail = String(g.referent_email ?? '').trim().toLowerCase()
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return { error: 'Renseignez d’abord un e-mail valide pour le ou la référent·e' }
+  const meta = { role: 'groupe', groupe_id: g.id, responsable: false }
+  const existant = (await tousLesComptes(admin)).find((u) => (u.email || '').toLowerCase() === mail)
+  const maintenant = new Date().toISOString()
+  if (existant) {
+    const role = existant.app_metadata?.role
+    if (role !== 'groupe') return { error: 'Cette adresse est déjà celle d’un autre compte (usager, équipe…) : utilisez une autre adresse pour l’espace groupe' }
+    if (existant.app_metadata?.groupe_id && existant.app_metadata.groupe_id !== g.id) return { error: 'Cette adresse est déjà le compte d’une autre structure' }
+    // Un autre compte était rattaché à ce groupe (changement de référent·e) : il est supprimé
+    if (g.user_id && g.user_id !== existant.id) await admin.auth.admin.deleteUser(g.user_id).catch(() => null)
+    await admin.auth.admin.updateUserById(existant.id, { app_metadata: meta })
+    await admin.from('groupes').update({ user_id: existant.id, compte_invite_at: maintenant }).eq('id', g.id)
+    const confirme = !!(existant.email_confirmed_at || existant.last_sign_in_at)
+    if (!confirme) {
+      const { error } = await admin.auth.admin.inviteUserByEmail(mail, { redirectTo: site + '/login.html' })
+      if (!error) return { success: true, envoi: 'invitation' }
+    }
+    const { error } = await createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '').auth.resetPasswordForEmail(mail, { redirectTo: site + '/login.html' })
+    if (error) return { error: error.message }
+    return { success: true, envoi: 'mot_de_passe' }
+  }
+  if (g.user_id) await admin.auth.admin.deleteUser(g.user_id).catch(() => null)   // ancien·ne référent·e
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(mail, { data: { nom: g.referent_nom ?? '', structure: g.nom }, redirectTo: site + '/login.html' })
+  if (error || !data?.user) return { error: 'Invitation impossible : ' + (error?.message ?? 'erreur inconnue') }
+  await admin.auth.admin.updateUserById(data.user.id, { app_metadata: meta })
+  await admin.from('groupes').update({ user_id: data.user.id, compte_invite_at: maintenant }).eq('id', g.id)
+  return { success: true, envoi: 'invitation' }
+}
+// deno-lint-ignore no-explicit-any
+async function groupeCompteValider(admin: any, site: string, id: string) {
+  const { data: c } = await admin.from('demandes_compte_groupe').select('*').eq('id', id).single()
+  if (!c) return { error: 'Demande introuvable' }
+  if (c.statut !== 'en_attente') return { error: 'Cette demande a déjà été traitée' }
+  // Même structure déjà connue (même nom) : on complète sa fiche plutôt que d'en créer une seconde
+  const { data: memes } = await admin.from('groupes').select('id').ilike('nom', c.structure)
+  const fiche = { nom: c.structure, type_structure: c.type_structure, referent_nom: c.referent_nom, referent_fonction: c.referent_fonction || null,
+    referent_email: c.referent_email, referent_tel: c.referent_tel || null, commune: c.commune || null }
+  let groupeId = memes?.[0]?.id as string | undefined
+  if (groupeId) await admin.from('groupes').update(fiche).eq('id', groupeId)
+  else {
+    const { data: g, error } = await admin.from('groupes').insert(fiche).select('id').single()
+    if (error || !g) return { error: 'Création du groupe impossible : ' + (error?.message ?? '') }
+    groupeId = g.id
+  }
+  const inv = await groupeInviter(admin, site, groupeId!)
+  if (inv.error) return { error: `Groupe créé, mais ${inv.error}`, groupeId }
+  await admin.from('demandes_compte_groupe').update({ statut: 'validee', groupe_id: groupeId, traite_at: new Date().toISOString() }).eq('id', id)
+  return { success: true, groupeId }
+}
+// deno-lint-ignore no-explicit-any
+async function groupeRetirer(admin: any, groupeId: string) {
+  const { data: g } = await admin.from('groupes').select('id, user_id').eq('id', groupeId).single()
+  if (!g) return { error: 'Groupe introuvable' }
+  if (g.user_id) {
+    const { data: u } = await admin.auth.admin.getUserById(g.user_id)
+    if (u?.user && u.user.app_metadata?.role === 'groupe') await admin.auth.admin.deleteUser(g.user_id)
+  }
+  await admin.from('groupes').update({ user_id: null, compte_invite_at: null }).eq('id', groupeId)
+  return { success: true }
+}
+
+// Tâche de la nuit : rappel de la veille aux groupes, et relance des responsables pour les demandes en attente depuis plus de 24 h
+// deno-lint-ignore no-explicit-any
+export async function rappelsGroupes(admin: any) {
+  const demain = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })
+  const { data: venues } = await admin.from('demandes_groupe').select('id').eq('statut', 'validee').eq('date', demain).is('rappel_at', null)
+  let rappels = 0
+  for (const v of venues ?? []) {
+    try {
+      const x = await demandeGroupe(admin, v.id)
+      await versGroupe(admin, x.email, x.g?.nom ?? '', 'Handiplage : votre venue demain', 'À demain sur la plage', [
+        'Bonjour,', `Nous vous attendons demain, ${x.quand} (${x.qui}).`,
+        `Adresse : ${x.reg.adresse || 'Boulevard James Wyllie, Antibes'}.`,
+        'Merci d’arriver au début du créneau : passé 30 minutes, les emplacements peuvent être donnés à d’autres personnes.',
+        `Un empêchement ? Annulez depuis votre espace groupe (${siteGroupes()}/login.html), jusqu’au début du créneau.` + telGroupes(x.reg)])
+      await admin.from('demandes_groupe').update({ rappel_at: new Date().toISOString() }).eq('id', v.id)
+      rappels++
+    } catch { /* suivante */ }
+  }
+  const ilYa24h = new Date(Date.now() - 864e5).toISOString()
+  const { data: enAttente } = await admin.from('demandes_groupe').select('id, groupe_id, date, relance_at, groupes(nom)')
+    .eq('statut', 'en_attente').lt('created_at', ilYa24h)
+  const aRelancer = (enAttente ?? []).filter((d: { relance_at: string | null }) => !d.relance_at || d.relance_at < ilYa24h)
+  let relances = 0
+  if (aRelancer.length) {
+    const lignes = aRelancer.map((d: { date: string; groupes?: { nom?: string } }) => `${d.groupes?.nom ?? 'Groupe'} : ${frJour(d.date)}`)
+    relances = await versResponsablesGroupes(admin, `Handiplage : ${plur(aRelancer.length, 'demande')} de groupe en attente`, 'Demandes de groupes en attente', [
+      `${plur(aRelancer.length, 'demande')} de groupe attend${aRelancer.length > 1 ? 'ent' : ''} une réponse depuis plus de 24 h. Leurs emplacements restent bloqués :`, ...lignes])
+    await admin.from('demandes_groupe').update({ relance_at: new Date().toISOString() }).in('id', aRelancer.map((d: { id: string }) => d.id))
+  }
+  return { rappels, relances }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   const url = Deno.env.get('SUPABASE_URL') ?? '', service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', anon = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
@@ -531,13 +757,19 @@ Deno.serve(async (req) => {
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
     const { data: s } = await admin.from('taches_secret').select('secret').eq('id', 1).single()
     if (!s || s.secret !== secret) return json({ error: 'Non autorisé' }, 401)
-    let c: { action?: string; id?: string; dates?: string[]; ids?: string[] } = {}
+    let c: { action?: string; id?: string; dates?: string[]; ids?: string[]; changements?: { champ: string; avant: string; apres: string }[] } = {}
     try { c = await req.json() } catch { /* corps vide : bilan */ }
     try {
       if (c.action === 'changements') return json(await envoyerChangements(admin))
       if (c.action === 'signalement' && c.id) return json(await prevenirSignalement(admin, c.id))
       if (c.action === 'absences' && c.id) return json(await prevenirAbsences(admin, c.id, c.dates ?? []))
       if (c.action === 'evenement_place') return json(await prevenirPlaceEvenement(admin, c.ids ?? []))
+      if (c.action === 'groupe_demande' && c.id) return json(await groupeDemandeRecue(admin, c.id))
+      if (c.action === 'groupe_statut' && c.id) return json(await groupeStatut(admin, c.id))
+      if (c.action === 'groupe_compte_demande' && c.id) return json(await groupeCompteDemande(admin, c.id))
+      if (c.action === 'groupe_compte_refus' && c.id) return json(await groupeCompteRefus(admin, c.id))
+      if (c.action === 'groupe_fiche' && c.id) return json(await groupeFicheModifiee(admin, c.id, c.changements ?? []))
+      if (c.action === 'groupes_rappels') return json({ success: true, ...(await rappelsGroupes(admin)) })
       return json(await bilan(admin))
     } catch (e) { return json({ error: (e as Error).message }, 500) }
   }
@@ -569,6 +801,11 @@ Deno.serve(async (req) => {
     if (corps.action === 'renfort_clos' && corps.id) return json(await cloreRenfort(admin, corps.id))
     if (corps.action === 'comptes_test') return json(await creerComptesTest(admin, corps.base ?? '', corps.personnes ?? []))
     if (corps.action === 'nettoyer_test') return json(await nettoyerTest(admin, !!corps.comptes))
+    // Espace groupe : droit « groupes »
+    if (['groupe_inviter', 'groupe_compte_valider', 'groupe_retirer'].includes(corps.action ?? '') && !peut('groupes')) return refus
+    if (corps.action === 'groupe_inviter' && corps.id) return json(await groupeInviter(admin, site, corps.id))
+    if (corps.action === 'groupe_compte_valider' && corps.id) return json(await groupeCompteValider(admin, site, corps.id))
+    if (corps.action === 'groupe_retirer' && corps.id) return json(await groupeRetirer(admin, corps.id))
     // Comptes et profils : droit « comptes »
     if (['comptes_liste', 'profil_enregistrer', 'profil_supprimer', 'compte_inviter', 'compte_profil', 'compte_retirer', 'compte_reactiver'].includes(corps.action ?? '') && !peut('comptes')) return refus
     if (corps.action === 'comptes_liste') return json(await comptesListe(admin))

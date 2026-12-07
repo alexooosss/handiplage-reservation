@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Espace groupe – Handiplage</title>
+  <link rel="icon" type="image/png" sizes="128x128" href="icons/favicon-palmier.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="icons/icone-handiplage.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="css/usager.css">
+  <link rel="stylesheet" href="css/groupe.css">
+</head>
+<body>
+<a href="#usager-content" class="lien-evitement" id="lien-evitement" onclick="event.preventDefault();document.getElementById('usager-content').focus()">Aller au contenu</a>
+
+<header id="usager-header">
+  <div class="usager-logo">
+    <img src="logo-handiplage-mot-bleu.svg" alt="Handiplage" class="usager-logo-img">
+  </div>
+  <button id="btn-logout-usager">D&eacute;connexion</button>
+</header>
+
+<div class="usager-shell">
+
+  <aside class="usager-sidebar">
+    <div class="usager-sidebar-inner">
+      <p class="usager-sidebar-tagline">L’espace des groupes et des structures à la Handiplage d’Antibes</p>
+      <hr class="usager-sidebar-hr">
+      <div class="usager-sidebar-infos">
+        <div class="usager-sidebar-info">
+          <div class="usager-sidebar-info-icon"><img src="icone%20lieu.svg" alt=""></div>
+          <span id="grp-sidebar-adresse">Bd James Wyllie, Antibes</span>
+        </div>
+        <div class="usager-sidebar-info">
+          <div class="usager-sidebar-info-icon"><img src="icone%20horaire.svg" alt=""></div>
+          <span id="grp-sidebar-horaires">8h30 – 18h15</span>
+        </div>
+        <div class="usager-sidebar-info">
+          <div class="usager-sidebar-info-icon"><img src="icone%20r%C3%A9server.svg" alt=""></div>
+          <span id="grp-sidebar-saison">Saison d’été</span>
+        </div>
+      </div>
+    </div>
+    <div class="usager-sidebar-photo">
+      <svg class="usager-sidebar-waves" viewBox="0 0 300 60" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+        <path d="M0,20 C50,0 100,40 150,20 C200,0 250,40 300,20 L300,60 L0,60 Z" fill="rgba(255,255,255,0.07)"/>
+        <path d="M0,34 C60,14 120,50 180,32 C230,16 270,46 300,34 L300,60 L0,60 Z" fill="rgba(255,255,255,0.05)"/>
+        <path d="M0,46 C70,30 140,60 210,44 C250,34 280,54 300,46 L300,60 L0,60 Z" fill="rgba(255,255,255,0.04)"/>
+      </svg>
+    </div>
+  </aside>
+
+  <main id="usager-content" class="grp" tabindex="-1">
+    <div class="usager-loading">Chargement de votre espace…</div>
+  </main>
+  <!-- Annonce le nom de l'écran affiché aux lecteurs d'écran (voir groupe-app.js) -->
+  <p id="usager-annonce-vue" class="sr-only" aria-live="polite"></p>
+
+</div>
+
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span>© 2026 CCAS d'Antibes — Handiplage</span>
+    <a href="mentions-legales.html">Mentions légales</a>
+    <a href="politique-confidentialite.html">Politique de confidentialité</a>
+    <a href="accessibilite.html">Accessibilité : non conforme</a>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/env.js"></script>
+<script src="js/supabase-client.js"></script>
+<script src="js/auth.js"></script>
+<!-- Écrans communs avec l'espace usager (accueil, infos, équipements, événements) -->
+<script src="js/supabase-annonces.js"></script>
+<script src="js/documents-publics.js"></script>
+<script src="js/usager-accueil.js"></script>
+<script src="js/usager-reserver.js"></script>
+<script src="js/usager-infos.js"></script>
+<script src="js/usager-equipements.js"></script>
+<script src="js/usager-evenements.js"></script>
+<script src="js/groupe-app.js"></script>
+<script>
+  (async function () {
+    try {
+      var session = await getSession();
+      if (!session || getUserRole(session) !== 'groupe') { window.location.href = 'login.html'; return; }
+      document.getElementById('btn-logout-usager').addEventListener('click', signOut);
+      GroupeApp.init(document.getElementById('usager-content'));
+    } catch (err) {
+      console.error('Espace groupe :', err);
+      window.location.href = 'login.html';
+    }
+  })();
+</script>
+</body>
+</html>

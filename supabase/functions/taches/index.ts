@@ -2,6 +2,10 @@
 //   1. Pièces des dossiers de recrutement : supprimées après la durée de conservation réglée
 //      (Planning › Réglages), avec un e-mail de rappel aux responsables une semaine avant
 //   2. Justificatifs des usagers qui ne servent plus (remplacés, inscription supprimée) : supprimés
+//   3. Groupes : rappel de la veille aux groupes attendus demain, relance des responsables pour les demandes
+//      en attente depuis plus de 24 h (fonction « courriel », action « groupes_rappels »)
+//   4. Groupes, durées de conservation (RGPD) : anciennes demandes et structures inactives depuis 2 ans supprimées,
+//      avec leur compte de connexion (fonction SQL purger_donnees_groupes, migration-groupe-fiche.sql)
 // Protégée par un secret propre à la base (table taches_secret) : personne d'autre ne peut la déclencher.
 // Secret Supabase utilisé pour les e-mails : BREVO_API_KEY (sans lui, la tâche tourne quand même, sans rappel).
 import { createClient } from 'npm:@supabase/supabase-js@2.110.2'
@@ -69,6 +73,31 @@ Deno.serve(async (req) => {
   const chemins = (orphelins ?? []).map((o: { chemin: string }) => o.chemin)
   for (let i = 0; i < chemins.length; i += 100) await admin.storage.from('justificatifs').remove(chemins.slice(i, i + 100))
   bilan.justificatifs_orphelins = chemins.length
+
+  // ── 3. Espace groupe : rappels (une erreur ici n'empêche pas le reste) ──
+  try {
+    const r = await fetch(url + '/functions/v1/courriel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (Deno.env.get('SUPABASE_ANON_KEY') ?? ''), 'x-taches-secret': String(s.secret) },
+      body: JSON.stringify({ action: 'groupes_rappels' }),
+    })
+    bilan.groupes = await r.json().catch(() => r.status)
+  } catch (e) { bilan.groupes = (e as Error).message }
+
+  // ── 4. Espace groupe : durées de conservation ──
+  try {
+    const { data: comptes, error } = await admin.rpc('purger_donnees_groupes')
+    if (error) throw error
+    let supprimes = 0
+    for (const c of (comptes ?? []) as { user_id: string }[]) {
+      // Uniquement des comptes de groupe (jamais un compte de l'équipe ou d'un usager)
+      const { data: u } = await admin.auth.admin.getUserById(c.user_id)
+      if (u?.user?.app_metadata?.role !== 'groupe') continue
+      const { error: e } = await admin.auth.admin.deleteUser(c.user_id)
+      if (!e) supprimes++
+    }
+    bilan.groupes_comptes_supprimes = supprimes
+  } catch (e) { bilan.groupes_conservation = (e as Error).message }
 
   return json({ success: true, ...bilan })
 })

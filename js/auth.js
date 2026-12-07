@@ -15,7 +15,7 @@ function estResponsable(session) {
 
 // Droits d'un compte de l'équipe (profils, réglés dans Planning › Réglages › Comptes de l'équipe).
 // Anciens comptes sans profil : « responsable » = tous les droits, sinon Réservations seulement.
-var HP_TOUS_DROITS = ['reservations', 'messages', 'plans', 'levee_suspension', 'evenements', 'reglement_liens', 'export_adresses',
+var HP_TOUS_DROITS = ['reservations', 'messages', 'groupes', 'plans', 'levee_suspension', 'evenements', 'reglement_liens', 'export_adresses',
   'planning_voir', 'planning_modifier', 'recrutement', 'reglages', 'mailing', 'comptes'];
 function droitsDe(session) {
   var m = (session && session.user && session.user.app_metadata) || {};
@@ -56,6 +56,7 @@ function pageApresConnexion(session) {
   if (role === 'agent') return urlPlanning();
   if (role === 'recrue') return 'recrutement.html';
   if (role === 'user')  return 'usager.html';
+  if (role === 'groupe') return 'groupe.html';   // référent·e d'une structure (espace groupe)
   return null;
 }
 

@@ -256,6 +256,8 @@ async function renderPlanning(container, weekOffset, onCellClick) {
         else                                     capTag = '<span class="capa-tag capa-lim">Limité</span>';
         classes += ' capa-modif';
       }
+      // Demande de groupe à valider sur ce créneau (ses emplacements sont déjà comptés)
+      if (!capTag && slotCounts.demandes_groupe) capTag = '<span class="capa-tag capa-dem" title="Demande de groupe en attente de validation (onglet Groupes)">' + (slotCounts.demandes_groupe > 1 ? slotCounts.demandes_groupe + ' demandes' : 'Demande') + ' à valider</span>';
       const nSty = nCls === 'phalf-count' ? 'color:' + color : '';
 
       const walkinHtml = walkins > 0

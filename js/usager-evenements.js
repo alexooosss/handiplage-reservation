@@ -23,9 +23,13 @@ function renderEvenements(container, inscription, showView) {
     limite: ico('<circle cx="12" cy="12" r="9"/><path d="M12 7v5"/><path d="M12 16h.01"/>'),
   };
 
+  // Espace groupe : consultation seulement (les inscriptions aux événements sont individuelles)
+  var groupe = inscription && inscription.groupe;
   container.innerHTML = '<button class="usager-back" id="evt-back">← Accueil</button>'
     + '<h1 class="usager-evt-titre">Événements</h1>'
-    + '<p class="usager-evt-intro">Handiplongée, ateliers, sorties… Touchez un événement pour voir le détail et vous inscrire. Si c\'est complet, vous passez sur la liste d\'attente et nous vous prévenons par e-mail dès qu\'une place se libère.</p>'
+    + (groupe
+      ? '<p class="usager-evt-intro">Handiplongée, ateliers, sorties… Touchez un événement pour voir le détail. Les inscriptions aux événements sont individuelles : pour venir en groupe un jour d\'événement, demandez le créneau de groupe correspondant.</p>'
+      : '<p class="usager-evt-intro">Handiplongée, ateliers, sorties… Touchez un événement pour voir le détail et vous inscrire. Si c\'est complet, vous passez sur la liste d\'attente et nous vous prévenons par e-mail dès qu\'une place se libère.</p>')
     + '<div id="evt-liste" aria-live="polite"><p class="usager-evt-vide">Chargement…</p></div>';
   document.getElementById('evt-back').addEventListener('click', function () { showView('accueil'); });
   var liste = document.getElementById('evt-liste');
@@ -48,6 +52,7 @@ function renderEvenements(container, inscription, showView) {
   function pastille(e) {
     var crs = e.creneaux, ouv = crs.filter(function (c) { return !creneauClos(e, c); });
     if (e.annule) return ['ko', 'Annulé'];
+    if (groupe) return ouv.length ? ['ok', crs.length > 1 ? crs.length + ' créneaux' : 'À venir'] : ['gris', 'Passé'];
     if (crs.some(function (c) { return c.mon_statut === 'inscrit'; })) return ['ok', '✓ Vous êtes inscrit·e'];
     if (crs.some(function (c) { return c.mon_statut === 'attente'; })) return ['att', 'Liste d\'attente'];
     if (!ouv.length) return ['gris', 'Inscriptions closes'];
@@ -112,6 +117,12 @@ function renderEvenements(container, inscription, showView) {
           action = '';
         } else if (clos) {
           action = '<p class="usager-evt-clos">Les inscriptions sont closes.</p>';
+        } else if (groupe) {
+          // Un bouton par jour : demander le créneau de groupe de cette date
+          var jourC = new Date(c.debut).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+          var dejaVu = e.creneaux.slice(0, i).some(function (x) { return new Date(x.debut).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }) === jourC; });
+          action = dejaVu ? '' : '<button type="button" class="usager-btn usager-btn-primary usager-evt-groupe" data-date="' + jourC + '">Demander un créneau de groupe le '
+            + new Date(c.debut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) + '</button>';
         } else if (!valide) {
           action = i === 0 ? '<p class="usager-evt-clos">L\'inscription aux événements est ouverte une fois votre inscription à la Handiplage validée.</p>' : '';
         } else if (bloque) {
@@ -147,6 +158,10 @@ function renderEvenements(container, inscription, showView) {
           : creneaux)
         + '</div></article>';
     }).join('');
+
+    liste.querySelectorAll('.usager-evt-groupe').forEach(function (b) {
+      b.addEventListener('click', function () { showView('reserver', { date: b.dataset.date }); });
+    });
 
     // Déplier / replier un aperçu
     liste.querySelectorAll('[data-ouvrir]').forEach(function (t) {

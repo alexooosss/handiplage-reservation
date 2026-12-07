@@ -1,0 +1,75 @@
+/* css/groupe.css — Espace groupe (complète css/usager.css) */
+/* Le cadre (largeur, marges, colonne de gauche) vient de usager.css (#usager-content, .usager-shell) */
+#usager-content.grp:focus { outline: none; }
+@media (min-width: 1200px) { #usager-content.grp > * { max-width: 860px; } }
+
+.grp-hello-sous { color: var(--text-muted); font-weight: 600; margin: -6px 0 14px; }
+.grp-lien:focus-visible { outline: 3px solid #ee751d; outline-offset: 3px; }
+
+.grp-regles { background: #fff; border-radius: 14px; padding: 12px 16px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
+.grp-regles summary { cursor: pointer; font-weight: 800; color: var(--blue); }
+.grp-regles ul { margin: 10px 0 2px 20px; line-height: 1.55; color: #3b4658; }
+.grp-info { background: #e8f1fc; color: #0d3c78; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-weight: 600; }
+
+/* Créneaux du jour (cartes usager-slot-card de usager.css) */
+.grp-slot-detail { display: block; font-size: .875rem; color: var(--text-muted); margin-top: 2px; }
+.grp-slot-fleche { font-size: 1.6rem; color: var(--blue); line-height: 1; }
+.usager-slot-card.booked { cursor: pointer; }
+.grp-jour-ferme { background: #fff; border-radius: 14px; border: 2px dashed var(--border); }
+.grp-legende { color: var(--text-muted); font-size: .875rem; margin-top: 4px; }
+
+.grp-form { margin-top: 14px; }
+.grp-form h2 { font-size: 1.15rem; margin-bottom: 4px; }
+.grp-libres { color: var(--text-muted); margin-bottom: 14px; }
+.grp-ligne { display: flex; gap: 12px; flex-wrap: wrap; }
+.grp-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: .9375rem; flex: 1; min-width: 180px; }
+.grp-form input[type=number], .grp-form textarea { font: inherit; padding: 9px 10px; border: 1px solid #b0bec5; border-radius: 8px; font-weight: 400; }
+.grp-calcul { margin: 10px 0 14px; font-weight: 600; color: var(--green); }
+.grp-calcul.trop { color: var(--red); }
+.grp-besoins { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
+.grp-besoins legend { font-weight: 700; padding: 0 4px; }
+.grp-besoins label { flex-direction: row; align-items: flex-start; gap: 8px; font-weight: 400; margin: 6px 0; min-width: 0; }
+.grp-besoins input { margin-top: 3px; }
+.grp-com { margin-bottom: 14px; }
+.grp-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.grp-actions .usager-btn { width: auto; }
+
+.grp-titre { font-size: 1.1rem; margin: 18px 0 8px; }
+.grp-liste { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.grp-liste.passees .grp-demande { opacity: .8; }
+.grp-demande { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(15,27,46,.08); line-height: 1.45; }
+.grp-demande-tete { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.grp-statut { font-size: .8125rem; font-weight: 700; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.grp-statut.attente { background: #fff3e0; color: #8a4b00; }
+.grp-statut.ok { background: var(--green-light); color: var(--green); }
+.grp-statut.non { background: var(--red-light); color: var(--red); }
+.grp-statut.gris { background: #eceff1; color: #455a64; }
+.grp-com-txt { color: #455a64; font-style: italic; }
+.grp-motif { color: var(--red); }
+.grp-annuler { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.grp-annuler p { width: 100%; }
+.grp-annuler .usager-btn { width: auto; }
+.grp-vide { color: var(--text-muted); padding: 12px 0; }
+.grp-lien { background: none; border: 0; color: var(--blue); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; }
+
+.grp-fiche { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin-bottom: 14px; }
+.grp-fiche dt { font-weight: 700; color: #455a64; }
+.grp-note { color: var(--text-muted); }
+.grp-carte-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.grp-carte-tete .usager-card-title { margin-bottom: 0; }
+.usager-btn.grp-btn-petit { width: auto; padding: 8px 18px; }
+.grp-form select, .grp-form input[type=text], .grp-form input:not([type]), .grp-form input[type=tel], .grp-form input[type=email], .grp-form input[type=password] { font: inherit; padding: 9px 10px; border: 1px solid #b0bec5; border-radius: 8px; font-weight: 400; background: #fff; }
+.grp-form .grp-ligne { margin-bottom: 12px; }
+.grp-sous-form { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.grp-sous-form .grp-note { margin-bottom: 10px; }
+.grp-ok { margin-bottom: 14px; }
+#ge-msg, #gm-msg, #gf-erreur { margin: 8px 0; }
+.usager-contact-row + .grp-note { margin-top: 12px; }
+.grp-itineraire { display: block; text-align: center; margin-top: 12px; text-decoration: none; padding: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 560px) {
+  .grp-fiche { grid-template-columns: 1fr; }
+  .grp-fiche dd { margin-bottom: 6px; }
+}
+.grp-aide { font-weight: 400; color: var(--text-muted); font-size: .8125rem; }

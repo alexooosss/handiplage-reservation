@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Handiplage - Demande de compte groupe</title>
+  <link rel="icon" type="image/png" sizes="128x128" href="icons/favicon-palmier.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="icons/icone-handiplage.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="css/public.css">
+</head>
+<body>
+<a href="#contenu" class="lien-evitement">Aller au contenu</a>
+
+<header class="pub-header">
+  <a href="login.html"><img src="logo-handiplage-mot-bleu.svg" alt="Handiplage — retour à la connexion" class="pub-header-logo"></a>
+  <a href="login.html" class="pub-header-back">← Connexion</a>
+</header>
+
+<div class="pub-shell">
+
+<aside class="pub-sidebar">
+  <div class="pub-sidebar-inner">
+    <p class="pub-sidebar-tagline">Votre espace plage accessible à Antibes</p>
+    <hr class="pub-sidebar-hr">
+    <div class="pub-sidebar-infos">
+      <div class="pub-sidebar-info">
+        <div class="pub-sidebar-info-icon"><img src="icone%20lieu.svg" alt=""></div>
+        <span>Bd James Wyllie, Antibes</span>
+      </div>
+      <div class="pub-sidebar-info">
+        <div class="pub-sidebar-info-icon"><img src="icone%20r%C3%A9server.svg" alt=""></div>
+        <span>Groupes encadrés par un établissement</span>
+      </div>
+    </div>
+  </div>
+  <div class="pub-sidebar-photo">
+    <svg class="pub-sidebar-waves" viewBox="0 0 300 60" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+      <path d="M0,20 C50,0 100,40 150,20 C200,0 250,40 300,20 L300,60 L0,60 Z" fill="rgba(255,255,255,0.07)"/>
+      <path d="M0,34 C60,14 120,50 180,32 C230,16 270,46 300,34 L300,60 L0,60 Z" fill="rgba(255,255,255,0.05)"/>
+    </svg>
+  </div>
+</aside>
+
+<main class="pub-main" id="contenu" tabindex="-1">
+<div class="pub-container">
+
+  <h1 class="pub-page-title">Demande de compte groupe</h1>
+  <p class="pub-intro">Pour les établissements qui viennent avec un groupe encadré (IME, ESAT, FAM, MAS, EHPAD, centre hospitalier…).
+    Une fois le compte ouvert, vous choisissez vous-même vos créneaux en ligne ; chaque demande est validée par l’équipe de la Handiplage.<br>
+    Un seul compte par structure, au nom du ou de la référent·e. Les champs marqués d'une étoile <span class="req" aria-hidden="true">*</span> sont obligatoires.</p>
+
+  <div id="pub-errors" class="pub-errors" tabindex="-1"></div>
+
+  <div id="pub-success" class="pub-success" style="display:none" tabindex="-1">
+    <div class="pub-success-icon" aria-hidden="true">✅</div>
+    <h2>Demande envoyée</h2>
+    <p>L’équipe de la Handiplage va l’examiner. Si elle est acceptée, le ou la référent·e reçoit un e-mail pour créer son mot de passe et accéder à l’espace groupe.</p>
+  </div>
+
+  <form id="pub-form" novalidate>
+    <div class="pub-card">
+      <h2 class="pub-card-title">1. La structure</h2>
+      <div class="pub-row">
+        <div class="pub-field">
+          <label for="g-structure">Nom de la structure <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="g-structure" maxlength="150" autocomplete="organization" aria-required="true">
+        </div>
+        <div class="pub-field">
+          <label for="g-type">Type <span class="req" aria-hidden="true">*</span></label>
+          <select id="g-type" aria-required="true">
+            <option value="">Choisir…</option>
+            <option>IME</option><option>ESAT</option><option>FAM</option><option>MAS</option><option>EHPAD</option>
+            <option>Centre hospitalier</option><option>Association</option><option>École</option><option>Autre</option>
+          </select>
+        </div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-field">
+          <label for="g-commune">Commune <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="g-commune" maxlength="120" autocomplete="address-level2" aria-required="true">
+        </div>
+      </div>
+    </div>
+
+    <div class="pub-card">
+      <h2 class="pub-card-title">2. Le ou la référent·e</h2>
+      <div class="pub-row">
+        <div class="pub-field">
+          <label for="g-nom">Prénom et nom <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="g-nom" maxlength="120" autocomplete="name" aria-required="true">
+        </div>
+        <div class="pub-field">
+          <label for="g-fonction">Fonction <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="g-fonction" maxlength="120" placeholder="Éducateur·rice, chef·fe de service…" aria-required="true">
+        </div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-field">
+          <label for="g-email">E-mail <span class="req" aria-hidden="true">*</span></label>
+          <input type="email" id="g-email" maxlength="200" autocomplete="email" aria-required="true" aria-describedby="g-email-aide">
+          <small id="g-email-aide">Il servira à se connecter à l’espace groupe.</small>
+        </div>
+        <div class="pub-field">
+          <label for="g-tel">Téléphone <span class="req" aria-hidden="true">*</span></label>
+          <input type="tel" id="g-tel" maxlength="40" autocomplete="tel" aria-required="true">
+        </div>
+      </div>
+      <div class="pub-field">
+        <label for="g-message">Message (facultatif)</label>
+        <textarea id="g-message" rows="3" maxlength="1000" placeholder="Nombre de personnes habituellement, périodes souhaitées…"></textarea>
+      </div>
+    </div>
+
+    <div class="pub-card">
+      <p>Ces informations servent uniquement à gérer les venues de votre groupe à la Handiplage (CCAS d'Antibes). Une demande refusée est supprimée après 3 mois ; une structure sans venue depuis 2 ans est supprimée avec son compte. Vous disposez d'un droit d'accès, de rectification et de suppression :
+        <a href="mailto:rgpd@ccas-antibes.fr">rgpd@ccas-antibes.fr</a>. Détails : <a href="politique-confidentialite.html">politique de confidentialité</a>.</p>
+    </div>
+
+    <button type="submit" class="pub-btn" id="pub-submit">Envoyer la demande</button>
+  </form>
+</div>
+</main>
+</div>
+
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span>© 2026 CCAS d'Antibes — Handiplage</span>
+    <a href="mentions-legales.html">Mentions légales</a>
+    <a href="politique-confidentialite.html">Politique de confidentialité</a>
+    <a href="accessibilite.html">Accessibilité : non conforme</a>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/env.js"></script>
+<script src="js/supabase-client.js"></script>
+<script>
+  (function () {
+    var form = document.getElementById('pub-form'), erreurs = document.getElementById('pub-errors'), btn = document.getElementById('pub-submit');
+    var champs = [
+      ['g-structure', 'le nom de la structure'], ['g-type', 'le type de structure'], ['g-commune', 'la commune'],
+      ['g-nom', 'le prénom et le nom du ou de la référent·e'], ['g-fonction', 'sa fonction'], ['g-email', 'son e-mail'], ['g-tel', 'son téléphone'],
+    ];
+    function v(id) { return document.getElementById(id).value.trim(); }
+    function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var manque = [];
+      champs.forEach(function (c) {
+        var el = document.getElementById(c[0]), ko = !el.value.trim() || (c[0] === 'g-email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(el.value.trim()));
+        el.setAttribute('aria-invalid', ko ? 'true' : 'false');
+        if (ko) manque.push('<li><a href="#' + c[0] + '">Indiquez ' + c[1] + (c[0] === 'g-email' && el.value.trim() ? ' (adresse incomplète)' : '') + '</a></li>');
+      });
+      if (manque.length) {
+        erreurs.innerHTML = '<p>La demande est incomplète :</p><ul>' + manque.join('') + '</ul>';
+        erreurs.style.display = 'block'; erreurs.focus();
+        return;
+      }
+      erreurs.style.display = 'none'; erreurs.innerHTML = '';
+      btn.disabled = true; btn.textContent = 'Envoi…';
+      var r = await supabaseClient.rpc('demander_compte_groupe', {
+        p_structure: v('g-structure'), p_type: v('g-type'), p_nom: v('g-nom'), p_fonction: v('g-fonction'),
+        p_email: v('g-email'), p_tel: v('g-tel'), p_commune: v('g-commune'), p_message: v('g-message'),
+      });
+      if (r.error) {
+        btn.disabled = false; btn.textContent = 'Envoyer la demande';
+        erreurs.innerHTML = '<p>La demande n’a pas pu être envoyée : ' + esc(r.error.message || 'erreur inconnue') + '</p>';
+        erreurs.style.display = 'block'; erreurs.focus();
+        return;
+      }
+      form.style.display = 'none';
+      var ok = document.getElementById('pub-success');
+      ok.style.display = 'block'; ok.focus();
+    });
+  })();
+</script>
+</body>
+</html>

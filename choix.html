@@ -139,7 +139,7 @@
     // ── Raccourcis (index.html#vue ouvre directement l'onglet ; ?page= pour le Planning)
     var liensResa = [
       ['Plage', 'index.html#carte'], ['Réservations', 'index.html#planning'], ['Inscriptions', 'index.html#inscription', 'badge-insc'],
-      ['Groupes', 'index.html#groupes'],
+      ['Groupes', 'index.html#groupes', aDroit(session, 'groupes') ? 'badge-grp' : ''],
     ];
     if (aDroit(session, 'messages')) liensResa.push(['Messages', 'index.html#messages', 'badge-msg']);
     if (responsable) liensResa.push(['Plans', 'index.html#plans']);
@@ -238,6 +238,16 @@
       try {
         var r = await supabaseClient.from('messages').select('id', { count: 'exact', head: true }).eq('lu', false).not('contenu', 'is', null);
         if (!r.error) badge('badge-msg', r.count, 'non lus');
+      } catch (e) {}
+    })();
+    // Demandes des groupes (créneaux et comptes) à valider
+    if (aDroit(session, 'groupes')) (async function () {
+      try {
+        var r = await Promise.all([
+          supabaseClient.from('demandes_groupe').select('id', { count: 'exact', head: true }).eq('statut', 'en_attente'),
+          supabaseClient.from('demandes_compte_groupe').select('id', { count: 'exact', head: true }).eq('statut', 'en_attente'),
+        ]);
+        if (!r[0].error) badge('badge-grp', (r[0].count || 0) + (r[1].error ? 0 : r[1].count || 0), 'à valider');
       } catch (e) {}
     })();
     if (responsable) (async function () {

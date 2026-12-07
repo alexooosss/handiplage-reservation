@@ -64,7 +64,7 @@ function renderEquipements(container, inscription, showView) {
   container.innerHTML = '<button class="usager-back" id="equip-back">← Infos</button>'
     + '<div class="usager-card">'
     +   '<div class="usager-card-title">Équipements de la plage</div>'
-    +   '<p class="usager-infos-text">Le matériel ci-dessous est disponible sur place. Demandez-le à l\'équipe à votre arrivée ; vous pouvez aussi indiquer vos besoins d\'aides techniques dans votre inscription.</p>'
+    +   '<p class="usager-infos-text">Le matériel ci-dessous est disponible sur place. Demandez-le à l\'équipe à votre arrivée ; ' + (inscription && inscription.groupe ? 'indiquez-le de préférence dans votre demande de créneau, pour qu\'il soit prêt.' : 'vous pouvez aussi indiquer vos besoins d\'aides techniques dans votre inscription.') + '</p>'
     + '</div>'
     + groupesHtml;
 

@@ -253,6 +253,18 @@ async function getWeekReservationCounts(weekStartISO, weekEndISO) {
       else c.arrived_reserved++;
     }
   });
+  // Demandes des groupes en attente de validation : elles bloquent déjà leurs emplacements
+  try {
+    var dem = await supabaseClient.from('demandes_groupe').select('date, creneau_id, emplacements')
+      .gte('date', weekStartISO).lte('date', weekEndISO).eq('statut', 'en_attente');
+    (dem.data || []).forEach(function(row) {
+      var d = row.date, s = row.creneau_id;
+      if (!counts[d]) counts[d] = {};
+      if (!counts[d][s]) counts[d][s] = { waiting_normal:0, waiting_groupe:0, arrived_reserved:0, arrived_groupe:0, walkins:0 };
+      counts[d][s].waiting_groupe += row.emplacements || 1;
+      counts[d][s].demandes_groupe = (counts[d][s].demandes_groupe || 0) + 1;
+    });
+  } catch (e) { /* table absente (migration pas encore passée) : rien */ }
   return counts;
 }
 

@@ -145,6 +145,14 @@ const App = (() => {
       });
     }
 
+    // Demandes des groupes à valider (droit « groupes ») : pastille de l'onglet, liste mise à jour en direct
+    if (typeof gpdInit === 'function') {
+      gpdInit(function() {
+        if (_currentView === 'groupes' && typeof _gpMode !== 'undefined' && _gpMode === 'demandes') _renderGroupesView(null);
+        else if (_currentView === 'groupes' && typeof _gpMode !== 'undefined' && _gpMode === 'view' && !_gpSelectedId) _renderGroupesView(null);
+      });
+    }
+
     // Badge non-lus (comptes qui ont le droit « Messages des usagers »)
     if (typeof getUnreadCount === 'function' && (typeof hpDroit !== 'function' || hpDroit('messages'))) {
       getUnreadCount().then(function(count) {

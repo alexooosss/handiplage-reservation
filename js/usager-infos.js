@@ -7,6 +7,37 @@ function renderInfos(container, inscription, showView) {
          + '<td class="usager-infos-heure">08:30 – 18:15</td></tr>';
   }).join('');
 
+  // Espace groupe (structures) : mêmes rubriques, règles des groupes à la place de celles des usagers
+  var groupe = inscription && inscription.groupe;
+  var r = (groupe && inscription.reglages) || {};
+  var reglesHtml = !groupe ? null
+    : '<div class="usager-card">'
+    +   '<div class="usager-infos-slogan">1 emplacement = 3 personnes &nbsp;·&nbsp; ' + (r.max_par_jour || 2) + ' créneaux max / jour</div>'
+    + '</div>'
+    + '<div class="usager-card">'
+    +   '<div class="usager-card-title">Venir en groupe</div>'
+    +   '<p class="usager-infos-text">Les groupes (IME, ESAT, FAM, MAS, EHPAD, associations…) viennent <strong>sur demande</strong> : choisissez un créneau dans « Demander un créneau », l\'équipe valide la demande et vous recevez un e-mail.</p>'
+    +   '<p class="usager-infos-text">Un emplacement accueille <strong>3 personnes</strong>, personnes accompagnées et accompagnants compris : un groupe de 7 personnes occupe 3 emplacements.</p>'
+    +   '<p class="usager-infos-text">Demande au moins <strong>' + (r.delai_heures || 48) + ' h à l\'avance</strong>' + (r.vendredi_heure != null ? ', et avant le <strong>vendredi ' + r.vendredi_heure + ' h</strong> pour le samedi, le dimanche et le lundi' : '') + '. Vous pouvez annuler jusqu\'au début du créneau.</p>'
+    + '</div>'
+    + '<div class="usager-card">'
+    +   '<div class="usager-card-title">Sur place</div>'
+    +   '<p class="usager-infos-text">Présentez-vous à l\'équipe à votre arrivée : elle vous indique vos emplacements. Le matériel (Tiralo, Hippocampe, Audioplage…) et l\'accompagnement à la baignade se demandent dans la demande de créneau.</p>'
+    +   '<div class="usager-infos-rule">'
+    +     '<img src="icone%20horaire.svg" class="usager-infos-rule-icon" alt="">'
+    +     '<span>Un groupe qui n\'est pas arrivé <strong>30 minutes après le début du créneau</strong> peut perdre ses emplacements, qui sont alors donnés aux personnes présentes.</span>'
+    +   '</div>'
+    + '</div>'
+    + '<div class="usager-card">'
+    +   '<div class="usager-card-title">Heures d\'ouverture</div>'
+    +   '<table class="usager-infos-table">' + horairesRows + '</table>'
+    + '</div>'
+    + '<div class="usager-card" style="border-left:4px solid #e65100">'
+    +   '<div class="usager-card-title" style="color:#bf360c">⚠️ Prévenir en cas d\'empêchement</div>'
+    +   '<p class="usager-infos-text">Un empêchement ? <strong>Annulez la demande</strong> depuis « Mes demandes » pour libérer les emplacements. Le jour même, appelez l\'équipe (rubrique Contact).</p>'
+    +   '<p class="usager-infos-text">Des absences répétées sans prévenir sont signalées à l\'équipe, qui peut prendre contact avec votre structure.</p>'
+    + '</div>';
+
   container.innerHTML = ''
     + '<button class="usager-back" id="infos-back">← Accueil</button>'
     // Vidéo de présentation : sous-titres incrustés dans l'image. preload="none" : rien n'est
@@ -29,7 +60,7 @@ function renderInfos(container, inscription, showView) {
     +   '<svg class="usager-equip-link-arrow" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>'
     + '</button>'
     + '<div id="infos-docs"></div>'
-    + '<div class="usager-card">'
+    + (reglesHtml !== null ? reglesHtml : '<div class="usager-card">'
     +   '<div class="usager-infos-slogan">2 plages horaires max / jour &nbsp;·&nbsp; 40 plages horaires max / mois</div>'
     + '</div>'
     + '<div class="usager-card">'
@@ -55,7 +86,7 @@ function renderInfos(container, inscription, showView) {
     +   '<p class="usager-infos-text">Après <strong>3 absences sans prévenir</strong> au cours d\'un même mois, les réservations en ligne sont automatiquement suspendues jusqu\'au 1er du mois suivant, et vos réservations à venir du mois sont annulées pour libérer les places. Vous êtes prévenu·e par e-mail.</p>'
     +   '<p class="usager-infos-text">Vous pouvez continuer à vous rendre à la Handiplage <strong>sans réservation préalable</strong> pendant cette période.</p>'
     +   '<p class="usager-infos-text">Si une absence a une raison, répondez à cet e-mail ou écrivez-nous depuis <strong>Contact</strong> : l\'équipe peut lever la suspension.</p>'
-    + '</div>'
+    + '</div>')
     ;
 
   // Règlement de fonctionnement (PDF déposé par les responsables) et liens utiles (Meduseo…)

@@ -244,6 +244,9 @@
       transition: background .15s, color .15s, border-color .15s;
     }
     .login-signup-link:hover { background: #05559b; border-color: #05559b; color: #ffffff; }
+    /* Établissements : demande de compte groupe (lien discret sous l'inscription) */
+    .login-groupe-link { display: block; text-align: center; margin-top: 10px; color: #05559b; font-size: .85rem; font-weight: 600; }
+    .login-groupe-link:focus-visible { outline: 3px solid #05559b; outline-offset: 2px; }
 
     /* Lien discret vers le compte de démonstration */
     .login-demo-link {
@@ -529,6 +532,7 @@
 
     <div class="login-signup-sep">Pas encore inscrit ?</div>
     <a href="inscription-publique.html" class="login-signup-link">S'inscrire à la Handiplage d'Antibes →</a>
+    <a href="groupe-demande.html" class="login-groupe-link">Établissement avec un groupe ? Demander un compte groupe</a>
 
     <!-- Compte démonstration : connexion à l'espace usager avec un compte fictif,
          les réservations y sont simulées (voir isDemo dans js/usager-*.js) -->
@@ -683,6 +687,7 @@
           // (style direct : le CSS de ces deux éléments impose display:flex / display:block, qui l'emporterait sur hidden)
           document.querySelector('.login-signup-sep').style.display = 'none';
           document.querySelector('.login-signup-link').style.display = 'none';
+          document.querySelector('.login-groupe-link').style.display = 'none';
           const titre = document.querySelector('.login-title');
           const sousTitre = document.querySelector('.login-sub');
           const intro = document.querySelector('.login-card-intro');
@@ -695,6 +700,10 @@
             titre.textContent = 'Bienvenue dans l\'équipe';
             sousTitre.textContent = 'Votre candidature à la Handiplage d\'Antibes a été retenue.';
             intro.innerHTML = 'Choisissez un mot de passe. Il vous servira à remplir votre <strong>dossier de recrutement</strong>, puis à consulter votre planning pendant la saison.';
+          } else if (role === 'groupe') {
+            titre.textContent = 'Votre espace groupe';
+            sousTitre.textContent = 'Le compte de votre structure à la Handiplage d\'Antibes est ouvert.';
+            intro.innerHTML = 'Choisissez un mot de passe. Il vous servira à demander vos <strong>créneaux de groupe</strong> et à suivre vos demandes.';
           } else if (role === 'staff' || role === 'agent') {
             titre.textContent = 'Créer votre mot de passe';
             sousTitre.textContent = 'Bienvenue dans l\'équipe de la Handiplage d\'Antibes.';

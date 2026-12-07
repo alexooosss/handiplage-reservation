@@ -119,6 +119,10 @@ async function renderGroupes(container, selectedId) {
             <button type="button" class="gp-dash-link" id="gp-dash-btn" hidden>Vue d'ensemble</button>
           </div>
           <button id="gp-new-btn" class="btn-primary gp-new-btn">＋ Nouveau groupe</button>
+          <div class="gp-dem-barre" id="gp-dem-barre" hidden>
+            <button type="button" class="gp-dem-btn" id="gp-dem-btn">Demandes à valider <span class="gp-dem-nb" id="gp-dem-nb"></span></button>
+            <button type="button" class="gp-dash-link" id="gp-reg-btn">Réglages</button>
+          </div>
           <input type="search" id="gp-search" class="gp-search-input" placeholder="Nom, commune, type…" aria-label="Rechercher un groupe">
           <div class="gp-liste-barre">
             <span class="insc-nb" id="gp-nb" aria-live="polite"></span>
@@ -152,6 +156,13 @@ async function renderGroupes(container, selectedId) {
     _gpRenderList();
     _gpRenderDetail(null);
   });
+  // Espace groupe (droit « groupes ») : demandes à valider et réglages
+  if (typeof gpdPeut === 'function' && gpdPeut()) {
+    document.getElementById('gp-dem-barre').hidden = false;
+    document.getElementById('gp-dem-nb').textContent = gpdNbATraiter() || '';
+    document.getElementById('gp-dem-btn').addEventListener('click', function() { _gpOuvrirMode('demandes'); });
+    document.getElementById('gp-reg-btn').addEventListener('click', function() { _gpOuvrirMode('reglages'); });
+  }
   document.getElementById('gp-dash-btn').addEventListener('click', function() {
     _gpSelectedId = null;
     _gpMode = 'view';
@@ -169,6 +180,19 @@ async function renderGroupes(container, selectedId) {
     _gpRenderList();
     if (!_gpSelectedId && _gpMode === 'view') _gpRenderDetail(null);
   }
+}
+
+function _gpOuvrirMode(mode) {
+  _gpSelectedId = null;
+  _gpMode = mode;
+  _gpRenderList();
+  _gpRenderDetail(null);
+}
+function _gpOuvrirGroupe(id) {
+  _gpSelectedId = id;
+  _gpMode = 'view';
+  _gpRenderList();
+  _gpRenderDetail(getCachedGroupes().find(function(x) { return x.id === id; }));
 }
 
 function _gpRenderList() {
@@ -196,7 +220,10 @@ function _gpRenderList() {
     });
   }
   var dashBtn = document.getElementById('gp-dash-btn');
-  if (dashBtn) dashBtn.hidden = !(_gpSelectedId || _gpMode === 'new');
+  if (dashBtn) dashBtn.hidden = !(_gpSelectedId || _gpMode !== 'view');
+  var demBtn = document.getElementById('gp-dem-btn'), regBtn = document.getElementById('gp-reg-btn');
+  if (demBtn) demBtn.classList.toggle('actif', _gpMode === 'demandes');
+  if (regBtn) regBtn.classList.toggle('actif', _gpMode === 'reglages');
 
   var nbEl = document.getElementById('gp-nb');
   if (nbEl) nbEl.textContent = groupes.length + ' groupe' + (groupes.length > 1 ? 's' : '');
@@ -246,6 +273,10 @@ function _gpRenderDetail(groupe) {
   if (!detailEl) return;
   if (_gpMode === 'new' || _gpMode === 'edit') {
     _gpRenderForm(detailEl, groupe);
+  } else if (_gpMode === 'demandes') {
+    gpdRenderDemandes(detailEl, _gpOuvrirGroupe);
+  } else if (_gpMode === 'reglages') {
+    gpdRenderReglages(detailEl);
   } else if (groupe) {
     _gpRenderView(detailEl, groupe);
   } else {
@@ -297,6 +328,8 @@ function _gpRenderOverview(el) {
 
   el.innerHTML = '<div class="gp-page">'
     + '<div class="gp-page-hd"><h2>Groupes — saison ' + saison + '</h2><p>Vue d\'ensemble des structures et de leurs venues</p></div>'
+    + (typeof gpdNbATraiter === 'function' && gpdPeut() && gpdNbATraiter()
+        ? '<button type="button" class="gpd-bandeau" id="gpd-bandeau"><b>' + gpdNbATraiter() + ' demande' + (gpdNbATraiter() > 1 ? 's' : '') + ' de groupe à valider</b><span>Les emplacements sont bloqués en attendant votre réponse : voir les demandes ›</span></button>' : '')
     + '<div class="idb-kpis">'
     +   kpi('k-new', groupes.length, 'Groupes inscrits', _gpEsc(types) || '—')
     +   kpi('k-ok', venus + '<small>/' + groupes.length + '</small>', 'Groupes déjà venus', 'au moins une fois cette saison')
@@ -333,6 +366,8 @@ function _gpRenderOverview(el) {
     + '</div>'
     + '</div>';
 
+  var bandeau = document.getElementById('gpd-bandeau');
+  if (bandeau) bandeau.addEventListener('click', function() { _gpOuvrirMode('demandes'); });
   el.querySelectorAll('[data-planif]').forEach(function(b) {
     b.addEventListener('click', function() {
       _gpPlanifier(b.dataset.planif ? groupes.find(function(g) { return g.id === b.dataset.planif; }) : null);
@@ -365,7 +400,7 @@ function _gpRenderView(el, g) {
           ${g.referentNom ? `
           <div class="gp-ref">
             <span class="gp-avatar" aria-hidden="true">${_gpEsc(_gpInitiales(g.referentNom))}</span>
-            <div><b class="gp-cap">${_gpEsc(g.referentNom)}</b><small>Référent du groupe</small></div>
+            <div><b class="gp-cap">${_gpEsc(g.referentNom)}</b><small>${_gpEsc(g.referentFonction || 'Référent du groupe')}</small></div>
           </div>` : '<p class="gp-empty">Aucun référent renseigné.</p>'}
           ${(g.referentTel || g.referentEmail) ? `<div class="gp-ctas">
             ${g.referentTel ? `<a class="gp-cta" href="tel:${_gpEsc(g.referentTel.replace(/\s/g, ''))}"><span aria-hidden="true">📞</span> ${_gpEsc(_gpTel(g.referentTel))}</a>` : ''}
@@ -374,6 +409,7 @@ function _gpRenderView(el, g) {
           <dl class="gp-kv">
             ${g.commune ? `<dt>Commune</dt><dd class="gp-cap">${_gpEsc(g.commune)}</dd>` : ''}
             ${g.referentEmail ? `<dt>E-mail</dt><dd>${_gpEsc(g.referentEmail)}</dd>` : ''}
+            ${g.adresse ? `<dt>Adresse</dt><dd>${_gpEsc(g.adresse)}</dd>` : ''}
             ${g.createdAt ? `<dt>Inscrit depuis</dt><dd>${new Date(g.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</dd>` : ''}
           </dl>
           ${g.notes ? `<div class="gp-notes"><b>Notes :</b> ${_gpEsc(g.notes)}</div>` : ''}
@@ -384,6 +420,7 @@ function _gpRenderView(el, g) {
           <div id="gp-history" class="gp-history"><div class="gp-empty">Chargement…</div></div>
         </section>
       </div>
+      ${typeof gpdCarteCompteGroupe === 'function' ? gpdCarteCompteGroupe(g) : ''}
     </div>
   `;
 
@@ -413,6 +450,9 @@ function _gpRenderView(el, g) {
   });
 
   _gpLoadHistory(g);
+  if (typeof gpdBrancherCompteGroupe === 'function' && gpdPeut()) {
+    gpdBrancherCompteGroupe(g, function() { if (_gpSelectedId === g.id && _gpMode === 'view') _gpOuvrirGroupe(g.id); });
+  }
 }
 
 async function _gpLoadHistory(g) {
@@ -449,7 +489,8 @@ async function _gpLoadHistory(g) {
 // ── Formulaire création / modification ──
 function _gpRenderForm(el, g) {
   var isNew = !g;
-  var types = ['FAM', 'EHPAD', 'ESAT', 'Association', 'École', 'Autre'];
+  var types = ['IME', 'ESAT', 'FAM', 'MAS', 'EHPAD', 'Centre hospitalier', 'Association', 'École', 'Autre'];
+  if (g && types.indexOf(g.typeStructure) < 0) types.unshift(g.typeStructure);
   el.innerHTML = `
     <div class="gp-page">
       <h2 class="gp-form-title">${isNew ? 'Nouveau groupe' : 'Modifier · ' + _gpEsc(g.nom)}</h2>
@@ -474,6 +515,12 @@ function _gpRenderForm(el, g) {
             <input type="text" id="gf-referent-nom" value="${g ? _gpEsc(g.referentNom) : ''}" autocomplete="off">
           </div>
           <div class="gf-group">
+            <label for="gf-referent-fonction">Fonction</label>
+            <input type="text" id="gf-referent-fonction" value="${g ? _gpEsc(g.referentFonction) : ''}" placeholder="Éducatrice, chef de service…">
+          </div>
+        </div>
+        <div class="gf-row">
+          <div class="gf-group">
             <label for="gf-referent-tel">Référent (téléphone)</label>
             <input type="tel" id="gf-referent-tel" value="${g ? _gpEsc(g.referentTel) : ''}" inputmode="tel">
           </div>
@@ -486,6 +533,10 @@ function _gpRenderForm(el, g) {
           <div class="gf-group">
             <label for="gf-commune">Commune</label>
             <input type="text" id="gf-commune" value="${g ? _gpEsc(g.commune) : ''}">
+          </div>
+          <div class="gf-group" style="flex:2">
+            <label for="gf-adresse">Adresse de la structure</label>
+            <input type="text" id="gf-adresse" value="${g ? _gpEsc(g.adresse) : ''}" autocomplete="off">
           </div>
         </div>
         <div class="gf-row">
@@ -521,6 +572,8 @@ function _gpRenderForm(el, g) {
       referentNom:   document.getElementById('gf-referent-nom').value.trim(),
       referentTel:   document.getElementById('gf-referent-tel').value.trim(),
       referentEmail: document.getElementById('gf-referent-email').value.trim(),
+      referentFonction: document.getElementById('gf-referent-fonction').value.trim(),
+      adresse:       document.getElementById('gf-adresse').value.trim(),
       commune:       document.getElementById('gf-commune').value.trim(),
       notes:         document.getElementById('gf-notes').value.trim(),
     };
