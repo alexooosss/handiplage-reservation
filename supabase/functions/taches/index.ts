@@ -2,6 +2,8 @@
 //   1. Pièces des dossiers de recrutement : supprimées après la durée de conservation réglée
 //      (Planning › Réglages), avec un e-mail de rappel aux responsables une semaine avant
 //   2. Justificatifs des usagers qui ne servent plus (remplacés, inscription supprimée) : supprimés
+//      Avant : usagers, durées de conservation (RGPD) : réservations de plus de 2 saisons anonymisées ; dossier inactif
+//      depuis 2 saisons averti par e-mail, puis supprimé 30 jours plus tard avec son compte (migration-conservation-usagers.sql)
 //   3. Groupes : rappel de la veille aux groupes attendus demain, relance des responsables pour les demandes
 //      en attente depuis plus de 24 h (fonction « courriel », action « groupes_rappels »)
 //   4. Groupes, durées de conservation (RGPD) : anciennes demandes et structures inactives depuis 2 ans supprimées,
@@ -67,6 +69,34 @@ Deno.serve(async (req) => {
     await admin.from('recrues').update({ pieces_rappel_at: new Date().toISOString() }).in('id', aRappeler.map((r) => r.id))
     bilan.rappels = responsables.length
   }
+
+  // ── Usagers : durées de conservation (une erreur ici n'empêche pas le reste) ──
+  try {
+    const { data: avis, error: ea } = await admin.rpc('preparer_avis_conservation')
+    if (ea) throw ea
+    const ids = (avis ?? []).map((a: { inscription_id: string }) => a.inscription_id)
+    if (ids.length) {
+      const r = await fetch(url + '/functions/v1/courriel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (Deno.env.get('SUPABASE_ANON_KEY') ?? ''), 'x-taches-secret': String(s.secret) },
+        body: JSON.stringify({ action: 'usagers_conservation', ids }),
+      })
+      bilan.usagers_avertis = await r.json().catch(() => r.status)
+    }
+    const { data: comptes, error } = await admin.rpc('purger_donnees_usagers')
+    if (error) throw error
+    let supprimes = 0
+    for (const c of (comptes ?? []) as { user_id: string | null }[]) {
+      if (!c.user_id) continue
+      // Uniquement des comptes d'usager (jamais un compte de l'équipe, d'un handiplagiste ou d'un groupe)
+      const { data: u } = await admin.auth.admin.getUserById(c.user_id)
+      const role = u?.user?.app_metadata?.role
+      if (!u?.user || (role && role !== 'user')) continue
+      const { error: e } = await admin.auth.admin.deleteUser(c.user_id)
+      if (!e) supprimes++
+    }
+    bilan.usagers_comptes_supprimes = supprimes
+  } catch (e) { bilan.usagers_conservation = (e as Error).message }
 
   // ── 2. Justificatifs des usagers devenus inutiles ──
   const { data: orphelins } = await admin.rpc('_justificatifs_orphelins')

@@ -13,6 +13,8 @@
 //   Espace groupe : « groupe_demande », « groupe_statut », « groupe_compte_demande », « groupe_compte_refus », « groupe_fiche » (automatiques,
 //   appelés par la base) ; « groupe_inviter », « groupe_compte_valider », « groupe_retirer » (droit « groupes ») ;
 //   « groupes_rappels » (tâche de la nuit) : rappel de la veille aux groupes, relance des demandes en attente.
+//   « usagers_conservation » (tâche de la nuit) : dossier usager inactif depuis 2 saisons, supprimé dans 30 jours sans réservation
+//   ni renouvellement (migration-conservation-usagers.sql).
 //   Comptes et profils (droit « comptes ») : « comptes_liste », « profil_enregistrer », « profil_supprimer »,
 //   « compte_inviter », « compte_profil », « compte_retirer », « compte_reactiver ».
 // L'adresse et le nom d'envoi se règlent dans le Planning (Réglages › E-mails), table « reglages ».
@@ -746,6 +748,32 @@ export async function rappelsGroupes(admin: any) {
   return { rappels, relances }
 }
 
+/* ───────── Durées de conservation des dossiers usagers (migration-conservation-usagers.sql) ───────── */
+// deno-lint-ignore no-explicit-any
+async function avisConservation(admin: any, ids: string[]) {
+  if (!ids.length) return { success: true, envoyes: 0 }
+  const { data: dossiers } = await admin.from('inscriptions').select('id, prenom, nom, mail').in('id', ids)
+  const site = siteGroupes()
+  const le = new Date(Date.now() + 30 * 864e5).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })
+  let envoyes = 0, echecs = 0
+  for (const d of (dossiers ?? []) as { prenom: string; nom: string; mail: string | null }[]) {
+    if (!d.mail) continue
+    const p = [
+      `Bonjour ${d.prenom || ''},`.replace(' ,', ','),
+      'Votre dossier d’inscription à la Handiplage n’a pas servi depuis deux saisons (aucune réservation ni réinscription).',
+      `Comme l’indique notre politique de confidentialité, il sera supprimé le ${le} : votre fiche, vos justificatifs et votre compte de connexion.`,
+      'Vous souhaitez le garder ? Connectez-vous à votre espace avant cette date et faites une réservation ou une demande de renouvellement.',
+      'Vous n’en avez plus besoin ? Vous n’avez rien à faire. Vous pourrez toujours vous réinscrire plus tard, et la plage reste accessible sans réservation.',
+    ]
+    try {
+      await envoyer(admin, { email: d.mail, name: `${d.prenom ?? ''} ${d.nom ?? ''}`.trim() }, 'Handiplage : votre dossier sera bientôt supprimé',
+        p.join('\n\n') + `\n\nVotre espace : ${site}/login.html`, gabarit('Votre dossier sera bientôt supprimé', p, { texte: 'Me connecter', url: `${site}/login.html` }))
+      envoyes++
+    } catch { echecs++ }
+  }
+  return { success: true, envoyes, echecs }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   const url = Deno.env.get('SUPABASE_URL') ?? '', service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', anon = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
@@ -770,6 +798,7 @@ Deno.serve(async (req) => {
       if (c.action === 'groupe_compte_refus' && c.id) return json(await groupeCompteRefus(admin, c.id))
       if (c.action === 'groupe_fiche' && c.id) return json(await groupeFicheModifiee(admin, c.id, c.changements ?? []))
       if (c.action === 'groupes_rappels') return json({ success: true, ...(await rappelsGroupes(admin)) })
+      if (c.action === 'usagers_conservation') return json(await avisConservation(admin, c.ids ?? []))
       return json(await bilan(admin))
     } catch (e) { return json({ error: (e as Error).message }, 500) }
   }
