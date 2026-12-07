@@ -1,11 +1,79 @@
 import React, { useState } from "react";
-import { FlaskConical, Wand2, UserPlus, Trash2, LogOut, Loader2, AlertTriangle } from "lucide-react";
+import { FlaskConical, Wand2, UserPlus, Trash2, LogOut, Loader2, AlertTriangle, Clock, Plus } from "lucide-react";
 import { Panel, Field } from "../ui.jsx";
 
 const CLE_BASE = "planning-test-adresse";
 
 /* Réglages › Espace de test : un second planning, à part, pour essayer sans risque (formation, tests) */
-export default function EspaceTest({ espaceTest, changerEspace, creerSimulation, creerComptesTest, nettoyerTest, monthTeams = {}, plans = {} }) {
+const NOUVELLE = { nom: "Septembre", du: "", au: "", mode: "journee", jDeb: "08:30", jFin: "17:00", jPd: "12:00", jPf: "13:30", min: 4, jours: 5, repos: 2,
+  mDeb: "08:30", mFin: "13:00", amDeb: "13:00", amFin: "17:30", cpPd: "13:00", cpPf: "14:00" };
+const jjmm = (dk) => (dk ? dk.split("-").reverse().slice(0, 2).join("/") : "");
+
+/* Horaires de test : l'équivalent des grilles horaires du site Réservations, mais seulement pour l'espace de test */
+function HorairesTest({ grillesTest = [], setGrillesTest }) {
+  const [f, setF] = useState(null);
+  const [err, setErr] = useState("");
+  const ch = (k) => (e) => setF({ ...f, [k]: e.target.type === "number" ? Number(e.target.value) : e.target.value });
+  const ajouter = () => {
+    if (!f.du || !f.au || f.au < f.du) return setErr("Indiquez les dates (la fin après le début).");
+    if (f.mode === "journee" && !(f.min >= 1 && f.jours >= 1 && f.jours <= 7 && f.repos >= 1 && (f.jours === 7 || f.repos <= 7 - f.jours))) return setErr("Vérifiez le minimum, les journées par semaine et les repos d’affilée.");
+    const equipe = f.mode === "journee"
+      ? { mode: "journee", min: f.min, jours_semaine: f.jours, repos_suite: f.jours === 7 ? 1 : f.repos, J: { debut: f.jDeb, fin: f.jFin, ...(f.jPd && f.jPf ? { pause_debut: f.jPd, pause_fin: f.jPf } : {}) } }
+      : { M: { debut: f.mDeb, fin: f.mFin }, AM: { debut: f.amDeb, fin: f.amFin }, CP: { debut: f.mDeb, fin: f.amFin, ...(f.cpPd && f.cpPf ? { pause_debut: f.cpPd, pause_fin: f.cpPf } : {}) } };
+    setGrillesTest([...grillesTest, { id: Math.random().toString(36).slice(2, 9), nom: f.nom || "Horaires de test", du: f.du, au: f.au, equipe, cree: new Date().toISOString() }]);
+    setF(null); setErr("");
+  };
+  const resume = (g) => g.equipe?.mode === "journee"
+    ? `journée entière ${g.equipe.J.debut}–${g.equipe.J.fin} · minimum ${g.equipe.min} par jour · ${g.equipe.jours_semaine} jours par semaine, repos par ${g.equipe.repos_suite}`
+    : `demi-journées : matin ${g.equipe.M.debut}–${g.equipe.M.fin}, après-midi ${g.equipe.AM.debut}–${g.equipe.AM.fin}`;
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <span className="field-label">4. Horaires de test (journée entière, horaires décalés)</span>
+      <p className="muted small" style={{ margin: 0 }}>Dans l’espace de test, le planning ne suit pas les grilles horaires du site Réservations : il suit celles-ci, pour essayer sans toucher la vraie plage. Après un ajout, repassez le mois en brouillon et cliquez sur « Régénérer ».</p>
+      {grillesTest.length > 0 && <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{grillesTest.map((g) => (
+        <li key={g.id} style={{ marginBottom: 4 }}><b>{g.nom}</b>, du {jjmm(g.du)} au {jjmm(g.au)} : {resume(g)}{" "}
+          <button className="btn btn-quiet btn-sm" onClick={() => setGrillesTest(grillesTest.filter((x) => x.id !== g.id))}><Trash2 size={14} />Retirer</button></li>))}</ul>}
+      {!f
+        ? <button className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => { setF({ ...NOUVELLE }); setErr(""); }}><Plus size={15} />Ajouter des horaires de test</button>
+        : <div className="stack" style={{ gap: 8, padding: 12, border: "1px solid var(--line, #ddd)", borderRadius: 10 }}>
+            <div className="rf-acts">
+              <Field label="Nom"><input className="input" value={f.nom} onChange={ch("nom")} /></Field>
+              <Field label="Du"><input className="input" type="date" value={f.du} onChange={ch("du")} /></Field>
+              <Field label="Au"><input className="input" type="date" value={f.au} onChange={ch("au")} /></Field>
+            </div>
+            <div className="seg" role="group" aria-label="Organisation de l’équipe">
+              <button aria-pressed={f.mode === "journee"} onClick={() => setF({ ...f, mode: "journee" })}>Journée entière</button>
+              <button aria-pressed={f.mode === "demi"} onClick={() => setF({ ...f, mode: "demi" })}>Demi-journées</button>
+            </div>
+            {f.mode === "journee"
+              ? <div className="rf-acts">
+                  <Field label="Journée : début"><input className="input" type="time" value={f.jDeb} onChange={ch("jDeb")} /></Field>
+                  <Field label="Fin"><input className="input" type="time" value={f.jFin} onChange={ch("jFin")} /></Field>
+                  <Field label="Pause : début"><input className="input" type="time" value={f.jPd} onChange={ch("jPd")} /></Field>
+                  <Field label="Fin de pause"><input className="input" type="time" value={f.jPf} onChange={ch("jPf")} /></Field>
+                  <Field label="Minimum par jour"><input className="input" type="number" min="1" max="30" value={f.min} onChange={ch("min")} /></Field>
+                  <Field label="Journées par semaine"><input className="input" type="number" min="1" max="7" value={f.jours} onChange={ch("jours")} /></Field>
+                  <Field label="Repos d’affilée"><input className="input" type="number" min="1" max="6" value={f.repos} onChange={ch("repos")} /></Field>
+                </div>
+              : <div className="rf-acts">
+                  <Field label="Matin : début"><input className="input" type="time" value={f.mDeb} onChange={ch("mDeb")} /></Field>
+                  <Field label="Fin"><input className="input" type="time" value={f.mFin} onChange={ch("mFin")} /></Field>
+                  <Field label="Après-midi : début"><input className="input" type="time" value={f.amDeb} onChange={ch("amDeb")} /></Field>
+                  <Field label="Fin"><input className="input" type="time" value={f.amFin} onChange={ch("amFin")} /></Field>
+                  <Field label="Coupé : pause début"><input className="input" type="time" value={f.cpPd} onChange={ch("cpPd")} /></Field>
+                  <Field label="Fin de pause"><input className="input" type="time" value={f.cpPf} onChange={ch("cpPf")} /></Field>
+                </div>}
+            {err && <p className="small" role="alert" style={{ color: "#b42318", margin: 0 }}>{err}</p>}
+            <div className="rf-acts">
+              <button className="btn btn-primary btn-sm" onClick={ajouter}><Clock size={15} />Ajouter</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setF(null)}>Annuler</button>
+            </div>
+          </div>}
+    </div>
+  );
+}
+
+export default function EspaceTest({ espaceTest, changerEspace, creerSimulation, creerComptesTest, nettoyerTest, monthTeams = {}, plans = {}, grillesTest, setGrillesTest }) {
   const [base, setBase] = useState(() => { try { return localStorage.getItem(CLE_BASE) || ""; } catch { return ""; } });
   const [occupe, setOccupe] = useState(null);
   const [comptes, setComptes] = useState(null);
@@ -69,6 +137,8 @@ export default function EspaceTest({ espaceTest, changerEspace, creerSimulation,
         </div>
         <p className="muted small" style={{ margin: 0 }}>Échanges = changements signalés, absences, renforts et demandes faits dans l’espace de test.</p>
       </div>
+
+      {setGrillesTest && <HorairesTest grillesTest={grillesTest} setGrillesTest={setGrillesTest} />}
     </Panel>
   );
 }

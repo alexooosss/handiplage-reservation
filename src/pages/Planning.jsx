@@ -43,6 +43,8 @@ export default function Planning(p) {
   const alertes = p.regles ? alertesEquipe(team, dates, p.cells || {}, p.regles) : [];
   const alerteCase = {};
   alertes.forEach((x) => { if (x.dk) (alerteCase[`${x.a.id}|${x.dk}`] ||= []).push(x.texte); });
+  // Jours en journée entière sans chef·fe (la génération en place un chaque jour si elle le peut)
+  const sansChef = team.some((a) => a.role === "chef") ? dates.filter((d) => estJournee(keyOf(d)) && !team.some((a) => a.role === "chef" && plan[a.id]?.[keyOf(d)]?.type === "J")) : [];
   const chefsAlone = counts.filter((c) => { const ch = team.filter((a) => a.role === "chef").map((a) => plan[a.id][keyOf(c.d)]?.type); return ch.length === 2 && ch[0] === ch[1] && (ch[0] === "M" || ch[0] === "AM"); }).length;
 
   return (
@@ -63,6 +65,7 @@ export default function Planning(p) {
         {pending.length > 0 && <button className="todo-item magenta" onClick={() => setPage("demandes")}><Inbox size={16} />{pending.length} demande{pending.length > 1 ? "s" : ""} d’agents en attente<ArrowRight size={15} className="arrow" /></button>}
         {ecarts.length > 0 && <button className={`todo-item ${ecarts.some((v) => v.force === "obligatoire") ? "danger" : "warn"}`} onClick={() => setPage("conditions")}><AlertTriangle size={16} />{ecarts.length} condition{ecarts.length > 1 ? "s" : ""} non respectée{ecarts.length > 1 ? "s" : ""} : {ecarts[0].texte}{ecarts.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
         {alertes.length > 0 && <button className="todo-item warn" onClick={() => setPage("heures")}><AlertTriangle size={16} />{alertes.length} alerte{alertes.length > 1 ? "s" : ""} de temps de travail : {alertes[0].a.first}, {alertes[0].texte.charAt(0).toLowerCase() + alertes[0].texte.slice(1)}{alertes.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
+        {sansChef.length > 0 && <button className="todo-item warn" onClick={() => setSel({ day: keyOf(sansChef[0]) })}><AlertTriangle size={16} />{sansChef.length} jour{sansChef.length > 1 ? "s" : ""} en journée sans chef·fe ({sansChef.slice(0, 3).map((d) => `${WD[d.getDay()]} ${d.getDate()}`).join(", ")}{sansChef.length > 3 ? "…" : ""})<ArrowRight size={15} className="arrow" /></button>}
         <span className={`todo-item ${chefsAlone ? "warn" : "ok"}`}>{chefsAlone ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}{chefsAlone ? `${chefsAlone} jour(s) avec les 2 chef·fes sur la même demi-journée` : "Les 2 chef·fes ne sont jamais seul·es sur la même demi-journée"}</span>
         {state === "brouillon" && !ended && <button className="todo-item neutral" onClick={() => askConfirm("publish")}><Send size={16} />Publier {mName.toLowerCase()} pour que l’équipe le voie<ArrowRight size={15} className="arrow" /></button>}
         {state === "publie" && !ended && <button className="todo-item neutral" onClick={() => setPage("historique")}><History size={16} />Publié : chaque modification est notée au journal (qui, quand)<ArrowRight size={15} className="arrow" /></button>}

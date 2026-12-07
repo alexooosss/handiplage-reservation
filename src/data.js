@@ -28,6 +28,12 @@ export const HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
    Les mois clôturés gardent les horaires figés à la clôture (archive.horaires ; aucun = horaires de base). */
 const _HOR = { grilles: [], progs: [], figes: {} };
 export function installerGrilles(grilles, progs) { _HOR.grilles = grilles || []; _HOR.progs = progs || []; }
+/** Espace de test : ses propres horaires (Réglages › Espace de test), jamais les vraies grilles du site Réservations.
+ *  liste : [{ id, nom, du, au, equipe, cree }] */
+export function installerGrillesTest(liste) {
+  const l = Array.isArray(liste) ? liste : [];
+  installerGrilles(l.map((x) => ({ id: x.id, nom: x.nom, equipe: x.equipe })), l.map((x) => ({ grille_id: x.id, date_debut: x.du, date_fin: x.au, created_at: x.cree || "" })));
+}
 export function figerHoraires(archives) {
   _HOR.figes = {};
   (archives || []).forEach((a) => { _HOR.figes[a.mk] = a.horaires || {}; });
@@ -570,34 +576,136 @@ export function buildPlanning(team, mDates, minHalf = 4, seed, prior = {}, rules
     });
   }
   team.forEach((a) => mDates.forEach((d) => { const c = next[a.id][keyOf(d)]; if (c) delete c.half; }));
-  appliquerJournees(next, team, mDates, minHalf, R, rand);
+  planifierJournees(next, team, mDates, R, rand);
   return next;
 }
 
+/** Réglages d'équipe d'un jour en journée entière (grille) : jours travaillés par semaine, repos d'affilée. */
+export function reglesJournee(dk) {
+  const e = equipeDuJour(dk);
+  if (e?.mode !== "journee") return null;
+  const jours = Math.min(7, Math.max(1, Number(e.jours_semaine) || 5));
+  const repos = Math.min(Math.max(1, 7 - jours), Math.max(1, Number(e.repos_suite) || 2));
+  return { jours, repos, min: Number(e.min) > 0 ? Number(e.min) : null };
+}
+/** Semaine type de 7 jours (true = journée travaillée) : les repos groupés par « repos » jours d'affilée,
+ *  les journées réparties entre eux. Ex. 4 jours, repos 2 → J J R R J J R. */
+export function semaineJournee(jours, repos) {
+  const nbRepos = 7 - jours;
+  if (!nbRepos) return Array(7).fill(true);
+  const blocsR = [];
+  for (let r = nbRepos; r > 0; r -= repos) blocsR.push(Math.min(repos, r));
+  const blocsT = blocsR.map((_, i) => Math.floor(jours / blocsR.length) + (i < jours % blocsR.length ? 1 : 0));
+  const out = [];
+  blocsR.forEach((r, i) => { for (let k = 0; k < blocsT[i]; k++) out.push(true); for (let k = 0; k < r; k++) out.push(false); });
+  return out;
+}
+
 /**
- * Jours « journée entière » (grille horaire) : les handiplagistes (hors administratif) font Journée ou repos.
- * Parmi ceux que la génération faisait travailler, on garde le minimum du jour (au moins un·e chef·fe s'il y en a),
- * en priorité les présences obligatoires, puis ceux qui ont fait le moins de journées dans le mois. Les autres : repos.
- * Les cases posées à la main et les absences ne sont pas touchées.
+ * Jours « journée entière » (grille horaire, ex. septembre) : leurs propres règles, pas celles des mois classiques.
+ *  - chaque handiplagiste (chef·fes compris, hors administratif) suit une semaine type réglée dans la grille :
+ *    N journées par semaine, les repos groupés par jours d'affilée ; les semaines types sont décalées d'une
+ *    personne à l'autre pour couvrir chaque jour au mieux, avec au moins un·e chef·fe par jour si possible ;
+ *  - des personnes, seules comptent les absences, repos imposés et présences obligatoires (conditions) ;
+ *  - le minimum par jour de la grille n'est pas forcé : un jour en dessous est signalé (renfort au besoin).
+ * Les autres jours du mois gardent la génération habituelle.
  */
-function appliquerJournees(next, team, mDates, minHalf, R, rand) {
-  const nbJ = {};
-  mDates.forEach((d) => {
-    const dk = keyOf(d);
-    if (!estJournee(dk)) return;
-    const min = Math.max(minDuJour(dk, minHalf), R.minDay?.[dk]?.M || 0, R.minDay?.[dk]?.AM || 0);
-    const pers = team.filter((a) => a.role !== "adm" && next[a.id]?.[dk]);
-    const dispo = pers.filter((a) => ["M", "AM", "CP", "J"].includes(next[a.id][dk].type));
-    const doit = (a) => !!R.days?.[a.id]?.[dk]?.must;
-    const ordre = [...dispo].sort((x, y) => (doit(y) - doit(x)) || ((nbJ[x.id] || 0) - (nbJ[y.id] || 0)) || (rand() - 0.5));
-    const garde = [];
-    const chef = ordre.find((a) => a.role === "chef");
-    if (chef) garde.push(chef);
-    ordre.forEach((a) => { if (!garde.includes(a) && (garde.length < min || doit(a))) garde.push(a); });
-    dispo.forEach((a) => {
-      const c = next[a.id][dk];
-      if (garde.includes(a)) { next[a.id][dk] = { ...c, type: "J", comp: false, compHalf: null, ot: 0, tag: null }; nbJ[a.id] = (nbJ[a.id] || 0) + 1; }
-      else next[a.id][dk] = { ...c, type: "R", comp: false, compHalf: null, ot: 0, tag: null };
+function planifierJournees(next, team, mDates, R, rand) {
+  const jours = mDates.map(keyOf).filter((dk) => estJournee(dk));
+  if (!jours.length) return;
+  const regle = (id, dk) => R.days?.[id]?.[dk] || null;
+  const t0 = parseDate(jours[0]);
+  const idx = (dk) => Math.round((parseDate(dk) - t0) / 86400000);
+  const travailType = (a, dk, o) => { const g = reglesJournee(dk); return semaineJournee(g.jours, g.repos)[(((idx(dk) + o) % 7) + 7) % 7]; };
+  const pers = team.filter((a) => a.role !== "adm");
+  const absent = (a, dk) => { const r = regle(a.id, dk); return r?.off && !r.offSoft ? r.off : null; };
+  // Jours travaillés (hors absences) de chaque personne pour chacun des 7 décalages possibles de sa semaine type
+  const trav = {};
+  pers.forEach((a) => { trav[a.id] = [...Array(7).keys()].map((o) => jours.filter((dk) => travailType(a, dk, o) && !absent(a, dk))); });
+  const mustRate = (a, o) => jours.some((dk) => regle(a.id, dk)?.must && !regle(a.id, dk).mustSoft && !travailType(a, dk, o));
+  const interdit = Object.fromEntries(pers.map((a) => [a.id, [...Array(7).keys()].map((o) => mustRate(a, o))]));
+  let cov, covChef, decalage;
+  const compte = (a, o, f) => trav[a.id][o].forEach((dk) => { cov[dk] += f; if (a.role === "chef") covChef[dk] += f; });
+  // Coût : écart de chaque jour à l'effectif moyen attendu (N journées sur 7 par personne), jour sans chef·fe très cher
+  const moyenne = Object.fromEntries(jours.map((dk) => [dk, (pers.length * reglesJournee(dk).jours) / 7]));
+  const cout = () => jours.reduce((s, dk) => s + (cov[dk] - moyenne[dk]) ** 2 + (covChef[dk] ? 0 : 1000), 0);
+  const essai = () => {
+    cov = Object.fromEntries(jours.map((dk) => [dk, 0])); covChef = Object.fromEntries(jours.map((dk) => [dk, 0])); decalage = {};
+    // Chef·fes d'abord (un·e par jour si possible), puis les autres, chacun sur le décalage qui couvre le mieux
+    const ordre = [...pers].map((a) => ({ a, r: rand() })).sort((x, y) => ((y.a.role === "chef") - (x.a.role === "chef")) || (x.r - y.r)).map((x) => x.a);
+    ordre.forEach((a) => {
+      let best = 0, bestS = -Infinity;
+      for (let o = 0; o < 7; o++) {
+        let sc = rand() * 0.01;
+        jours.forEach((dk) => {
+          const r = regle(a.id, dk), w = travailType(a, dk, o);
+          if (w && !absent(a, dk)) sc += (a.role === "chef" ? 100 / (1 + covChef[dk]) : 0) + 10 / (1 + cov[dk]);
+          if (!w && r?.must) sc -= r.mustSoft ? 5 : 50;     // présence demandée un jour de repos
+          if (w && absent(a, dk)) sc -= 3;                  // journée perdue (absence ce jour-là)
+          if (w && r?.off && r.offSoft) sc -= 2;            // absence souhaitée un jour travaillé
+        });
+        if (sc > bestS) { bestS = sc; best = o; }
+      }
+      decalage[a.id] = best; compte(a, best, 1);
+    });
+    // Équilibrage : on décale la semaine type d'une personne (puis de deux à la fois) tant que les jours
+    // deviennent plus égaux, sans présence demandée tombant un jour de repos
+    for (let tour = 0; tour < 30; tour++) {
+      let mieux = false;
+      pers.forEach((a) => {
+        const o0 = decalage[a.id];
+        let best = o0, bestC = cout();
+        compte(a, o0, -1);
+        for (let o = 0; o < 7; o++) {
+          if (o === o0 || interdit[a.id][o]) continue;
+          compte(a, o, 1); const c = cout(); compte(a, o, -1);
+          if (c < bestC - 0.001) { best = o; bestC = c; }
+        }
+        compte(a, best, 1);
+        if (best !== o0) { decalage[a.id] = best; mieux = true; }
+      });
+      if (!mieux) {
+        let coup = null, coupC = cout();
+        pers.forEach((a, i) => pers.slice(i + 1).forEach((b) => {
+          const oa = decalage[a.id], ob = decalage[b.id];
+          compte(a, oa, -1); compte(b, ob, -1);
+          for (let x = 0; x < 7; x++) {
+            if (interdit[a.id][x]) continue;
+            compte(a, x, 1);
+            for (let y = 0; y < 7; y++) {
+              if ((x === oa && y === ob) || interdit[b.id][y]) continue;
+              compte(b, y, 1); const c = cout(); compte(b, y, -1);
+              if (c < coupC - 0.001) { coupC = c; coup = [a, x, b, y]; }
+            }
+            compte(a, x, -1);
+          }
+          compte(a, oa, 1); compte(b, ob, 1);
+        }));
+        if (coup) {
+          const [a, x, b, y] = coup;
+          compte(a, decalage[a.id], -1); compte(b, decalage[b.id], -1);
+          decalage[a.id] = x; decalage[b.id] = y; compte(a, x, 1); compte(b, y, 1);
+          mieux = true;
+        }
+      }
+      if (!mieux) break;
+    }
+    return { cov, covChef, decalage, c: cout() };
+  };
+  // Plusieurs essais (ordres différents), on garde le plus équilibré
+  let garde = null;
+  for (let k = 0; k < 6; k++) { const e = essai(); if (!garde || e.c < garde.c) garde = e; }
+  ({ cov, covChef, decalage } = garde);
+  jours.forEach((dk) => {
+    const min = reglesJournee(dk).min || 0;
+    pers.forEach((a) => {
+      const c = next[a.id]?.[dk] || {}, r = regle(a.id, dk);
+      let type = travailType(a, dk, decalage[a.id]) ? "J" : "R";
+      if (absent(a, dk)) type = absent(a, dk);
+      else if (r?.must) type = "J";
+      // Absence souhaitée : accordée si le jour garde son minimum
+      else if (type === "J" && r?.off && r.offSoft && cov[dk] - 1 >= min) { type = r.off; cov[dk]--; }
+      next[a.id][dk] = { ...c, type, comp: false, compHalf: null, ot: 0, tag: null };
     });
   });
 }
@@ -1179,7 +1287,8 @@ export function publicFrom(st) {
     if (months[mk] || !st.plans[mk]) return;
     months[mk] = { status: "publie", at: p.at, team: (st.monthTeams[mk] || []).map(pubPerson), plan: pubPlan(st.plans[mk]) };
   });
-  return { version: DATA_VERSION, season: st.season, months, happenings: st.happenings || [], dayNotes: st.dayNotes || {}, deadlines: st.deadlines || {}, absences: regles(st).absences };
+  return { version: DATA_VERSION, season: st.season, months, happenings: st.happenings || [], dayNotes: st.dayNotes || {}, deadlines: st.deadlines || {}, absences: regles(st).absences,
+    ...(Array.isArray(st.grillesTest) && st.grillesTest.length ? { grillesTest: st.grillesTest } : {}) };
 }
 // Version publiée → même forme que l'état complet (les écrans agent et lecture s'en servent tels quels)
 export function fromPublic(raw) {
@@ -1191,6 +1300,7 @@ export function fromPublic(raw) {
   st.dayNotes = raw.dayNotes || {};
   st.deadlines = raw.deadlines || {};
   if (Array.isArray(raw.absences)) st.regles = { absences: raw.absences };
+  if (Array.isArray(raw.grillesTest)) st.grillesTest = raw.grillesTest;
   Object.entries(raw.months || {}).forEach(([mk, m]) => {
     st.monthTeams[mk] = m.team || [];
     if (m.status === "cloture") st.archives.push({ mk, validatedAt: m.at, snapshot: m.plan || {}, team: m.team || [], log: [], ...(m.horaires ? { horaires: m.horaires } : {}) });

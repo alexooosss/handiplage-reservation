@@ -9,7 +9,7 @@ import {
   monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear,
   resoudreConditions, verifierConditions, conditionDepuisSouhait, conditionsDuMois, fixSeason,
   regles, definirAbsences, cellulesParPersonne, changementsPublies, OT_ADD, simulationTest, suiteAvant,
-  installerGrilles, figerHoraires, horairesDuMois, minDuJour } from "./data.js";
+  installerGrilles, installerGrillesTest, figerHoraires, horairesDuMois, minDuJour } from "./data.js";
 import { Avatar } from "./ui.jsx";
 import Planning from "./pages/Planning.jsx";
 import Equipe from "./pages/Equipe.jsx";
@@ -99,6 +99,7 @@ export default function App() {
   // Sans les tables (migration pas encore passée) : horaires de base.
   const [, setGrillesChargees] = useState(false);
   useEffect(() => {
+    if (ESPACE_TEST) return; // l'espace de test a ses propres horaires (Réglages › Espace de test)
     Promise.all([supabase.from("grilles").select("id, nom, equipe, par_defaut"), supabase.from("grilles_programmation").select("grille_id, date_debut, date_fin, created_at")])
       .then(([g, p]) => { if (g.error || p.error) return; installerGrilles(g.data, p.data); setGrillesChargees(true); })
       .catch(() => { /* horaires de base */ });
@@ -226,7 +227,7 @@ export default function App() {
   const upd = useCallback((key) => (v) => setDb((d) => ({ ...d, [key]: typeof v === "function" ? v(d[key]) : v })), []);
   const setSeason = upd("season"), setMonthTeams = upd("monthTeams"), setPlans = upd("plans"), setArchives = upd("archives");
   const setHappenings = upd("happenings"), setDayNotes = upd("dayNotes"), setBadges = upd("badges");
-  const setConditions = upd("conditions"), setDeadlines = upd("deadlines"), setRegles = upd("regles");
+  const setConditions = upd("conditions"), setDeadlines = upd("deadlines"), setRegles = upd("regles"), setGrillesTest = upd("grillesTest");
 
   /* ---------- Demandes préalables (indisponibilités, souhaits) : table planning_souhaits ---------- */
   const [souhaits, setSouhaits] = useState([]);
@@ -389,6 +390,7 @@ export default function App() {
   // Temps de travail : types d'absence (connus de tout le site), contrat, seuils ; cases de toute la saison
   const R = regles(db);
   definirAbsences(R.absences);
+  if (ESPACE_TEST) installerGrillesTest(db.grillesTest); // horaires de test, à part des vraies grilles
   figerHoraires(db.archives);   // mois clôturés : horaires figés à la clôture
   const cells = cellulesParPersonne(db);
 
@@ -647,7 +649,7 @@ export default function App() {
     // Les comptes de test déjà reliés le restent (même personne, même identifiant)
     const uids = Object.fromEntries(Object.values(db.monthTeams || {}).flat().filter((a) => a.uid).map((a) => [a.id, a.uid]));
     Object.values(st.monthTeams).forEach((t) => t.forEach((a) => { if (uids[a.id]) a.uid = uids[a.id]; }));
-    setDb({ ...st, accounts: db.accounts });
+    setDb({ ...st, accounts: db.accounts, ...(db.grillesTest ? { grillesTest: db.grillesTest } : {}) });
     setMonth(st.season.open.slice(0, 7));
     say("Simulation créée : 11 personnes, 2 mois générés et publiés à partir d’aujourd’hui.", () => setDb(avant));
   };
@@ -800,7 +802,7 @@ export default function App() {
     ouvrirCondition: (id) => { setCondAOuvrir(id); setPage("conditions"); }, condAOuvrir, setCondAOuvrir, deadlines: db.deadlines || {}, setDeadlines, souhaits, decideSouhait,
     allPeople, monthTeams: db.monthTeams, setMonthTeams, badges: db.badges, setBadges,
     regles: R, setRegles, cells, notifs,
-    espaceTest: ESPACE_TEST, changerEspace, creerSimulation, creerComptesTest, nettoyerTest,
+    espaceTest: ESPACE_TEST, changerEspace, creerSimulation, creerComptesTest, nettoyerTest, grillesTest: db.grillesTest || [], setGrillesTest,
     ouvrirRenfort: (c) => { setRenfortAOuvrir(c); setPage("renforts"); setSel(null); }, renfortAOuvrir, setRenfortAOuvrir,
     signalements, renforts, confirmerSignalement, refuserSignalement, lancerRenfort, ajouterRemplacants, choisirRenfort, annulerRenfort, nouvelleCaseRenfort, placerDirect,
     droits: mesDroits,
