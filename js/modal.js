@@ -909,8 +909,7 @@ function openSlotPlanningModal(dateISO, slot, callbacks) {
 
   // Titre : créneau, date courte, état (en cours / à venir / terminé) et couleur du créneau
   const dateCourte = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
-  const idxSlot = typeof SLOTS !== 'undefined' ? SLOTS.findIndex(s => s.id === slot.id) : -1;
-  const couleurSlot = (typeof SLOT_COLORS !== 'undefined' && SLOT_COLORS[idxSlot]) || '#1565c0';
+  const couleurSlot = (typeof couleurCreneau === 'function' && couleurCreneau(slot.id, dateISO)) || '#1565c0';
   const auj = new Date(); const ajdISO = auj.getFullYear() + '-' + String(auj.getMonth() + 1).padStart(2, '0') + '-' + String(auj.getDate()).padStart(2, '0');
   let etatSlot = '';
   if (dateISO === ajdISO && typeof getSlotStatus === 'function') {

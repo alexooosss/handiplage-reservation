@@ -7,7 +7,8 @@ function _escRes(s) {
 
 var STATUT_LABELS = { attente: 'Réservation', present: 'Présent·e', parti: 'Présent·e', absent: 'Absent·e', annule: 'Annulée', suspendu: 'Suspendue — plage fermée' };
 var STATUT_CLS    = { attente: 'resa-s-attente', present: 'resa-s-present', parti: 'resa-s-present', absent: 'resa-s-absent', annule: 'resa-s-annule', suspendu: 'resa-s-suspendu' };
-var CRENEAU_LABELS = { 1: '8h30 – 10h15', 2: '10h30 – 12h15', 3: '12h30 – 14h15', 4: '14h30 – 16h15', 5: '16h30 – 18h15' };
+// Libellé d'un créneau : catalogue des grilles horaires (js/slots.js)
+function _creneauLabelRes(id) { var s = getSlotById(id); return s ? s.label : ''; }
 var CRENEAU_COULEURS = ['#1565c0', '#2e7d32', '#e65100', '#6a1b9a', '#f9a825'];
 
 async function renderReservations(container, inscription, showView) {
@@ -271,7 +272,7 @@ function _dateLongue(d) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 function _infosResa(r) {
-  var bits = [_escRes(CRENEAU_LABELS[r.creneauId] || ('Créneau ' + r.creneauId))];
+  var bits = [_escRes(_creneauLabelRes(r.creneauId) || ('Créneau ' + r.creneauId))];
   if (r.accompagnants > 0) bits.push(r.accompagnants + ' accompagnant' + (r.accompagnants > 1 ? 's' : ''));
   if (r.spotId) bits.push('Emplacement ' + _escRes(r.spotId));
   return bits.join(' · ');

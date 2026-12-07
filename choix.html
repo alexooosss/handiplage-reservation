@@ -175,6 +175,7 @@
       try {
         var cfg = await supabaseClient.from('app_config').select('saison_debut, saison_fin').eq('id', 1).single();
         var ferm = await supabaseClient.from('fermetures').select('heure_fermeture, heure_reouverture').eq('date', iso);
+        await chargerHoraires();   // créneaux du jour selon la grille horaire
         // Sans les dates de saison ou les fermetures, on ne peut rien affirmer : « — » plutôt que « Ouverte »
         if (cfg.error || ferm.error || !cfg.data || !cfg.data.saison_debut || !cfg.data.saison_fin) throw new Error('état inconnu');
         var s = cfg.data;

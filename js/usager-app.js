@@ -31,13 +31,21 @@ const UsagerApp = (() => {
       pInscription.then(function(i) {
         if (i && i.mail !== DEMO_EMAIL && typeof introPrenom === 'function') introPrenom(i.prenom);
       }).catch(function() {});
-      var results = await Promise.all([pInscription, getSaisonCourante()]);
+      // Grilles horaires chargées en même temps (sans elles : créneaux d'été)
+      var results = await Promise.all([pInscription, getSaisonCourante(), chargerHoraires().catch(function() { return false; })]);
       _inscription = results[0];
       _inscription.isDemo = (_inscription.mail === DEMO_EMAIL);
       saisonCourante = results[1];
     } catch (e) {
       container.innerHTML = '<div class="usager-error" style="margin:20px">Impossible de charger votre profil : ' + (e.message || e) + '<br>Veuillez vous reconnecter.</div>';
       return;
+    }
+
+    // Horaires du jour selon la grille horaire (texte en dur gardé si rien n'est chargé)
+    var horEl = document.getElementById('usager-sidebar-horaires');
+    if (horEl && SLOTS.length) {
+      var hFmt = function(t) { return t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h'); };
+      horEl.textContent = hFmt(SLOTS[0].start) + ' – ' + hFmt(SLOTS[SLOTS.length - 1].end) + ' · ' + SLOTS.length + ' créneau' + (SLOTS.length > 1 ? 'x' : '');
     }
 
     // Amélioration progressive : le texte en dur dans le HTML reste affiché

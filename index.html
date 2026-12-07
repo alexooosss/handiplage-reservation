@@ -44,7 +44,7 @@
       </button>
       <button type="button" id="btn-evts-tab" class="planning-tab-btn">Événements</button>
       <button type="button" id="btn-stats-tab" class="planning-tab-btn">Stats</button>
-      <button type="button" id="btn-plans-tab" class="planning-tab-btn" hidden>Plans</button>
+      <button type="button" id="btn-plans-tab" class="planning-tab-btn" hidden>Plans et horaires</button>
     </nav>
     <div class="header-actions">
       <!-- Retour à l'écran de choix Réservations / Planning des équipes -->
@@ -138,6 +138,8 @@
   <script src="js/capacites-ui.js"></script>
   <script src="js/supabase-plans.js"></script>
   <script src="js/plans.js"></script>
+  <script src="js/supabase-horaires.js"></script>
+  <script src="js/horaires.js"></script>
   <script src="js/plan-editeur.js"></script>
   <script src="js/map.js"></script>
   <script src="js/panel.js"></script>
@@ -189,7 +191,8 @@
         // Sans accès au Planning : pas de « Changer d'espace »
         if (!accesPlanning(session)) { var lc = document.getElementById('lien-choix'); if (lc) lc.hidden = true; }
         var mapEl = document.getElementById('beach-map');
-        await chargerPlanDuJour();   // plan en service aujourd'hui (sinon plan de secours)
+        // Plan en service aujourd'hui (sinon plan de secours) et grilles horaires (sinon créneaux d'été)
+        await Promise.all([chargerPlanDuJour(), chargerHoraires()]);
         renderMapStatic(mapEl);
         App.init();
         // Raccourci depuis l'écran de choix (choix.html) : index.html#inscription ouvre directement l'onglet

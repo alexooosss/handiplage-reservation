@@ -147,15 +147,14 @@ async function requestRenewal() {
 }
 
 async function getAvailableDays(fromISO, toISO, inscriptionId) {
-  var crRes  = await supabaseClient.from('creneaux').select('id, label, heure_debut, heure_fin, capacite_resa').order('id');
+  // Créneaux de chaque jour : ceux de sa grille horaire (js/slots.js)
+  if (!horairesCharges().charge) await chargerHoraires();
   var resaRes = await supabaseClient.from('reservations')
     .select('id, date, creneau_id, inscription_id, statut, resa_type, type')
     .gte('date', fromISO).lte('date', toISO).not('statut', 'in', '(annule,suspendu)');
 
-  if (crRes.error)   throw crRes.error;
   if (resaRes.error) throw resaRes.error;
 
-  var creneaux = crRes.data || [];
   var resas    = resaRes.data || [];
   // Compte démo : ses réservations simulées s'ajoutent aux vraies (places, « Réservé », limite du jour)
   if (_estDemo(inscriptionId)) {
@@ -195,7 +194,8 @@ async function getAvailableDays(fromISO, toISO, inscriptionId) {
   var to   = new Date(toISO   + 'T00:00:00');
   for (var d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
     var dateISO = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    days[dateISO] = creneaux.map(function(c) {
+    days[dateISO] = slotsDuJour(dateISO).map(function(s) {
+      var c = { id: s.id, label: s.label, heure_debut: s.start + ':00', heure_fin: s.end + ':00', capacite_resa: s.usagers };
       var key            = dateISO + '_' + c.id;
       var count          = counts[key] || 0;
       var booked         = !!userBooked[key];

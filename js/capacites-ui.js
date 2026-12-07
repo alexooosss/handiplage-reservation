@@ -15,17 +15,20 @@ function ouvrirReglageCapacite(opts) {
   if (!peutReglerPlaces()) return;
   const old = document.getElementById('cap-dlg');
   if (old) old.remove();
-  const slot  = opts.creneauId ? SLOTS.find(s => s.id === opts.creneauId) : null;
+  const slot  = opts.creneauId ? getSlotById(opts.creneauId) : null;
+  // Places « normales » selon la grille horaire du jour (créneau choisi, sinon le premier de la journée)
+  const premier = slotsDuJour(opts.date)[0];
+  const normale = capaciteDe({}, opts.date, slot ? slot.id : (premier ? premier.id : 1)).normale;
   const jour  = new Date(opts.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const dep   = opts.depart || { totale: CAPA_DEFAUT.totale, groupes: CAPA_DEFAUT.groupes, groupeId: null };
+  const dep   = opts.depart || { totale: normale.totale, groupes: normale.groupes, groupeId: null };
   // On règle directement les places usagers et les places groupes ; la capacité totale en découle
   let usagers = Math.max(0, dep.totale - dep.groupes), groupes = dep.groupes, portee = opts.portee || (slot ? 'creneau' : 'journee');
   const groupesListe = (typeof getCachedGroupes === 'function') ? getCachedGroupes() : [];
 
   const portees = [
     slot ? { id: 'creneau', label: 'Ce créneau' } : null,
-    { id: 'matin', label: 'Le matin (8h30 → 12h15)' },
-    { id: 'apresmidi', label: 'L\'après-midi (12h30 → 18h15)' },
+    { id: 'matin', label: 'Le matin (' + libelleDemiJournee(opts.date, 'matin').split(' (')[0] + ')' },
+    { id: 'apresmidi', label: 'L\'après-midi (' + libelleDemiJournee(opts.date, 'apresmidi').split(' (')[0] + ')' },
     { id: 'journee', label: 'La journée' },
     { id: 'periode', label: 'Jusqu\'au…' },
   ].filter(Boolean);
@@ -39,12 +42,12 @@ function ouvrirReglageCapacite(opts) {
     +   '<button type="button" class="cap-x" id="cap-x" aria-label="Fermer">✕</button></div>'
     + '<div class="cap-bd">'
     +   '<div class="cap-bloc cap-bloc-us">'
-    +     '<div class="cap-st"><span>Places usagers<small>réservations en ligne · normalement ' + (CAPA_DEFAUT.totale - CAPA_DEFAUT.groupes) + '</small></span>'
+    +     '<div class="cap-st"><span>Places usagers<small>réservations en ligne · normalement ' + normale.usagers + '</small></span>'
     +       '<div class="cap-stp"><button type="button" data-k="usagers" data-d="-1" aria-label="Retirer une place usager">−</button><output id="cap-us"></output><button type="button" class="p" data-k="usagers" data-d="1" aria-label="Ajouter une place usager">+</button></div></div>'
     +     '<p class="cap-hint" id="cap-hint-us"></p>'
     +   '</div>'
     +   '<div class="cap-bloc cap-bloc-gp">'
-    +     '<div class="cap-st"><span>Places groupes<small>normalement ' + CAPA_DEFAUT.groupes + '</small></span>'
+    +     '<div class="cap-st"><span>Places groupes<small>normalement ' + normale.groupes + '</small></span>'
     +       '<div class="cap-stp"><button type="button" data-k="groupes" data-d="-1" aria-label="Retirer une place groupe">−</button><output id="cap-gp"></output><button type="button" class="p" data-k="groupes" data-d="1" aria-label="Ajouter une place groupe">+</button></div></div>'
     +     '<div class="cap-st cap-st-grp"><label for="cap-grp">Pour quel groupe ?</label>'
     +       '<select id="cap-grp"><option value="">Tous les groupes</option>'
@@ -74,8 +77,8 @@ function ouvrirReglageCapacite(opts) {
     const ecart = (n, base, zero) => n === 0 ? zero
       : n > base ? '+' + (n - base) + ' par rapport à la normale'
       : n < base ? (base - n) + ' de moins que la normale' : 'Comme d\'habitude';
-    el('cap-hint-us').textContent = ecart(usagers, CAPA_DEFAUT.totale - CAPA_DEFAUT.groupes, 'Aucune réservation en ligne possible : fermé aux usagers');
-    el('cap-hint-gp').textContent = ecart(groupes, CAPA_DEFAUT.groupes, 'Aucune place pour les groupes');
+    el('cap-hint-us').textContent = ecart(usagers, normale.usagers, 'Aucune réservation en ligne possible : fermé aux usagers');
+    el('cap-hint-gp').textContent = ecart(groupes, normale.groupes, 'Aucune place pour les groupes');
     portee = (dlg.querySelector('input[name="cap-portee"]:checked') || {}).value || portee;
     el('cap-per').hidden = portee !== 'periode';
   }
@@ -90,11 +93,11 @@ function ouvrirReglageCapacite(opts) {
 
   // Dates × créneaux concernés selon la portée choisie
   function cible() {
+    // Créneaux de chaque date selon sa grille horaire
     let dates = [opts.date], slots;
     if (portee === 'creneau') slots = [opts.creneauId];
-    else if (portee === 'matin') slots = DEMI_JOURNEES.matin;
-    else if (portee === 'apresmidi') slots = DEMI_JOURNEES.apresmidi;
-    else slots = SLOTS.map(s => s.id);
+    else if (portee === 'matin' || portee === 'apresmidi') slots = d => demiJournee(d, portee).map(s => s.id);
+    else slots = d => slotsDuJour(d).map(s => s.id);
     if (portee === 'periode') {
       const fin = el('cap-fin').value;
       if (!fin || fin < opts.date) throw new Error('Choisissez une date de fin valide.');
@@ -141,8 +144,8 @@ function ouvrirMenuJournee(ancre, dateISO, index, onDone) {
   m.setAttribute('role', 'menu');
   m.innerHTML = '<p class="cap-menu-t">' + _escCap(jour.charAt(0).toUpperCase() + jour.slice(1)) + '</p>'
     + '<button type="button" role="menuitem" data-a="journee">Régler les places de la journée…</button>'
-    + '<button type="button" role="menuitem" data-a="matin">Réserver le matin à un groupe…<small>8h30 → 12h15 (2 créneaux)</small></button>'
-    + '<button type="button" role="menuitem" data-a="apresmidi">Réserver l\'après-midi à un groupe…<small>12h30 → 18h15 (3 créneaux)</small></button>'
+    + '<button type="button" role="menuitem" data-a="matin">Réserver le matin à un groupe…<small>' + _escCap(libelleDemiJournee(dateISO, 'matin')) + '</small></button>'
+    + '<button type="button" role="menuitem" data-a="apresmidi">Réserver l\'après-midi à un groupe…<small>' + _escCap(libelleDemiJournee(dateISO, 'apresmidi')) + '</small></button>'
     + '<button type="button" role="menuitem" data-a="fermer">Fermer la journée aux réservations en ligne</button>'
     + '<hr>'
     + '<button type="button" role="menuitem" data-a="periode">Appliquer à une période…</button>'
@@ -157,19 +160,21 @@ function ouvrirMenuJournee(ancre, dateISO, index, onDone) {
   const echap  = e => { if (e.key === 'Escape') { fermer(); ancre.focus(); } };
   setTimeout(() => { document.addEventListener('mousedown', dehors); document.addEventListener('keydown', echap); }, 0);
 
-  const depart = capaciteDe(index, dateISO, 1);
+  const jourSlots = slotsDuJour(dateISO);
+  const depart = capaciteDe(index, dateISO, jourSlots.length ? jourSlots[0].id : 1);
   m.querySelectorAll('button').forEach(b => b.addEventListener('click', async () => {
     const a = b.dataset.a;
     fermer();
     if (a === 'fermer') {
       if (!confirm('Fermer toute la journée aux réservations en ligne ?\n\nLes réservations déjà faites sont gardées. Les groupes et le staff peuvent toujours réserver.')) return;
-      try { await enregistrerCapacites([dateISO], SLOTS.map(s => s.id), CAPA_DEFAUT.groupes, CAPA_DEFAUT.groupes, null); if (onDone) onDone(); }
+      // 0 usager ; chaque créneau garde ses places groupes de la grille
+      try { for (const s of jourSlots) await enregistrerCapacites([dateISO], [s.id], s.groupes, s.groupes, null); if (onDone) onDone(); }
       catch (e) { alert('Enregistrement impossible : ' + (e.message || e)); }
       return;
     }
     if (a === 'normal') {
       if (!confirm('Revenir à la capacité normale sur toute la journée ?')) return;
-      try { await retablirCapacites([dateISO], SLOTS.map(s => s.id)); if (onDone) onDone(); }
+      try { await retablirCapacites([dateISO], jourSlots.map(s => s.id)); if (onDone) onDone(); }
       catch (e) { alert('Enregistrement impossible : ' + (e.message || e)); }
       return;
     }

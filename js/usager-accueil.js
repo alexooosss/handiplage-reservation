@@ -36,7 +36,8 @@ async function renderAccueil(container, inscription, showView) {
       return true;
     }).sort(function(a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-      return (a.creneauId || 0) - (b.creneauId || 0);
+      var ha = getSlotById(a.creneauId), hb = getSlotById(b.creneauId);
+      return String(ha ? ha.start : '').localeCompare(String(hb ? hb.start : ''));
     });
     var next    = upcoming[0] || null;
 

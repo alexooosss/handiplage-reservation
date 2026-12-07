@@ -454,8 +454,7 @@ const App = (() => {
           + '<button type="button" class="empty-btn" id="empty-rouvrir">Rouvrir la plage →</button>';
         document.getElementById('empty-rouvrir').addEventListener('click', () => showView('mc'));
       } else {
-        const idx = SLOTS.findIndex(s => slot && s.id === slot.id);
-        const suivant = idx >= 0 ? SLOTS[idx + 1] : null;
+        const suivant = slot ? slotSuivant(slot.id) : null;
         vide.innerHTML = '<p class="empty-titre">Aucune réservation pour ce créneau</p>'
           + (suivant
               ? '<button type="button" class="empty-btn" id="empty-suivant">Créneau suivant · ' + String(suivant.start).replace(':', 'h') + ' →</button>'
@@ -475,13 +474,13 @@ const App = (() => {
       getReservationList(_date, _selectedSlotId),
       typeof getFermetures === 'function' ? getFermetures(_date, _date).catch(() => []) : Promise.resolve([]),
       // Créneau suivant : sert à repérer les personnes qui restent 2 créneaux (temps restant juste)
-      getSlotById(_selectedSlotId + 1) ? getReservations(_date, _selectedSlotId + 1).catch(() => ({})) : Promise.resolve({}),
+      _idSuivant() ? getReservations(_date, _idSuivant()).catch(() => ({})) : Promise.resolve({}),
     ]);
     Object.keys(reservations).forEach(spotId => {
       const r = reservations[spotId], n = suivantes[spotId];
       if (r && n && String(n.nom || '').toUpperCase() === String(r.nom || '').toUpperCase()
           && String(n.prenom || '').toUpperCase() === String(r.prenom || '').toUpperCase()) {
-        r._finSlotId = _selectedSlotId + 1;
+        r._finSlotId = _idSuivant();
       }
     });
     // Plage fermée sur ce créneau : bandeau au-dessus du plan
@@ -621,8 +620,7 @@ const App = (() => {
     const minutesSince = (typeof minutesSinceSlotStart === 'function')
       ? minutesSinceSlotStart(_selectedSlotId) : 0;
     const isLate   = minutesSince > 45;
-    const nextSlot = (isLate && !isLastSlot(_selectedSlotId))
-      ? getSlotById(_selectedSlotId + 1) : null;
+    const nextSlot = isLate ? slotSuivant(_selectedSlotId) : null;
     openWalkinEntryModal(async data => {
       await addWalkinToList(_date, _selectedSlotId, data);
       await refresh();
@@ -656,7 +654,8 @@ const App = (() => {
   async function _registerOverflow(spotId, checkinData) {
     const endTime = checkinData.checkinTime + checkinData.durationMs;
     await Promise.all(SLOTS.map(async slot => {
-      if (slot.id <= _selectedSlotId) return;
+      const courant = getSlotById(_selectedSlotId);
+      if (!courant || slot.start <= courant.start) return;
       const [h, m] = slot.start.split(':').map(Number);
       const slotStart = new Date();
       slotStart.setHours(h, m, 0, 0);
@@ -705,7 +704,7 @@ const App = (() => {
     const isDouble = waitingResa.type === 'walkin'
       ? (waitingResa.nbCreneaux > 1)
       : await _detectDoubleSlot(waitingResa.nom, waitingResa.prenom);
-    const maxSlotId    = isDouble ? _selectedSlotId + 1 : _selectedSlotId;
+    const maxSlotId    = isDouble ? (_idSuivant() || _selectedSlotId) : _selectedSlotId;
     const baseDuration = isDouble ? DURATION_MS_DOUBLE : DURATION_MS;
     const durationMs   = Math.max(0, Math.min(baseDuration, _slotEndTimestamp(maxSlotId) - Date.now()));
 
@@ -713,7 +712,7 @@ const App = (() => {
     await assignSpotFromWaiting(waitingResaId, spotId);
 
     if (isDouble) {
-      const nextList  = await getReservationList(_date, _selectedSlotId + 1);
+      const nextList  = _idSuivant() ? await getReservationList(_date, _idSuivant()) : [];
       const nextEntry = nextList.find(r =>
         r.nom.toUpperCase()    === waitingResa.nom.toUpperCase() &&
         r.prenom.toUpperCase() === waitingResa.prenom.toUpperCase()
@@ -764,17 +763,25 @@ const App = (() => {
 
   // Retourne true si la même personne (NOM+Prénom) est dans la liste du créneau suivant
   async function _detectDoubleSlot(nom, prenom) {
-    if (_selectedSlotId >= 5) return false;
-    const nextList = await getReservationList(_date, _selectedSlotId + 1);
+    if (!_idSuivant()) return false;
+    const nextList = await getReservationList(_date, _idSuivant());
     return nextList.some(r =>
       r.nom.toUpperCase()    === nom.toUpperCase() &&
       r.prenom.toUpperCase() === prenom.toUpperCase()
     );
   }
 
+  // Créneau qui suit celui affiché dans la grille du jour (null pour le dernier)
+  function _idSuivant() {
+    const s = slotSuivant(_selectedSlotId);
+    return s ? s.id : null;
+  }
+
   // État des créneaux du jour (sert à détecter un changement de phase)
   function _computePhaseKey() {
     const now = new Date();
+    // Passage à minuit : la grille du nouveau jour remplace celle de la veille
+    if (horairesCharges().iso !== getTodayISO()) appliquerGrille(getTodayISO());
     return getTodayISO() + '|' + SLOTS.map(s => getSlotStatus(s, now)).join(',');
   }
 

@@ -1257,8 +1257,10 @@ function _loadHistory(inscriptionId) {
     }
     var statutLabel = { attente: 'Réservation', present: 'Présent·e', parti: 'Présent·e', absent: 'Absent·e', annule: 'Annulé', suspendu: 'Suspendue (plage fermée)' };
     var slotLabel = {};
-    if (typeof SLOTS !== 'undefined') {
-      SLOTS.forEach(function(s) { slotLabel[s.id] = s.label; });
+    // Tout le catalogue des créneaux : une ancienne réservation garde ses horaires
+    if (typeof horairesCharges === 'function') {
+      var cat = horairesCharges().creneaux;
+      Object.keys(cat).forEach(function(k) { slotLabel[k] = cat[k].label; });
     }
     function _histRow(r) {
       var d = new Date(r.date + 'T00:00:00');

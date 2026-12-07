@@ -43,7 +43,7 @@ function _gpDateCourt(iso) {
   return new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 function _gpSlotLabel(id) {
-  var s = typeof SLOTS !== 'undefined' ? SLOTS.find(function(x) { return x.id == id; }) : null;
+  var s = typeof getSlotById === 'function' ? getSlotById(id) : null;
   return s ? s.label : String(id);
 }
 function _gpInitiales(nom) {

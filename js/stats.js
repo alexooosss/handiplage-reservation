@@ -6,13 +6,8 @@ var StatsView = (function () {
   var _subview = 'stats';   // 'stats' | 'map'
   var _last    = null;      // dernières données affichées (pour l'export)
 
-  var CRENEAUX = [
-    { id: 1, label: '8h30–10h15' },
-    { id: 2, label: '10h30–12h15' },
-    { id: 3, label: '12h30–14h15' },
-    { id: 4, label: '14h30–16h15' },
-    { id: 5, label: '16h30–18h15' },
-  ];
+  // Créneaux de la période (grilles horaires : ceux qui ont des réservations, sinon ceux d'aujourd'hui)
+  var CRENEAUX = [];
   // Couleurs des créneaux : les mêmes que dans le Planning et la Main courante
   var SLOT_C = (typeof SLOT_COLORS !== 'undefined') ? SLOT_COLORS : ['#1565c0', '#2e7d32', '#e65100', '#6a1b9a', '#f9a825'];
   var BLUE  = '#05559b';
@@ -274,6 +269,12 @@ var StatsView = (function () {
   }
   function _creneauSeries(resas) {
     var counts = {};
+    var ids = {};
+    _usagerResas(resas).forEach(function (r) { if (r.creneau_id) ids[r.creneau_id] = true; });
+    if (!Object.keys(ids).length) SLOTS.forEach(function (s) { ids[s.id] = true; });
+    CRENEAUX = Object.keys(ids).map(function (k) { return getSlotById(Number(k)); }).filter(Boolean)
+      .sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; })
+      .map(function (s) { return { id: s.id, label: s.label.replace(/ – /, '–') }; });
     CRENEAUX.forEach(function (c) { counts[c.id] = 0; });
     _usagerResas(resas).forEach(function (r) { if (r.statut !== 'annule' && r.statut !== 'suspendu' && counts[r.creneau_id] !== undefined) counts[r.creneau_id]++; });
     return CRENEAUX.map(function (c) { return counts[c.id]; });
@@ -414,7 +415,7 @@ var StatsView = (function () {
       +   bloc('Réservations par créneau', L.b.total
             ? CRENEAUX.map(function (c, i) {
                 var v = L.creneaux[i], max = Math.max.apply(null, L.creneaux.concat([1]));
-                return '<div class="hb"><span>' + c.label + '</span><s><i style="width:' + (v / max * 100) + '%;background:' + SLOT_C[i] + '"></i></s><b>' + v + '</b></div>';
+                return '<div class="hb"><span>' + c.label + '</span><s><i style="width:' + (v / max * 100) + '%;background:' + SLOT_C[i % SLOT_C.length] + '"></i></s><b>' + v + '</b></div>';
               }).join('')
             : vide('Aucune réservation.'))
       + '</div>'
@@ -545,7 +546,7 @@ var StatsView = (function () {
       _destroyCharts();
       if (b.total) {
         _bar('st-daily', daily.labels, daily.data, BLUE, 'réservation', daily.labels.length > 40 ? 10 : 16);
-        _bar('st-creneau', CRENEAUX.map(function (c, i) { return c.label + ' (' + creneaux[i] + ')'; }), creneaux, SLOT_C, 'réservation');
+        _bar('st-creneau', CRENEAUX.map(function (c, i) { return c.label + ' (' + creneaux[i] + ')'; }), creneaux, CRENEAUX.map(function (c, i) { return SLOT_C[i % SLOT_C.length]; }), 'réservation');
       }
       if (weeks.some(function (w) { return w.count; })) {
         _bar('st-season', weeks.map(function (w) { return w.label; }), weeks.map(function (w) { return w.count; }), BLUE, 'réservation', 18);

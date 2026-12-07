@@ -2,6 +2,19 @@
 
 const SLOT_COLORS = ['#1565c0', '#2e7d32', '#e65100', '#6a1b9a', '#f9a825'];
 
+// Couleur d'un créneau : sa place dans la journée (1er bleu, 2e vert…)
+function couleurCreneau(id, iso) {
+  const i = slotsDuJour(iso).findIndex(s => s.id === Number(id));
+  return SLOT_COLORS[(i < 0 ? 0 : i) % SLOT_COLORS.length];
+}
+
+// Lignes de la semaine : tous les créneaux de ses jours (deux grilles possibles), dans l'ordre de la journée
+function _slotsSemaine(isos) {
+  const vus = {}, out = [];
+  isos.forEach(iso => slotsDuJour(iso).forEach(s => { if (!vus[s.id]) { vus[s.id] = true; out.push(s); } }));
+  return out.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+}
+
 // Returns Monday of the current week + offset weeks, as Date
 function _weekStart(offset) {
   const today = new Date();
@@ -155,7 +168,7 @@ async function renderPlanning(container, weekOffset, onCellClick) {
   days.forEach(d => {
     const iso     = _isoDate(d);
     const isToday = iso === todayISO;
-    const jourModifie = SLOTS.some(s => capaIndex[iso + '_' + s.id]);
+    const jourModifie = slotsDuJour(iso).some(s => capaIndex[iso + '_' + s.id]);
     gridHtml += '<button type="button" class="planning-grid-header pgh-btn' + (isToday ? ' today' : '') + (jourModifie ? ' pgh-modif' : '') + '"'
       + ' data-date="' + iso + '"'
       // Réglage des places : responsable administratif uniquement (sinon l'en-tête n'ouvre rien)
@@ -178,15 +191,19 @@ async function renderPlanning(container, weekOffset, onCellClick) {
   const nowTag       = runningSlot ? 'En cours' : 'À suivre';
 
   // Slot rows
-  SLOTS.forEach((slot, slotIdx) => {
+  const lignes = _slotsSemaine(days.map(_isoDate));
+  lignes.forEach((slot, slotIdx) => {
     const slotEndParts = slot.end.split(':').map(Number);
-    const color = SLOT_COLORS[slotIdx] || '#1565c0';
+    // Couleur : place du créneau dans sa journée (la même que sur la Plage et dans la fenêtre du créneau)
+    const isoAvec = days.map(_isoDate).find(iso => slotsDuJour(iso).some(s => s.id === slot.id));
+    const color = couleurCreneau(slot.id, isoAvec) || '#1565c0';
+    const jaune = color === '#f9a825';
     const isNowRow = !!activeSlot && activeSlot.id === slot.id;
 
     // Slot label — coloré par créneau ; plein + « En cours » pour le créneau actuel
     if (isNowRow) {
-      const txt = slotIdx === 4 ? '#0f1b2e' : '#ffffff'; // jaune → texte foncé pour le contraste
-      gridHtml += `<div class="planning-slot-label now-row${runningSlot ? '' : ' is-next'}${slotIdx === 4 ? ' is-jaune' : ''}"${runningSlot ? ' aria-current="time"' : ''} style="--slot-c:${color};background:${color};color:${txt}">`
+      const txt = jaune ? '#0f1b2e' : '#ffffff'; // jaune → texte foncé pour le contraste
+      gridHtml += `<div class="planning-slot-label now-row${runningSlot ? '' : ' is-next'}${jaune ? ' is-jaune' : ''}"${runningSlot ? ' aria-current="time"' : ''} style="--slot-c:${color};background:${color};color:${txt}">`
                +   `<span class="psl-now-tag">${nowTag}</span><span>${slot.label}</span></div>`;
     } else {
       gridHtml += `<div class="planning-slot-label" style="border-left:3px solid ${color};background:${color}18;color:${color}">${slot.label}</div>`;
@@ -196,6 +213,11 @@ async function renderPlanning(container, weekOffset, onCellClick) {
     days.forEach(d => {
       const iso     = _isoDate(d);
       const isToday = iso === todayISO;
+      // Ce créneau n'existe pas ce jour-là (autre grille horaire) : case vide
+      if (!slotsDuJour(iso).some(s => s.id === slot.id)) {
+        gridHtml += '<div class="planning-cell hors-grille' + (isToday ? ' today-col' : '') + '" title="Pas de créneau ' + slot.label + ' ce jour-là"><span class="sr-only">Pas de créneau</span></div>';
+        return;
+      }
       const isPast  = d < now || (isToday && (() => {
         const nowMinutes = new Date().getHours() * 60 + new Date().getMinutes();
         return nowMinutes >= slotEndParts[0] * 60 + slotEndParts[1];
@@ -230,7 +252,7 @@ async function renderPlanning(container, weekOffset, onCellClick) {
         if (cntN > capN && capN > 0)              capTag = '<span class="capa-tag capa-over">Limite dépassée</span>';
         else if (capN === 0)                     capTag = '<span class="capa-tag capa-off">Fermé en ligne</span>';
         else if (grp)                            capTag = '<span class="capa-tag capa-grp" title="Places groupes réservées pour ' + String(grp.nom).replace(/"/g, '&quot;') + '">' + String(grp.nom).replace(/</g, '&lt;') + '</span>';
-        else if (capN > CAPA_DEFAUT.totale - CAPA_DEFAUT.groupes) capTag = '<span class="capa-tag capa-plus">+ ouvert</span>';
+        else if (capN > (cap.normale ? cap.normale.usagers : 25)) capTag = '<span class="capa-tag capa-plus">+ ouvert</span>';
         else                                     capTag = '<span class="capa-tag capa-lim">Limité</span>';
         classes += ' capa-modif';
       }
@@ -304,7 +326,7 @@ async function renderPlanning(container, weekOffset, onCellClick) {
     cell.addEventListener('click', () => {
       const dateISO = cell.dataset.date;
       const slotId  = parseInt(cell.dataset.slotId);
-      const slot    = SLOTS.find(s => s.id === slotId);
+      const slot    = getSlotById(slotId);
       if (slot && onCellClick) onCellClick(dateISO, slot);
     });
   });
@@ -359,8 +381,7 @@ async function exportSlotPDF(dateISO, slot, capa) {
     if (r._spot || r.status === 'present' || r.status === 'walkin') return r._spot ? '<span class="st vert">Arrivé·e</span>' : '<span class="st orange">À placer</span>';
     return '<span class="st bleu">Attendu·e</span>';
   };
-  const idxSlot = SLOTS.findIndex(s => s.id === slot.id);
-  const couleur = (typeof SLOT_COLORS !== 'undefined' && SLOT_COLORS[idxSlot]) || '#05559b';
+  const couleur = couleurCreneau(slot.id, dateISO) || '#05559b';
   const nbAcc = reservations.concat(walkins).reduce((s, r) => s + (Number(r.accompagnants) || 0), 0);
 
   const ligne = (r, i) => '<tr>'

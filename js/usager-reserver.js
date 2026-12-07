@@ -292,7 +292,9 @@ function _renderSlots(slots, dateISO) {
   }
   return slots.map(function(s) {
     var cls    = s.userBooked ? 'booked' : (s.dayLimit || !s.available) ? 'full' : '';
-    var color  = _SLOT_COLORS[(s.creneauId - 1) % _SLOT_COLORS.length];
+    // Couleur : place du créneau dans la journée (grille horaire), comme au Planning
+    var pos    = Math.max(0, slotsDuJour(dateISO).findIndex(function(x) { return x.id === s.creneauId; })) % _SLOT_COLORS.length;
+    var color  = _SLOT_COLORS[pos];
     var resaAttr = s.resaId ? ' data-resa-id="' + s.resaId + '"' : '';
     // Créneau réservable ou déjà réservé (cliquable pour le gérer) = vrai bouton ;
     // créneau complet ou fermé = simple texte, lu mais pas activable.

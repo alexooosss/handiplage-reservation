@@ -285,7 +285,7 @@ async function renderPlanningTel(container, onCellClick, anim) {
           + '<button type="button" class="tel-pour-x" id="tel-pour-x" aria-label="Annuler">✕</button></div>'
         : '');
 
-  SLOTS.forEach(function(slot, idx) {
+  slotsDuJour(_telJour).forEach(function(slot, idx) {
     var c = (counts[_telJour] && counts[_telJour][slot.id]) || {};
     var cntN = (c.waiting_normal || 0) + (c.arrived_reserved || 0);
     var cntG = (c.waiting_groupe || 0) + (c.arrived_groupe || 0);
@@ -331,7 +331,7 @@ async function renderPlanningTel(container, onCellClick, anim) {
   });
   var pourX = container.querySelector('#tel-pour-x');
   if (pourX) pourX.addEventListener('click', function() { window._hpUsagerPreselect = null; renderPlanningTel(container, onCellClick).catch(console.error); });
-  var slotDe = function(id) { return SLOTS.find(function(s) { return String(s.id) === String(id); }); };
+  var slotDe = function(id) { return getSlotById(id); };
   container.querySelectorAll('.tel-cr').forEach(function(card) {
     var ouvrir = function() { onCellClick(_telJour, slotDe(card.dataset.slot)); };
     card.addEventListener('click', ouvrir);
@@ -424,10 +424,10 @@ async function telProfil(container, id) {
   var venues = saisonRows.filter(function(x) { return x.statut === 'present' || x.statut === 'parti'; });
   var absences = saisonRows.filter(function(x) { return x.statut === 'absent'; });
   var aVenir = rows.filter(function(x) { return x.date >= aujourdhui && x.statut === 'attente'; })
-    .sort(function(a, b) { return (a.date + a.creneau_id).localeCompare(b.date + b.creneau_id); });
+    .sort(function(a, b) { var h = function(x) { var s = getSlotById(x.creneau_id); return x.date + (s ? s.start : ''); }; return h(a).localeCompare(h(b)); });
   var passees = rows.filter(function(x) { return x.date < aujourdhui && (x.statut === 'present' || x.statut === 'parti' || x.statut === 'absent'); })
     .sort(function(a, b) { return b.date.localeCompare(a.date); });
-  var slotLabel = function(cid) { var s = SLOTS.find(function(z) { return z.id === cid; }); return s ? s.label : ''; };
+  var slotLabel = function(cid) { var s = getSlotById(cid); return s ? s.label : ''; };
   var dateCourte = function(iso) { var t = new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }); return t.charAt(0).toUpperCase() + t.slice(1); };
 
   var initiales = ((insc.prenom || '').charAt(0) + (insc.nom || '').charAt(0)).toUpperCase();

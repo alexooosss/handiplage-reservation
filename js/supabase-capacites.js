@@ -1,10 +1,28 @@
 // js/supabase-capacites.js
 // Capacités ajustables par créneau (voir supabase/migration-capacites.sql).
-// Sans réglage : 35 places = 25 usagers + 10 groupes. Places usagers = capacité − places groupes.
+// Sans réglage : les places de la grille horaire du jour (par défaut 25 usagers + 10 groupes).
+// Places usagers = capacité − places groupes.
 'use strict';
 
 var CAPA_DEFAUT = { totale: 35, groupes: 10 };
-var DEMI_JOURNEES = { matin: [1, 2], apresmidi: [3, 4, 5] };   // 12h30 rattaché à l'après-midi
+// Places « normales » d'un créneau un jour donné (grille horaire)
+function _capaNormale(dateISO, creneauId) {
+  var p = typeof placesGrille === 'function' ? placesGrille(dateISO, creneauId) : { usagers: CAPA_DEFAUT.totale - CAPA_DEFAUT.groupes, groupes: CAPA_DEFAUT.groupes };
+  return { totale: p.usagers + p.groupes, groupes: p.groupes, usagers: p.usagers };
+}
+
+// Créneaux du matin (début avant midi) ou de l'après-midi d'une date
+function demiJournee(dateISO, quand) {
+  var liste = typeof slotsDuJour === 'function' ? slotsDuJour(dateISO) : SLOTS;
+  return liste.filter(function(s) { return quand === 'matin' ? s.start < '12:00' : s.start >= '12:00'; });
+}
+// « 8h30 → 12h15 (2 créneaux) »
+function libelleDemiJournee(dateISO, quand) {
+  var l = demiJournee(dateISO, quand);
+  if (!l.length) return 'aucun créneau';
+  var h = function(t) { return t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h'); };
+  return h(l[0].start) + ' → ' + h(l[l.length - 1].end) + ' (' + l.length + ' créneau' + (l.length > 1 ? 'x' : '') + ')';
+}
 
 async function getCapacites(fromISO, toISO) {
   var result = await supabaseClient.from('capacites').select('*')
@@ -22,9 +40,11 @@ function indexCapacites(rows) {
 
 function capaciteDe(index, dateISO, creneauId) {
   var r = index && index[dateISO + '_' + creneauId];
-  var totale  = r ? r.capacite_totale : CAPA_DEFAUT.totale;
-  var groupes = r ? r.places_groupes  : CAPA_DEFAUT.groupes;
+  var normale = _capaNormale(dateISO, creneauId);
+  var totale  = r ? r.capacite_totale : normale.totale;
+  var groupes = r ? r.places_groupes  : normale.groupes;
   return {
+    normale: normale,
     totale: totale,
     groupes: groupes,
     usagers: Math.max(0, totale - groupes),
@@ -34,10 +54,11 @@ function capaciteDe(index, dateISO, creneauId) {
 }
 
 // Applique un réglage à plusieurs dates × créneaux
+// (creneauIds : liste, ou fonction date → liste quand les créneaux changent selon la grille)
 async function enregistrerCapacites(dates, creneauIds, totale, groupes, groupeId) {
   var rows = [];
   dates.forEach(function(d) {
-    creneauIds.forEach(function(c) {
+    (typeof creneauIds === 'function' ? creneauIds(d) : creneauIds).forEach(function(c) {
       rows.push({ date: d, creneau_id: c, capacite_totale: totale, places_groupes: groupes,
         groupe_id: groupeId || null, updated_at: new Date().toISOString() });
     });
@@ -49,6 +70,11 @@ async function enregistrerCapacites(dates, creneauIds, totale, groupes, groupeId
 
 // « Revenir à la normale » : supprime les réglages
 async function retablirCapacites(dates, creneauIds) {
+  if (typeof creneauIds === 'function') {
+    var union = {};
+    dates.forEach(function(d) { creneauIds(d).forEach(function(c) { union[c] = true; }); });
+    creneauIds = Object.keys(union).map(Number);
+  }
   if (!dates.length || !creneauIds.length) return;
   var result = await supabaseClient.from('capacites').delete()
     .in('date', dates).in('creneau_id', creneauIds);
@@ -67,6 +93,6 @@ function datesEntre(debutISO, finISO) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { CAPA_DEFAUT, DEMI_JOURNEES, getCapacites, indexCapacites, capaciteDe,
+  module.exports = { CAPA_DEFAUT, demiJournee, libelleDemiJournee, getCapacites, indexCapacites, capaciteDe,
     enregistrerCapacites, retablirCapacites, datesEntre };
 }

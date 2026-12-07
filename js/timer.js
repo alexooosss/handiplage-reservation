@@ -40,8 +40,8 @@ function resaFinSlotId(resa) {
   if (!resa || !resa.slotId) return null;
   if (resa._finSlotId) return resa._finSlotId;
   if (resa.nbCreneaux > 1) {
-    var suivant = (typeof getSlotById === 'function') ? getSlotById(resa.slotId + 1) : null;
-    if (suivant) return resa.slotId + 1;
+    var suivant = (typeof slotSuivant === 'function') ? slotSuivant(resa.slotId) : null;
+    if (suivant) return suivant.id;
   }
   return resa.slotId;
 }

@@ -29,7 +29,7 @@ async function renderPass(container, inscription, showView) {
     var nextReset  = new Date(today.getFullYear(), today.getMonth() + 1, 1);
     var resetLabel = nextReset.toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
 
-    var CRENEAU_LABELS_PASS = { 1: '8h30–10h15', 2: '10h30–12h15', 3: '12h30–14h15', 4: '14h30–16h15', 5: '16h30–18h15' };
+    var CRENEAU_LABELS_PASS = function(id) { var s = getSlotById(id); return s ? s.label.replace(' – ', '–') : ''; };
 
     container.innerHTML = '<button class="usager-back" id="back-pass">← Accueil</button>'
       + '<div class="usager-card">'
@@ -50,7 +50,7 @@ async function renderPass(container, inscription, showView) {
               var dateStr = d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
               return '<div class="usager-info-row">'
                 + '<span class="usager-info-key">' + dateStr + '</span>'
-                + '<span class="usager-info-val">' + (CRENEAU_LABELS_PASS[r.creneauId] || 'Créneau ' + r.creneauId) + '</span>'
+                + '<span class="usager-info-val">' + (CRENEAU_LABELS_PASS(r.creneauId) || 'Créneau ' + r.creneauId) + '</span>'
                 + '</div>';
             }).join('')
       )

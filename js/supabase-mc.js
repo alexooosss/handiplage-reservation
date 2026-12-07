@@ -1,8 +1,13 @@
 'use strict';
 
-function _mcDefault() {
+// Créneaux de la main courante d'une date : ceux de sa grille horaire
+function _mcCreneaux(date) {
+  return date && typeof slotsDuJour === 'function' ? slotsDuJour(date) : SLOTS;
+}
+
+function _mcDefault(date) {
   var slots = {};
-  SLOTS.forEach(function(s) {
+  _mcCreneaux(date).forEach(function(s) {
     slots[s.id] = { resa:0, walkin:0, gpe_pers:0, gpe_acc:0, acc_total:0, tiralos:0, hippocampes:0, audioplage:0, transferts:0, leve_personne:0 };
   });
   return {
@@ -13,8 +18,8 @@ function _mcDefault() {
   };
 }
 
-function _rowsToMcData(rows) {
-  var def = _mcDefault();
+function _rowsToMcData(rows, date) {
+  var def = _mcDefault(date);
   if (!rows || rows.length === 0) return def;
 
   // Prendre staff et notes depuis la première ligne (ou slot 1)
@@ -36,11 +41,11 @@ function _rowsToMcData(rows) {
 async function getMcData(date) {
   var result = await supabaseClient.from('main_courante').select('*').eq('date', date).order('creneau_id', { ascending: true });
   if (result.error) throw result.error;
-  return _rowsToMcData(result.data);
+  return _rowsToMcData(result.data, date);
 }
 
 async function saveMcData(date, data) {
-  var rows = SLOTS.map(function(s) {
+  var rows = _mcCreneaux(date).map(function(s) {
     return {
       date:       date,
       creneau_id: s.id,
@@ -63,7 +68,7 @@ async function getMcRange(startDate, endDate) {
   var parDate = {};
   (result.data || []).forEach(function(r) { (parDate[r.date] = parDate[r.date] || []).push(r); });
   var out = {};
-  Object.keys(parDate).sort().forEach(function(d) { out[d] = _rowsToMcData(parDate[d]); });
+  Object.keys(parDate).sort().forEach(function(d) { out[d] = _rowsToMcData(parDate[d], d); });
   return out;
 }
 

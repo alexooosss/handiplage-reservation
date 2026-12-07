@@ -2407,6 +2407,12 @@ button.mc-cal-d:hover { background: #eaf2fb; }
   box-shadow: 0 0 0 2px var(--accent), 0 3px 10px rgba(var(--accent-rgb), .18);
 }
 .planning-cell.past { opacity: 0.5; }
+/* Pas de ce créneau ce jour-là (la semaine change de grille horaire) */
+.planning-cell.hors-grille {
+  cursor: default; box-shadow: none; border: 1px dashed #d5dbe4; border-top: 1px dashed #d5dbe4;
+  background: repeating-linear-gradient(135deg, transparent 0 8px, rgba(15,27,46,.035) 8px 16px);
+}
+.planning-cell.hors-grille:hover { transform: none; box-shadow: none; }
 /* Créneaux déjà passés aujourd'hui : un peu moins effacés, pour garder la colonne lisible */
 .planning-cell.today-col.past { opacity: 0.7; }
 
@@ -4951,3 +4957,35 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 .evs-cr-bloc { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
 .evs-cr-bloc h4 { margin: 0; font-size: 14.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #lien-choix[hidden] { display: none !important; }
+
+/* ── Plans et horaires : onglets et grilles horaires ── */
+.pl-onglets { display: inline-flex; gap: 4px; background: #eef2f7; border-radius: 12px; padding: 4px; margin: 8px 0 14px; }
+.pl-onglets button { border: 0; background: transparent; font: inherit; font-weight: 700; font-size: 14px; color: #44506a; padding: 8px 16px; border-radius: 9px; cursor: pointer; }
+.pl-onglets button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(15,27,46,.12); }
+.pl-onglets button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hor-now-res { font-weight: 600; color: #44506a; }
+.hor-card .pl-bd h2 { display: flex; align-items: center; }
+.hor-cr { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 4px; }
+.hor-cr li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 6px 10px; background: #f6f8fb; border-radius: 8px; }
+.hor-cr li span { color: #5b6576; font-size: 13px; }
+.hor-t-eq { background: #fff3e0; color: #8a3b00; }
+.hor-dlg { width: min(680px, 96vw); }
+.hor-h3 { font-size: 15px; font-weight: 800; color: var(--navy); margin: 18px 0 8px; }
+.hor-tab { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 14px; }
+.hor-tab th { text-align: left; font-size: 12px; font-weight: 700; color: #5b6576; padding: 4px 6px; }
+.hor-tab td, .hor-tab th[scope="row"] { padding: 4px 6px; }
+.hor-tab th[scope="row"] { font-size: 14px; color: var(--navy); }
+.hor-tab input { font: inherit; padding: 6px 8px; border: 1.5px solid var(--border); border-radius: 8px; max-width: 110px; }
+.hor-tab input[type="number"] { width: 80px; }
+.hor-tab input:disabled { background: #f3f5f8; color: #5b6576; }
+.hor-del { border: 0; background: #fdecea; color: #b42318; border-radius: 8px; width: 32px; height: 32px; cursor: pointer; font-weight: 800; }
+.hor-eq-on { display: flex; gap: 8px; align-items: baseline; font-size: 14px; margin-bottom: 8px; }
+.hor-eq-on small { color: #5b6576; }
+.hor-muted { color: #8a94a6; }
+.hor-plus { color: #8a3b00; font-weight: 700; }
+.hor-moins { color: #1b5e20; font-weight: 700; }
+.hor-verrou { background: #f3e5f5; color: #4a148c; padding: 6px 10px; border-radius: 8px; }
+.hor-conflits { margin: 6px 0; padding-left: 18px; }
+.pl-f.hor-min { flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 10px; font-size: 14px; margin-top: 6px; }
+.pl-f.hor-min[hidden] { display: none; }
+.pl-f.hor-min input { width: 80px; font: inherit; padding: 6px 8px; border: 1.5px solid var(--border); border-radius: 8px; }

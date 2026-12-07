@@ -57,13 +57,34 @@ function _prochainChangement(plans, progs, auj) {
   return null;
 }
 
+// Onglet « Plans et horaires » : deux parties, Plans de la plage et Horaires
+var _plansOnglet = 'plans';
+function _ongletsPlansHtml(actif) {
+  return '<h1 class="pl-h1">Plans et horaires <span class="pl-lock">Responsable</span></h1>'
+    + '<div class="pl-onglets" role="tablist" aria-label="Plans et horaires">'
+    + '<button type="button" role="tab" data-onglet="plans" aria-selected="' + (actif === 'plans') + '"' + (actif === 'plans' ? ' class="on"' : '') + '>Plans de la plage</button>'
+    + '<button type="button" role="tab" data-onglet="horaires" aria-selected="' + (actif === 'horaires') + '"' + (actif === 'horaires' ? ' class="on"' : '') + '>Horaires</button>'
+    + '</div>';
+}
+function _brancherOngletsPlans(container) {
+  container.querySelectorAll('[data-onglet]').forEach(function(b) {
+    b.addEventListener('click', function() {
+      if (b.dataset.onglet === _plansOnglet) return;
+      _plansOnglet = b.dataset.onglet;
+      renderPlansView(container);
+    });
+  });
+}
+
 async function renderPlansView(container) {
-  container.innerHTML = '<div class="pl-wrap"><p class="pl-chargement">Chargement des plans…</p></div>';
+  if (_plansOnglet === 'horaires' && typeof renderHorairesView === 'function') return renderHorairesView(container);
+  container.innerHTML = '<div class="pl-wrap">' + _ongletsPlansHtml('plans') + '<p class="pl-chargement">Chargement des plans…</p></div>';
+  _brancherOngletsPlans(container);
   try {
     var res = await Promise.all([listerPlans(), listerProgrammations()]);
     _plansEtat.plans = res[0]; _plansEtat.progs = res[1];
   } catch (e) {
-    container.innerHTML = '<div class="pl-wrap"><h1 class="pl-h1">Plans de la plage</h1><p class="pl-err">'
+    container.innerHTML = '<div class="pl-wrap">' + _ongletsPlansHtml('plans') + '<p class="pl-err">'
       + (/plans|schema cache|does not exist/i.test(e.message || '') ? 'La base n\'est pas encore prête : le script <b>supabase/migration-plans.sql</b> est à exécuter dans Supabase.' : 'Chargement impossible : ' + _escP(e.message || e))
       + '</p></div>';
     return;
@@ -78,7 +99,7 @@ function _dessinerPlans(container) {
   var progsAVenir = progs.filter(function(g) { return g.date_fin >= auj; });
 
   var h = '<div class="pl-wrap">'
-    + '<h1 class="pl-h1">Plans de la plage <span class="pl-lock">Responsable</span></h1>'
+    + _ongletsPlansHtml('plans')
     + '<p class="pl-sub">Le plan en service est celui de la vue Plage. On ne modifie jamais un plan en service : on travaille sur une copie.</p>'
     + '<div class="pl-now"><span class="pl-dot" aria-hidden="true"></span><p><b>En service aujourd\'hui : ' + _escP(duJour ? duJour.nom : 'plan intégré au site') + '</b><br><small>'
     + (suite ? 'À partir du ' + _dateFr(suite.date, { weekday: 'long', day: 'numeric', month: 'long' }) + ' : « ' + _escP(suite.plan ? suite.plan.nom : 'plan intégré') + ' ».' : 'Aucun changement programmé.')
@@ -143,6 +164,7 @@ function _dessinerPlans(container) {
     + '</section></div>';
 
   container.innerHTML = h;
+  _brancherOngletsPlans(container);
   container.querySelectorAll('[data-a]').forEach(function(b) {
     b.addEventListener('click', function() { _actionPlan(container, b.dataset.a, b.dataset.id); });
   });

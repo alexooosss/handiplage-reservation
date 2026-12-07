@@ -54,17 +54,17 @@ function _lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
 // Heure de début de l'après-midi : premier créneau qui commence à partir de 12h
 function _mcApremStart() {
-  const s = SLOTS.find(sl => timeToMinutes(sl.start) >= 12 * 60);
+  const s = _mcSlots.find(sl => timeToMinutes(sl.start) >= 12 * 60);
   return s ? timeToMinutes(s.start) : 12 * 60 + 30;
 }
 
 // Créneau proposé par défaut dans la zone matériel
 function _mcDefaultSlot(isToday) {
-  if (!isToday) return SLOTS[0].id;
+  if (!isToday) return _mcSlots[0].id;
   const now = new Date();
-  const run  = SLOTS.find(s => getSlotStatus(s, now) === 'active');
-  const next = SLOTS.find(s => getSlotStatus(s, now) === 'upcoming');
-  return (run || next || SLOTS[SLOTS.length - 1]).id;
+  const run  = _mcSlots.find(s => getSlotStatus(s, now) === 'active');
+  const next = _mcSlots.find(s => getSlotStatus(s, now) === 'upcoming');
+  return (run || next || _mcSlots[_mcSlots.length - 1]).id;
 }
 
 function _mcPolicePassages(d) {
@@ -76,15 +76,19 @@ function _mcSyncPolice(d) {
   d.staff.police = _mcPolicePassages(d).length > 0;
 }
 
+// Créneaux de la date affichée (grille horaire du jour)
+let _mcSlots = SLOTS;
+
 async function renderMc(container, date) {
+  _mcSlots = _mcCreneaux(date);
   const todayISO = _mcTodayISO();
   const isToday  = date === todayISO;
   const data     = await getMcData(date);
   _mcCurrentData = data;
 
   // Auto-remplissage resa/walkin (depuis les données réelles du jour)
-  await Promise.all(SLOTS.map(async s => {
-    if (!_mcCurrentData.slots[s.id]) _mcCurrentData.slots[s.id] = _mcDefault().slots[s.id];
+  await Promise.all(_mcSlots.map(async s => {
+    if (!_mcCurrentData.slots[s.id]) _mcCurrentData.slots[s.id] = _mcDefault(date).slots[s.id];
     try {
       const vals = Object.values(await getReservations(date, s.id));
       // Comptages groupes (dédupliqués par nom+prénom)
@@ -230,7 +234,7 @@ async function renderMc(container, date) {
   if (!st.fermee) html += '<section class="mc-card mc-mat" aria-labelledby="mc-mat-title">'
     + '<div class="mc-card-hd mc-card-hd-row"><h2 id="mc-mat-title">Matériel utilisé</h2></div>'
     + '<div class="mc-mat-slots" role="group" aria-label="Créneau">'
-    + SLOTS.map((s, si) => {
+    + _mcSlots.map((s, si) => {
         const status = isToday ? getSlotStatus(s, new Date()) : 'past';
         const tag = isToday && status === 'active' ? '<span class="mc-mat-now">en cours</span>' : '';
         return '<button type="button" class="mc-mat-slot' + (s.id === matSlot ? ' on' : '') + '" data-slot="' + s.id + '" aria-pressed="' + (s.id === matSlot) + '"'
@@ -281,7 +285,7 @@ async function renderMc(container, date) {
   html += '<details class="mc-card mc-recap"' + (isToday ? '' : ' open') + '>'
     + '<summary><span>Récap de la journée</span><span class="mc-recap-hint">tous les créneaux</span></summary>'
     + '<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th class="mc-row-header"></th>';
-  SLOTS.forEach((s, si) => {
+  _mcSlots.forEach((s, si) => {
     const color = (typeof SLOT_COLORS !== 'undefined' && SLOT_COLORS[si]) || '#1565c0';
     // Fond clair teinté + texte de la couleur du créneau (jaune / orange assombris pour rester lisibles)
     const txt = si === 4 ? '#8a5a00' : si === 2 ? '#bf360c' : color;
@@ -292,7 +296,7 @@ async function renderMc(container, date) {
   MC_COLS.forEach(c => {
     let rowTotal = 0;
     html += '<tr' + (c.auto ? ' class="mc-row-auto"' : '') + '><td class="mc-row-label">' + c.label.replace(/\n/g, ' ') + '</td>';
-    SLOTS.forEach(s => {
+    _mcSlots.forEach(s => {
       const v = Number((_mcCurrentData.slots[s.id] || {})[c.key]) || 0;
       rowTotal += v;
       html += '<td translate="no" id="mc-cell-' + s.id + '-' + c.key + '"' + (v === 0 ? ' class="mc-zero"' : '') + '>' + v + '</td>';
@@ -456,7 +460,7 @@ async function renderMc(container, date) {
           const d = _mcCurrentData;
           if (!d) return;
           const slotId = _mcMatSlot[date];
-          if (!d.slots[slotId]) d.slots[slotId] = _mcDefault().slots[slotId];
+          if (!d.slots[slotId]) d.slots[slotId] = _mcDefault(date).slots[slotId];
           const v = Math.max(0, (Number(d.slots[slotId][key]) || 0) + parseInt(btn.dataset.delta));
           d.slots[slotId][key] = v;
           out.textContent = v;
@@ -466,7 +470,7 @@ async function renderMc(container, date) {
           const cell = document.getElementById('mc-cell-' + slotId + '-' + key);
           if (cell) { cell.textContent = v; cell.classList.toggle('mc-zero', v === 0); }
           const totEl = document.getElementById('mc-tot-' + key);
-          if (totEl) totEl.textContent = SLOTS.reduce((t, s) => t + (Number((d.slots[s.id] || {})[key]) || 0), 0);
+          if (totEl) totEl.textContent = _mcSlots.reduce((t, s) => t + (Number((d.slots[s.id] || {})[key]) || 0), 0);
           await _mcSave(date, d);
         } catch (e) {
           console.error('MC save error:', e);
@@ -706,12 +710,13 @@ function _mcPageHtml(date, mc) {
   const police = notes.filter(n => n.type === 'police');
   const tag = { police: 'Police', fermeture: 'Fermeture', reouverture: 'Réouverture' };
 
+  const creneaux = _mcCreneaux(date);
   let tableau = '<table class="recap"><thead><tr><th></th>'
-    + SLOTS.map(s => '<th>' + _esc(s.label) + '</th>').join('') + '<th class="tot">Total</th></tr></thead><tbody>';
+    + creneaux.map(s => '<th>' + _esc(s.label) + '</th>').join('') + '<th class="tot">Total</th></tr></thead><tbody>';
   MC_COLS.forEach(c => {
     let tot = 0;
     tableau += '<tr' + (c.auto ? '' : ' class="mat"') + '><td class="lab">' + _esc(MC_PDF_LABELS[c.key] || c.key) + '</td>';
-    SLOTS.forEach(s => {
+    creneaux.forEach(s => {
       const v = Number(((mc.slots || {})[s.id] || {})[c.key]) || 0;
       tot += v;
       tableau += '<td' + (v ? '' : ' class="z"') + '>' + v + '</td>';
@@ -829,7 +834,7 @@ async function _mcChargerAPrevenir(date) {
     }
   });
   el.innerHTML = '<p class="mc-prev-nb">' + lignes.length + ' à prévenir</p><ul class="mc-prev-list">' + lignes.map(l => {
-    const slot = SLOTS.find(s => s.id === l.creneau);
+    const slot = getSlotById(l.creneau);
     return '<li><span class="mc-prev-slot">' + _esc(slot ? slot.label : '') + '</span>'
       + '<span class="mc-prev-nom">' + _esc(l.nom) + (l.groupe ? ' <span class="mc-prev-g">Groupe · ' + l.places + ' place' + (l.places > 1 ? 's' : '') + (l.ref ? ' · réf. ' + _esc(l.ref) : '') + '</span>' : '') + '</span>'
       + tel(l.tel) + '</li>';
