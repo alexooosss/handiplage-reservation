@@ -4902,6 +4902,12 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 .evs-btn, .evs-btn-pri, .evs-btn-ko, .evs-retirer { min-height: 38px; padding: 0 14px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; border: 1.5px solid var(--border); background: #fff; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
 .evs-btn-pri { background: var(--blue); border-color: var(--blue); color: #fff; }
 .evs-btn-ko, .evs-retirer { color: var(--red-dark); border-color: #f5b5b5; }
+.evs-suppr { margin-left: auto; }
+.evs-dupl { display: grid; gap: 8px; padding: 12px 14px; margin-bottom: 14px; border: 1.5px solid #c9dcf3; border-radius: 12px; background: #eef5fd; font-size: 14px; line-height: 1.45; }
+.evs-dupl .evs-l { max-width: 260px; }
+.evs-suppr[hidden] { display: none; }
+.evs-suppr-box { margin-top: 12px; padding: 12px 14px; border: 1.5px solid #f5b5b5; border-radius: 12px; background: #fff5f5; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; }
+.evs-suppr-alerte { color: var(--red-dark); font-weight: 600; }
 .evs-btn:disabled { opacity: .35; cursor: default; }
 .evs-depot { justify-self: start; }
 .evs-insc-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }

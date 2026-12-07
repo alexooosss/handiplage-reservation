@@ -1,13 +1,13 @@
 // js/gilet-liste.js
 // Fiche imprimable : nom et prénom des usagers inscrits (validés) qui ont accepté le port du gilet de sauvetage,
-// donc pour qui il est obligatoire dans l'eau. Ouverte depuis l'onglet Inscription (bas de la liste).
+// donc pour qui il est obligatoire dans l'eau. Depuis l'onglet Inscription (bas de la liste) : la fenêtre d'impression
+// du navigateur s'ouvre directement (imprimer ou « Enregistrer en PDF »), sans nouvel onglet.
 'use strict';
 
 async function imprimerListeGilets() {
-  // Ouverte tout de suite (avant l'attente réseau), sinon le navigateur bloque la fenêtre
-  const win = window.open('', '_blank', 'width=900,height=760');
-  if (!win) { alert('Autorisez les popups pour imprimer la liste.'); return; }
-  win.document.write('<p style="font-family:system-ui,sans-serif;padding:24px">Préparation de la liste…</p>');
+  const bouton = document.getElementById('insc-gilets-btn');
+  if (bouton) { if (bouton.disabled) return; bouton.disabled = true; bouton.setAttribute('aria-busy', 'true'); }
+  const fin = () => { if (bouton) { bouton.disabled = false; bouton.removeAttribute('aria-busy'); } };
 
   let lignes;
   try {
@@ -18,8 +18,8 @@ async function imprimerListeGilets() {
     if (res.error) throw res.error;
     lignes = (res.data || []).filter((r) => r.gilet === 'oui');
   } catch (e) {
-    win.document.body.innerHTML = '<p style="font-family:system-ui,sans-serif;padding:24px;color:#c62828">Impossible de charger la liste : '
-      + String((e && e.message) || e).replace(/</g, '&lt;') + '</p>';
+    fin();
+    alert('Impossible de charger la liste des gilets : ' + String((e && e.message) || e));
     return;
   }
 
@@ -54,10 +54,8 @@ async function imprimerListeGilets() {
     + '.num{flex:0 0 24px;color:#94a3b8;font-size:8.5pt;text-align:right}'
     + '.vide{text-align:center;color:#94a3b8;font-style:italic;padding:14px}'
     + '.pied{margin-top:22px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:8pt;color:#94a3b8;display:flex;justify-content:space-between;gap:12px}'
-    + '.imprimer{position:fixed;top:14px;right:14px;background:#05559b;color:#fff;border:none;border-radius:999px;padding:10px 20px;font:inherit;font-size:11pt;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(5,85,155,.3)}'
-    + '@media print{.imprimer{display:none}.wrap{padding:0}}'
+    + '@media print{.wrap{padding:0}}'
     + '</style></head><body>'
-    + '<button class="imprimer" onclick="window.print()">Imprimer / Enregistrer en PDF</button>'
     + '<div class="wrap">'
     + '<div class="hdr">'
     +   '<img src="' + new URL('logo-handiplage-mot-bleu.svg', document.baseURI).href + '" alt="Handiplage">'
@@ -71,8 +69,23 @@ async function imprimerListeGilets() {
     +   new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</span></div>'
     + '</div></body></html>';
 
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
-  win.focus();
+  // Cadre invisible : on y met la fiche, on attend le logo, puis la fenêtre d'impression s'ouvre
+  const ancien = document.getElementById('gilets-impression');
+  if (ancien) ancien.remove();
+  const cadre = document.createElement('iframe');
+  cadre.id = 'gilets-impression';
+  cadre.title = 'Liste des gilets à imprimer';
+  cadre.setAttribute('aria-hidden', 'true');
+  cadre.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(cadre);
+  const doc = cadre.contentWindow.document;
+  doc.open(); doc.write(html); doc.close();
+  const logo = doc.querySelector('img');
+  const pret = logo && !logo.complete
+    ? new Promise((ok) => { logo.onload = logo.onerror = ok; setTimeout(ok, 2000); })
+    : Promise.resolve();
+  await pret;
+  fin();
+  cadre.contentWindow.focus();
+  cadre.contentWindow.print();
 }

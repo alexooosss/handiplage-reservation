@@ -100,7 +100,7 @@ async function _evtRenderListe(corps) {
 function _evtLigneCreneau(c, i) {
   return '<div class="evs-cr" data-cid="' + (c.id || '') + '">'
     + '<span class="evs-cr-num" aria-hidden="true">' + (i + 1) + '</span>'
-    + '<label class="evs-l">Date<input type="date" class="cr-jour" required value="' + _evtJour(c.debut) + '"></label>'
+    + '<label class="evs-l">Date<input type="date" class="cr-jour" required value="' + (c.copie ? '' : _evtJour(c.debut)) + '"' + (c.copie ? ' data-orig="' + _evtJour(c.debut) + '"' : '') + '></label>'
     + '<label class="evs-l">Début<input type="time" class="cr-debut" required value="' + _evtHeure(c.debut) + '"></label>'
     + '<label class="evs-l">Fin<input type="time" class="cr-fin" value="' + _evtHeure(c.fin) + '"></label>'
     + '<label class="evs-l">Places<input type="number" class="cr-places" min="1" max="999" value="' + (c.places == null ? '' : c.places) + '" placeholder="sans limite"></label>'
@@ -108,15 +108,25 @@ function _evtLigneCreneau(c, i) {
     + '</div>';
 }
 
-async function _evtRenderFiche(corps, e) {
+// copie : l'événement e sert de modèle pour un nouvel événement (titre, textes, heures, places repris ; dates à choisir)
+async function _evtRenderFiche(corps, e, copie) {
   var zone = document.getElementById('evs-detail');
   var resp = _evtResp();
-  var nouveau = !e;
+  var nouveau = !e || !!copie;
+  var modele = copie ? e : null;
+  if (copie) {
+    e = { titre: e.titre, description: e.description, lieu: e.lieu, accompagnants_max: e.accompagnants_max, date_limite: null,
+          publie: false, annule: false, plusieurs_creneaux: e.plusieurs_creneaux,
+          creneaux: (e.creneaux || []).map(function (c) { return { debut: c.debut, fin: c.fin, places: c.places, copie: true }; }) };
+  }
   e = e || { titre: '', description: '', lieu: 'Handiplage, plage de la Salis', accompagnants_max: 2, date_limite: null, publie: false, annule: false, plusieurs_creneaux: false, creneaux: [{ debut: null, fin: null, places: 10 }] };
   if (!e.creneaux || !e.creneaux.length) e.creneaux = [{ debut: e.debut, fin: e.fin, places: e.places }];
   var formulaire = resp
     ? '<form class="evs-form" id="evs-form" novalidate>'
-      + '<h3>' + (nouveau ? 'Nouvel événement' : 'Modifier l\'événement') + '</h3>'
+      + '<h3>' + (modele ? 'Dupliquer « ' + _evtEsc(modele.titre) + ' »' : nouveau ? 'Nouvel événement' : 'Modifier l\'événement') + '</h3>'
+      + (modele ? '<div class="evs-dupl"><p>Tout est repris sauf les dates. Choisissez la nouvelle date : les autres créneaux suivent avec le même écart de jours. Vous pouvez ensuite tout modifier (titre, heures, places, description…).</p>'
+          + '<label class="evs-l">Nouvelle date du premier créneau<input type="date" id="evs-dupl-date"></label>'
+          + '<p class="evs-note">La copie est enregistrée en brouillon : cochez « Publié » quand elle est prête. Les inscrits ne sont pas copiés.</p></div>' : '')
       + '<label class="evs-l">Titre<input name="titre" required maxlength="120" value="' + _evtEsc(e.titre) + '" placeholder="ex. Handiplongée"></label>'
       + '<fieldset class="evs-crs"><legend>Créneaux</legend>'
       +   '<p class="evs-note">Chaque créneau a ses propres places et sa propre liste d\'attente. Une place = une personne (l\'usager et chacun de ses accompagnants). Places vides : sans limite.</p>'
@@ -132,10 +142,13 @@ async function _evtRenderFiche(corps, e) {
       +   '<label class="evs-l">Inscriptions jusqu\'au<input type="date" name="limite" value="' + (e.date_limite || '') + '"></label></div>'
       + '<label class="evs-case"><input type="checkbox" name="publie"' + (e.publie ? ' checked' : '') + '> Publié : visible par les usagers dans leur case « Événements »</label>'
       + '<p class="evs-erreur" id="evs-erreur" role="alert"></p>'
-      + '<div class="evs-acts"><button type="submit" class="evs-btn-pri">' + (nouveau ? 'Créer l\'événement' : 'Enregistrer') + '</button>'
+      + '<div class="evs-acts"><button type="submit" class="evs-btn-pri">' + (modele ? 'Créer la copie' : nouveau ? 'Créer l\'événement' : 'Enregistrer') + '</button>'
+      +   (modele ? '<button type="button" class="evs-btn" id="evs-dupl-annuler">Annuler</button>' : '')
+      +   (!nouveau ? '<button type="button" class="evs-btn" id="evs-dupliquer">Dupliquer</button>' : '')
       +   (!nouveau && !e.annule ? '<button type="button" class="evs-btn-ko" id="evs-annuler">Annuler l\'événement</button>' : '')
       +   (!nouveau && e.annule ? '<button type="button" class="evs-btn" id="evs-retablir">Rétablir l\'événement</button>' : '')
-      + '</div></form>'
+      +   (!nouveau ? '<button type="button" class="evs-btn-ko evs-suppr" id="evs-supprimer">Supprimer</button>' : '')
+      + '</div><div id="evs-suppr-conf"></div></form>'
     : '<div class="evs-resume"><h3>' + _evtEsc(e.titre) + '</h3><p>' + e.creneaux.map(function (c) { return _evtEsc(_evtCreneauTxt(c)); }).join('<br>') + (e.lieu ? '<br>' + _evtEsc(e.lieu) : '') + '</p>'
       + (e.description ? '<p>' + _evtEsc(e.description).replace(/\n/g, '<br>') + '</p>' : '') + '</div>';
   zone.innerHTML = formulaire + (nouveau ? '' : '<div id="evs-inscrits"><p class="evs-note">Chargement des inscrits…</p></div>');
@@ -220,6 +233,58 @@ async function _evtRenderFiche(corps, e) {
   if (bRet) bRet.addEventListener('click', async function () {
     await supabaseClient.from('evenements').update({ annule: false, updated_at: new Date().toISOString() }).eq('id', e.id);
     _evtRenderListe(corps);
+  });
+  // Dupliquer : formulaire d'un nouvel événement pré-rempli
+  var bDup = document.getElementById('evs-dupliquer');
+  if (bDup) bDup.addEventListener('click', function () {
+    _evtRenderFiche(corps, e, true);
+    var d = document.getElementById('evs-dupl-date');
+    if (d) { d.scrollIntoView({ block: 'center' }); d.focus(); }
+  });
+  var bDupAnn = document.getElementById('evs-dupl-annuler');
+  if (bDupAnn) bDupAnn.addEventListener('click', function () { _evtRenderFiche(corps, modele); });
+  // Nouvelle date : tous les créneaux sont décalés d'autant (les écarts entre jours sont gardés)
+  var dDup = document.getElementById('evs-dupl-date');
+  if (dDup) dDup.addEventListener('change', function () {
+    if (!dDup.value) return;
+    var jours = Array.prototype.slice.call(document.querySelectorAll('#evs-cr-liste .cr-jour'));
+    var origines = jours.map(function (x) { return x.dataset.orig; }).filter(Boolean).sort();
+    if (!origines.length) { jours.forEach(function (x) { if (!x.value) x.value = dDup.value; }); return; }
+    var ecart = Math.round((new Date(dDup.value + 'T12:00:00') - new Date(origines[0] + 'T12:00:00')) / 864e5);
+    jours.forEach(function (x) {
+      if (!x.dataset.orig) { if (!x.value) x.value = dDup.value; return; }
+      var n = new Date(x.dataset.orig + 'T12:00:00'); n.setDate(n.getDate() + ecart);
+      x.value = n.toLocaleDateString('sv-SE');
+    });
+  });
+
+  // Supprimer (erreur de saisie, essai) : l'événement, ses créneaux et ses inscriptions disparaissent définitivement
+  var bSup = document.getElementById('evs-supprimer');
+  if (bSup) bSup.addEventListener('click', async function () {
+    var zoneConf = document.getElementById('evs-suppr-conf');
+    var r0 = await supabaseClient.from('evenement_inscriptions').select('id', { count: 'exact', head: true }).eq('evenement_id', e.id).in('statut', ['inscrit', 'attente']);
+    var n = r0.count || 0;
+    bSup.hidden = true;
+    zoneConf.innerHTML = '<div class="evs-suppr-box" role="group" aria-label="Confirmer la suppression">'
+      + '<p><b>Supprimer définitivement « ' + _evtEsc(e.titre) + ' » ?</b> L’événement disparaît du Planning et de l’espace des usagers. Cette action ne peut pas être annulée.</p>'
+      + (n ? '<p class="evs-suppr-alerte">' + _evtPl(n, 'personne') + (n > 1 ? ' inscrites ou en liste d’attente : elles ne seront pas prévenues.' : ' inscrite ou en liste d’attente : elle ne sera pas prévenue.')
+          + ' Pour un vrai événement qui n’aura pas lieu, préférez « Annuler l’événement ».</p>' : '')
+      + '<div class="evs-acts"><button type="button" class="evs-btn-ko" id="evs-suppr-oui">Oui, supprimer</button>'
+      + '<button type="button" class="evs-btn" id="evs-suppr-non">Non, garder</button></div>'
+      + '<p class="evs-erreur" id="evs-suppr-err" role="alert"></p></div>';
+    document.getElementById('evs-suppr-non').focus();
+    document.getElementById('evs-suppr-non').addEventListener('click', function () { zoneConf.innerHTML = ''; bSup.hidden = false; bSup.focus(); });
+    document.getElementById('evs-suppr-oui').addEventListener('click', async function () {
+      var b = this; b.disabled = true; b.textContent = 'Suppression…';
+      var r = await supabaseClient.from('evenements').delete().eq('id', e.id).select('id');
+      if (r.error || !(r.data || []).length) {
+        b.disabled = false; b.textContent = 'Oui, supprimer';
+        document.getElementById('evs-suppr-err').textContent = 'Suppression impossible : ' + (r.error ? r.error.message : 'il faut le droit « Événements ».');
+        return;
+      }
+      _evtOuvert = null;
+      _evtRenderListe(corps);
+    });
   });
   if (!nouveau) _evtRenderInscrits(corps, e);
 }
