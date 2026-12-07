@@ -64,7 +64,9 @@ function renderEvenements(container, inscription, showView) {
   async function charger(message) {
     var r = await supabaseClient.rpc('mes_evenements');
     if (r.error) { liste.innerHTML = '<p class="usager-evt-vide">Les événements ne sont pas disponibles pour le moment.</p>'; return; }
-    var evts = (r.data || []).map(function (e) { return Object.assign({}, e, { creneaux: (e.creneaux || []).slice().sort(function (a, b) { return a.debut < b.debut ? -1 : 1; }) }); })
+    // Une désinscription garde sa ligne en base (statut « annule ») : seuls « inscrit » et « attente » comptent
+    var actif = function (c) { return Object.assign({}, c, c.mon_statut === 'inscrit' || c.mon_statut === 'attente' ? {} : { mon_statut: null, mes_accompagnants: null, mon_rang: null }); };
+    var evts = (r.data || []).map(function (e) { return Object.assign({}, e, { creneaux: (e.creneaux || []).map(actif).sort(function (a, b) { return a.debut < b.debut ? -1 : 1; }) }); })
       .filter(function (e) { return e.creneaux.length; });
     if (!evts.length) { liste.innerHTML = '<p class="usager-evt-vide">Aucun événement à venir pour l\'instant. Revenez bientôt !</p>'; return; }
     var valide = inscription && inscription.statut === 'valide';

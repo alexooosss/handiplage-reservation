@@ -26,6 +26,7 @@ function _equipeResume(eq) {
   if (!eq) return 'Équipe : horaires habituels';
   if (eq.mode === 'journee') {
     return 'Équipe en journée entière : ' + (eq.J ? hFr(eq.J.debut) + '–' + hFr(eq.J.fin) : '') + ' · ' + (eq.min || '?') + ' handiplagiste' + (eq.min > 1 ? 's' : '') + ' minimum par jour'
+      + ' · ' + (eq.jours_semaine || 5) + ' jours par semaine, repos par ' + (eq.repos_suite || 2)
       + (eq.AD ? ' · Administratif ' + hFr(eq.AD.debut) + '–' + hFr(eq.AD.fin) : '');
   }
   return 'Équipe : ' + ['M', 'AM', 'CP', 'AD'].filter(function(k) { return eq[k]; }).map(function(k) {
@@ -285,7 +286,13 @@ function _editeurGrille(container, g) {
     + ['M', 'AM', 'CP', 'AD'].map(eqLigne).join('') + '</tbody></table>'
     + '<table class="hor-tab hor-eq" id="hor-eq-jour"><thead><tr><th></th><th>Début</th><th>Fin</th><th>Pause</th><th>Heures</th></tr></thead><tbody>'
     + ['J', 'AD'].map(eqLigne).join('') + '</tbody></table>'
-    + '<label class="pl-f hor-min" id="hor-min-l">Handiplagistes minimum par jour <input type="number" id="hor-min" min="1" max="30" value="' + ((eq && eq.min) || 4) + '"' + (peutEq ? '' : ' disabled') + '></label>'
+    // Règles de génération propres aux mois en journée entière (pas celles des mois classiques)
+    + '<div class="hor-regles" id="hor-min-l">'
+    +   '<label class="pl-f hor-min">Handiplagistes minimum par jour <input type="number" id="hor-min" min="1" max="30" value="' + ((eq && eq.min) || 4) + '"' + (peutEq ? '' : ' disabled') + '></label>'
+    +   '<label class="pl-f hor-min">Journées travaillées par semaine <input type="number" id="hor-jours" min="1" max="7" value="' + ((eq && eq.jours_semaine) || 5) + '"' + (peutEq ? '' : ' disabled') + '></label>'
+    +   '<label class="pl-f hor-min">Jours de repos d’affilée <input type="number" id="hor-repos" min="1" max="6" value="' + ((eq && eq.repos_suite) || 2) + '"' + (peutEq ? '' : ' disabled') + '></label>'
+    +   '<p class="cap-hint">Pour la génération du Planning : chacun fait ce nombre de journées par semaine, les repos groupés par jours d’affilée, avec un·e chef·fe chaque jour si possible. Seules les absences, repos imposés et présences obligatoires des conditions du mois s’appliquent. Un jour sous le minimum est signalé (renfort au besoin).</p>'
+    + '</div>'
     + '</div>'
     + '<p class="cap-hint" id="hor-eq-aide"' + (eq ? '' : ' hidden') + '>Les heures, la paie et la Couverture du Planning suivent ces horaires sur les dates de la grille. Les mois clôturés gardent leurs heures.</p>',
     g.id ? 'Enregistrer' : 'Créer la grille');
@@ -311,7 +318,7 @@ function _editeurGrille(container, g) {
   // Horaires de l'équipe du mode choisi ; journée entière : + mode et minimum par jour
   function lireEquipe() {
     var journee = modeChoisi() === 'journee';
-    var out = journee ? { mode: 'journee', min: parseInt(q('#hor-min').value, 10) } : {};
+    var out = journee ? { mode: 'journee', min: parseInt(q('#hor-min').value, 10), jours_semaine: parseInt(q('#hor-jours').value, 10), repos_suite: parseInt(q('#hor-repos').value, 10) } : {};
     d.dlg.querySelectorAll((journee ? '#hor-eq-jour' : '#hor-eq-demi') + ' tr[data-k]').forEach(function(tr) {
       var o = { debut: tr.querySelector('.eq-deb').value, fin: tr.querySelector('.eq-fin').value };
       var pd = tr.querySelector('.eq-pd'), pf = tr.querySelector('.eq-pf');
@@ -326,7 +333,7 @@ function _editeurGrille(container, g) {
     q('#hor-eq-jour').hidden = !journee;
     q('#hor-min-l').hidden = !journee;
     q('#hor-eq-mode-aide').textContent = journee
-      ? 'Les handiplagistes font la journée entière (ou repos) : le Planning propose « Journée » à la place de Matin, Après-midi et Coupé, et la génération place le minimum par jour.'
+      ? 'Les handiplagistes font la journée entière (ou repos) : le Planning propose « Journée » à la place de Matin, Après-midi et Coupé, avec les règles de génération ci-dessous.'
       : 'Matin, Après-midi et Coupé, comme en été, avec les horaires ci-dessous.';
     d.dlg.querySelectorAll('#hor-eq tr[data-k]').forEach(function(tr) {
       var o = { debut: tr.querySelector('.eq-deb').value, fin: tr.querySelector('.eq-fin').value };
@@ -369,7 +376,10 @@ function _editeurGrille(container, g) {
       equipe = q('#hor-eq-on').checked ? lireEquipe() : null;
       if (equipe) {
         if (equipe.mode === 'journee' && !(equipe.min >= 1 && equipe.min <= 30)) { d.err.textContent = 'Indiquez le nombre minimum de handiplagistes par jour (1 à 30).'; return; }
-        var ks = Object.keys(equipe).filter(function(x) { return x !== 'mode' && x !== 'min'; });
+        if (equipe.mode === 'journee' && !(equipe.jours_semaine >= 1 && equipe.jours_semaine <= 7)) { d.err.textContent = 'Indiquez le nombre de journées travaillées par semaine (1 à 7).'; return; }
+        if (equipe.mode === 'journee' && equipe.jours_semaine < 7 && !(equipe.repos_suite >= 1 && equipe.repos_suite <= 7 - equipe.jours_semaine)) { d.err.textContent = 'Jours de repos d’affilée : entre 1 et ' + (7 - equipe.jours_semaine) + ' (les jours de repos de la semaine).'; return; }
+        if (equipe.mode === 'journee' && equipe.jours_semaine === 7) equipe.repos_suite = 1;
+        var ks = Object.keys(equipe).filter(function(x) { return x !== 'mode' && x !== 'min' && x !== 'jours_semaine' && x !== 'repos_suite'; });
         for (var k = 0; k < ks.length; k++) {
           var v = equipe[ks[k]];
           if (!v.debut || !v.fin || v.fin <= v.debut) { d.err.textContent = EQUIPE_LIBELLES[ks[k]] + ' : la fin doit être après le début.'; return; }
