@@ -536,8 +536,10 @@ table.data.compact td, table.data.compact th { padding: 6px 8px; }
 .hp-actions { display: inline-flex; align-items: center; gap: 8px; }
 .hp-espace { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex: none; border-radius: 50%; border: 1.5px solid rgb(5 85 155 / .35); background: #fff; color: #05559b; }
 .hp-espace:hover { background: #eaf2fb; border-color: #05559b; }
-.hp-deco { display: inline-flex; align-items: center; gap: 6px; flex: none; border: 0; border-radius: 50px; padding: 9px 18px; background: #05559b; color: #fff; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 2px 8px rgb(5 85 155 / .25); }
-.hp-deco:hover { background: #03437a; }
+.hp-deco { display: inline-flex; align-items: center; gap: 6px; flex: none; border: 1.5px solid #cfd8e3; border-radius: 50px; padding: 8px 16px; background: transparent; color: #05559b; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.hp-deco:hover { background: #eaf2fb; color: #03437a; border-color: #05559b; }
+:root[data-theme="dark"] .hp-deco { color: #9cc6f0; border-color: rgb(156 198 240 / .5); }
+:root[data-theme="dark"] .hp-deco:hover { background: rgb(156 198 240 / .12); color: #cfe3f7; }
 :root[data-theme="dark"] .hp-espace { background: transparent; color: #9cc6f0; border-color: rgb(156 198 240 / .5); }
 @media (max-width: 760px) {
   .hp-actions.admin { display: none; }           /* téléphone : menu « Plus » */
