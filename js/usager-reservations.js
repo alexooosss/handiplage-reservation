@@ -25,7 +25,8 @@ async function renderReservations(container, inscription, showView) {
       if (r.date > todayISO) return true;
       if (r.date < todayISO) return false;
       // Même jour : vérifier si l'heure de fin du créneau est déjà passée
-      return !r.heureFin || r.heureFin > nowHHMM;
+      var fin = _heureCreneau(r, 'end');
+      return !fin || fin > nowHHMM;
     }
 
     var parDate  = function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.creneauId || 0) - (b.creneauId || 0); };
@@ -56,9 +57,9 @@ async function renderReservations(container, inscription, showView) {
         + nextReset.toLocaleDateString('fr-FR', { month: 'long' });
       cartes.push('<div class="ur-stat">'
         + '<small>Pass de ' + nomMoisCourant() + '</small>'
-        + '<div class="ur-n ur-pass ' + niveau + '">' + balance.remaining + '<span> / ' + balance.quota + '</span></div>'
-        + '<div class="ur-barre ' + niveau + '"><i style="width:' + pct + '%"></i></div>'
-        + '<div class="ur-petit">Repart à ' + PASS_QUOTA + ' le ' + resetLabel + '. Les réservations non utilisées ne sont pas reportées.</div>'
+        + '<div class="ur-n ur-pass ' + niveau + '">' + balance.remaining + '<span> restante' + (balance.remaining > 1 ? 's' : '') + ' sur ' + balance.quota + '</span></div>'
+        + '<div class="ur-barre ' + niveau + '"' + ' role="img" aria-label="' + balance.remaining + ' réservations restantes sur ' + balance.quota + '"' + '><i style="width:' + pct + '%"></i></div>'
+        + '<div class="ur-petit">' + balance.used + ' utilisée' + (balance.used > 1 ? 's' : '') + ' ce mois. Repart à ' + PASS_QUOTA + ' le ' + resetLabel + '. Les réservations non utilisées ne sont pas reportées.</div>'
         + '</div>');
     }
 
@@ -137,7 +138,7 @@ async function renderReservations(container, inscription, showView) {
         } catch (e) {
           btn.disabled = false;
           btn.textContent = 'Envoyer';
-          status.textContent = 'Erreur : ' + (e.message || 'Impossible d\'envoyer le message.');
+          status.textContent = (messageErreur(e) || 'Impossible d\'envoyer le message.');
           status.style.color = 'var(--red)';
         }
       });
@@ -188,13 +189,13 @@ async function renderReservations(container, inscription, showView) {
             msg.style.marginTop = '8px';
             btn.insertAdjacentElement('afterend', msg);
           }
-          msg.textContent = 'L\'annulation n\'a pas fonctionné. Vérifiez votre connexion internet, puis réessayez. (Détail : ' + (e.message || e) + ')';
+          msg.textContent = 'L\'annulation n\'a pas fonctionné. Vérifiez votre connexion internet, puis réessayez.';
         }
       });
     });
 
   } catch (e) {
-    container.innerHTML = '<div class="usager-error">Erreur : ' + _escRes(e.message) + '</div>';
+    container.innerHTML = '<div class="usager-error">Erreur : ' + _escRes(messageErreur(e)) + '</div>';
   }
 }
 
@@ -288,17 +289,27 @@ function _boutonAnnuler(r, cls) {
   return '<button class="usager-cancel-btn' + (cls ? ' ' + cls : '') + '" data-resa-id="' + r.id + '">Annuler</button>';
 }
 
-// Grande carte bleue de la prochaine réservation
+// Heure de début ('start') ou de fin ('end') du créneau d'une réservation, au format « HH:MM »
+function _heureCreneau(r, quoi) {
+  var base = quoi === 'end' ? r.heureFin : null;
+  if (base) return String(base).slice(0, 5);
+  var s = (typeof getSlotById === 'function') ? getSlotById(r.creneauId) : null;
+  return s && s[quoi] ? String(s[quoi]).slice(0, 5) : null;
+}
+
+// Grande carte bleue de la prochaine réservation (ou de celle en cours)
 function _heroResa(r, todayISO) {
   var d = new Date(r.date + 'T00:00:00');
   var jours = Math.round((d - new Date(todayISO + 'T00:00:00')) / 86400000);
-  var quand = jours <= 0 ? 'Aujourd\'hui' : jours === 1 ? 'Demain' : 'Dans ' + jours + ' jours';
+  var debut = _heureCreneau(r, 'start');
+  var enCours = jours <= 0 && debut && debut <= new Date().toTimeString().slice(0, 5);
+  var quand = enCours ? 'En ce moment' : jours <= 0 ? 'Aujourd\'hui' : jours === 1 ? 'Demain' : 'Dans ' + jours + ' jours';
   var canCancel = r.statut === 'attente' && canCancelReservation(r.date);
   var st = _statutResa(r);
   return '<div class="ur-hero">'
     + '<div class="ur-jour"><small>' + _jourCourt(d) + '</small><b>' + d.getDate() + '</b><span>' + d.toLocaleDateString('fr-FR', { month: 'short' }) + '</span></div>'
     + '<div class="ur-hero-infos">'
-    +   '<div class="ur-surtitre">Prochaine réservation</div>'
+    +   '<div class="ur-surtitre">' + (enCours ? 'Réservation en cours' : 'Prochaine réservation') + '</div>'
     +   '<h3>' + _dateLongue(d) + '</h3>'
     +   '<p>' + _infosResa(r) + '</p>'
     +   '<span class="ur-dans">' + quand + '</span>'

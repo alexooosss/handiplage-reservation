@@ -61,7 +61,7 @@ function renderInfos(container, inscription, showView) {
     + '</button>'
     + '<div id="infos-docs"></div>'
     + (reglesHtml !== null ? reglesHtml : '<div class="usager-card">'
-    +   '<div class="usager-infos-slogan">2 plages horaires max / jour &nbsp;·&nbsp; 40 plages horaires max / mois</div>'
+    +   '<div class="usager-infos-slogan">2 créneaux max / jour &nbsp;·&nbsp; 40 réservations max / mois</div>'
     + '</div>'
     + '<div class="usager-card">'
     +   '<div class="usager-card-title">Informations utiles</div>'

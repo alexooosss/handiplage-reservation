@@ -195,6 +195,7 @@ header#app-header .header-espace-btn {
 header#app-header .header-espace-btn svg { display: block; }
 header#app-header .header-espace-btn:hover { background: #eaf2fb; border-color: #05559b; }
 header#app-header .header-icon-btn { background: rgba(255,255,255,.7); }
+header#app-header .header-icon-btn.active { background: #05559b; border-color: #05559b; }  /* sinon l'icône devenue blanche disparaît sur fond blanc */
 /* Le contenu, sous l'en-tête flottant */
 .main { margin: 0 8px; border-radius: 16px 16px 0 0; }
 

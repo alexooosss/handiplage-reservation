@@ -63,7 +63,7 @@ function renderCompte(container, inscription, showView) {
       btn.disabled = false;
       btn.textContent = 'Enregistrer';
     } catch (e) {
-      msgEl.textContent = 'Erreur : ' + e.message;
+      msgEl.textContent = messageErreur(e);
       btn.disabled = false;
       btn.textContent = 'Enregistrer';
     }

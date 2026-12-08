@@ -65,7 +65,7 @@ function renderContact(container, inscription, showView) {
       status.textContent = '✓ Message envoyé. Nous vous répondrons par email.';
     } catch (e) {
       status.style.color = 'var(--red)';
-      status.textContent = 'Erreur : ' + (e.message || 'Impossible d\'envoyer le message.');
+      status.textContent = (messageErreur(e) || 'Impossible d\'envoyer le message.');
     }
     btn.disabled = false;
     btn.textContent = 'Envoyer';

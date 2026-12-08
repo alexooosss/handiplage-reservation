@@ -37,7 +37,7 @@ const UsagerApp = (() => {
       _inscription.isDemo = (_inscription.mail === DEMO_EMAIL);
       saisonCourante = results[1];
     } catch (e) {
-      container.innerHTML = '<div class="usager-error" style="margin:20px">Impossible de charger votre profil : ' + (e.message || e) + '<br>Veuillez vous reconnecter.</div>';
+      container.innerHTML = '<div class="usager-error" style="margin:20px">Impossible de charger votre profil : ' + messageErreur(e) + '<br>Veuillez vous reconnecter.</div>';
       return;
     }
 
@@ -126,7 +126,7 @@ const UsagerApp = (() => {
               msg.style.marginTop = '12px';
               renewBtn.insertAdjacentElement('afterend', msg);
             }
-            msg.textContent = 'Votre demande n\'a pas pu être envoyée. Vérifiez votre connexion internet, puis réessayez. (Détail : ' + (e.message || e) + ')';
+            msg.textContent = 'Votre demande n\'a pas pu être envoyée. Vérifiez votre connexion internet, puis réessayez.';
           }
         });
       }

@@ -101,7 +101,7 @@ async function renderReserver(container, inscription, showView) {
     _renderReserverContent(container, inscription, showView, days, dateKeys, selectedDate);
 
   } catch (e) {
-    container.innerHTML = '<div class="usager-error">Erreur : ' + _escR(e.message) + '</div>';
+    container.innerHTML = '<div class="usager-error">Erreur : ' + _escR(messageErreur(e)) + '</div>';
   }
 }
 
@@ -395,7 +395,7 @@ function _renderResaManage(container, inscription, showView, params) {
       container.querySelector('#btn-accueil-apres').addEventListener('click', function() { showView('accueil'); });
     } catch (e) {
       btn.disabled = false; btn.textContent = 'Oui, annuler';
-      errEl.textContent = 'Erreur : ' + (e.message || 'Impossible d\'annuler.'); errEl.style.display = 'block';
+      errEl.textContent = (messageErreur(e) || 'Impossible d\'annuler.'); errEl.style.display = 'block';
     }
   });
 }
@@ -456,7 +456,7 @@ function _renderConfirmSuccess(container, inscription, showView, dateLabel, para
       container.querySelector('#btn-accueil-annul').addEventListener('click', function() { showView('accueil'); });
     } catch (e) {
       btn.disabled = false; btn.textContent = 'Oui, annuler';
-      errEl.textContent = 'Erreur : ' + (e.message || 'Impossible d\'annuler.'); errEl.style.display = 'block';
+      errEl.textContent = (messageErreur(e) || 'Impossible d\'annuler.'); errEl.style.display = 'block';
     }
   });
 }
@@ -512,7 +512,7 @@ async function renderConfirmation(container, inscription, showView, params) {
     } catch (e) {
       btn.disabled = false;
       btn.textContent = '✓ Confirmer cette réservation';
-      errEl.textContent = 'Erreur : ' + (e.message || 'Réservation impossible.');
+      errEl.textContent = (e && e.message ? messageErreur(e) : 'Réservation impossible.');
       errEl.style.display = 'block';
     }
   });

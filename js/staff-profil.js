@@ -3,13 +3,22 @@
 async function renderStaffProfil(container) {
   var session = await getSession();
   var email   = session && session.user ? (session.user.email || '—') : '—';
+  // Rôle affiché : le nom du profil (Responsable, Compte commun…), sinon « Équipe Handiplage »
+  var meta = (session && session.user && session.user.app_metadata) || {};
+  var role = meta.responsable ? 'Responsable' : 'Équipe Handiplage';
+  if (meta.profil) {
+    try {
+      var rp = await supabaseClient.from('profils').select('nom').eq('id', meta.profil).maybeSingle();
+      if (rp.data && rp.data.nom) role = rp.data.nom;
+    } catch (e) { /* nom du profil indisponible : rôle générique */ }
+  }
 
   container.innerHTML =
     '<div class="profil-wrap">'
     + '<div class="profil-card">'
     +   '<div class="profil-card-title">Mon compte</div>'
-    +   '<div class="profil-info-row"><span class="profil-info-key">Rôle</span><span class="profil-info-val">Staff Handiplage</span></div>'
-    +   '<div class="profil-info-row"><span class="profil-info-key">Email</span><span class="profil-info-val">' + email + '</span></div>'
+    +   '<div class="profil-info-row"><span class="profil-info-key">Rôle</span><span class="profil-info-val">' + role.replace(/</g, '&lt;') + '</span></div>'
+    +   '<div class="profil-info-row"><span class="profil-info-key">E-mail</span><span class="profil-info-val">' + email + '</span></div>'
     + '</div>'
     + '<div class="profil-card">'
     +   '<div class="profil-card-title">Sécurité</div>'

@@ -746,7 +746,7 @@ function _showForm(container, insc) {
     +   '</div>'
     +   '<div class="insc-engage-block">'
     +     '<div class="insc-engage-label">Règlement de fonctionnement <span class="req">*</span></div>'
-    +     '<label class="insc-check"><input type="checkbox" id="f-reglement"' + chkB(v.reglement) + '> J\'ai lu et j\'accepte le règlement de fonctionnement Handiplage 2026 sans restriction</label>'
+    +     '<label class="insc-check"><input type="checkbox" id="f-reglement"' + chkB(v.reglement) + '> J\'ai lu et j\'accepte le règlement de fonctionnement Handiplage sans restriction</label>'
     +   '</div>'
     + '</div>'
 
@@ -1243,6 +1243,11 @@ function _loadHistory(inscriptionId) {
       var countEl = document.querySelector('.pass-remaining-count');
       if (countEl) {
         countEl.textContent = remaining;
+        var labelEl = document.querySelector('.pass-remaining-label');
+        var monthLbl = (typeof getPassMonthLabel === 'function') ? getPassMonthLabel() : '';
+        if (labelEl) labelEl.textContent = 'restante' + (remaining > 1 ? 's' : '') + ' sur ' + PASS_QUOTA + (monthLbl ? ' en ' + monthLbl : '') + ' · ' + usedThisMonth + ' utilisée' + (usedThisMonth > 1 ? 's' : '');
+        var wrapEl = document.querySelector('.pass-bar-wrap');
+        if (wrapEl) wrapEl.setAttribute('aria-label', remaining + ' réservations restantes sur ' + PASS_QUOTA);
         var fillEl = document.querySelector('.pass-bar-fill');
         if (fillEl) {
           fillEl.style.width = Math.round((remaining / PASS_QUOTA) * 100) + '%';
@@ -1295,7 +1300,7 @@ function _loadHistory(inscriptionId) {
       return '<div class="insc-hist-group">'
         + '<div class="insc-hist-header' + (isOpen ? ' open' : '') + '">'
         +   '<span class="insc-hist-label">' + label + '</span>'
-        +   '<span class="insc-hist-meta">' + items.length + ' séance' + (items.length > 1 ? 's' : '') + '</span>'
+        +   '<span class="insc-hist-meta">' + items.length + ' réservation' + (items.length > 1 ? 's' : '') + '</span>'
         +   '<span class="insc-hist-chevron">' + (isOpen ? '▾' : '▸') + '</span>'
         + '</div>'
         + '<div class="insc-hist-body' + (isOpen ? ' open' : '') + '">'
@@ -1422,9 +1427,9 @@ function _renderPassBlock(insc) {
       <p class="pass-meta">Saison : juin → septembre ${today.getFullYear()}</p>
       <div class="pass-remaining-row">
         <span class="pass-remaining-count">${remaining}</span>
-        <span class="pass-remaining-label">/ 40 réservations restantes${monthLabel ? ' (' + monthLabel + ')' : ''}</span>
+        <span class="pass-remaining-label">restante${remaining > 1 ? 's' : ''} sur 40${monthLabel ? ' en ' + monthLabel : ''} · ${40 - remaining} utilisée${40 - remaining > 1 ? 's' : ''}</span>
       </div>
-      <div class="pass-bar-wrap">
+      <div class="pass-bar-wrap" role="img" aria-label="${remaining} réservations restantes sur 40">
         <div class="pass-bar-fill ${fillCls}" style="width:${pct}%"></div>
       </div>
       <p class="pass-meta">Réinitialisation le ${resetDate}</p>

@@ -45,9 +45,12 @@ async function renderAccueil(container, inscription, showView) {
     var saisonDates = await getSaisonDates();
     var seasonOver = today > saisonDates.fin;
 
+    // Créneau déjà commencé aujourd'hui : « Réservation en cours »
+    var nextSlot = next ? getSlotById(next.creneauId) : null;
+    var nextEnCours = !!(next && nextSlot && next.date === today && nextSlot.start <= new Date().toTimeString().slice(0, 5));
     var nextCard = next
       ? '<div class="usager-summary-card">'
-      +   '<div class="usager-summary-label">Prochaine réservation</div>'
+      +   '<div class="usager-summary-label">' + (nextEnCours ? 'Réservation en cours' : 'Prochaine réservation') + '</div>'
       +   '<div class="usager-summary-value">' + _formatDateShort(next.date) + '</div>'
       +   '<div class="usager-summary-sub">' + _creneauLabel(next.creneauId)
       +     (next.spotId ? ' · Empl. ' + _escA(next.spotId) : '') + '</div>'
@@ -71,11 +74,11 @@ async function renderAccueil(container, inscription, showView) {
     } else if (inscription.passActif) {
       passCard = '<div class="usager-summary-card usager-summary-pass">'
         +   '<div class="usager-summary-label">Pass de ' + nomMoisCourant() + '</div>'
-        +   '<div class="usager-summary-value">' + balance.remaining + ' / ' + balance.quota + '</div>'
-        +   '<div class="usager-pass-bar-wrap" style="margin-top:8px">'
+        +   '<div class="usager-summary-value">' + balance.remaining + ' <small style="font-size:.6em;font-weight:600;color:#5b6576">restante' + (balance.remaining > 1 ? 's' : '') + ' sur ' + balance.quota + '</small></div>'
+        +   '<div class="usager-pass-bar-wrap" style="margin-top:8px"' + ' role="img" aria-label="' + balance.remaining + ' réservations restantes sur ' + balance.quota + '"' + '>'
         +     '<div class="usager-pass-bar-fill ' + fillCls + '" style="width:' + pct + '%"></div>'
         +   '</div>'
-        +   '<div class="usager-summary-sub">réservations restantes</div>'
+        +   '<div class="usager-summary-sub">' + balance.used + ' utilisée' + (balance.used > 1 ? 's' : '') + ' ce mois</div>'
         + '</div>';
     } else {
       passCard = '<div class="usager-summary-card">'
@@ -124,7 +127,7 @@ async function renderAccueil(container, inscription, showView) {
     _suivreResponsable();
 
   } catch (e) {
-    container.innerHTML = '<div class="usager-error">Erreur de chargement : ' + _escA(e.message) + '</div>';
+    container.innerHTML = '<div class="usager-error">Erreur de chargement : ' + _escA(messageErreur(e)) + '</div>';
   }
 }
 

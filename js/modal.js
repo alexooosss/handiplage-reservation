@@ -137,8 +137,8 @@ function openAddReservationModal(onConfirm) {
         const remSpan = document.createElement('span');
         remSpan.className = 'pass-suggest-remaining' + (exhausted ? ' empty' : '');
         remSpan.textContent = exhausted
-          ? '🎫 Pass 2026 · épuisé'
-          : '🎫 Pass 2026 · ' + remaining + ' résa. rest.';
+          ? '🎫 Pass du mois · épuisé'
+          : '🎫 Pass du mois · ' + remaining + ' résa. rest.';
         item.appendChild(remSpan);
       }
       if (!exhausted) {
@@ -363,8 +363,8 @@ function openWalkinEntryModal(onConfirm, opts) {
           var remSpan = document.createElement('span');
           remSpan.style.cssText = 'font-size:11px;' + (exhausted ? 'color:#c00' : 'color:#1565c0');
           remSpan.textContent = exhausted
-            ? '🎫 Pass 2026 · épuisé'
-            : '🎫 Pass 2026 · ' + remaining + ' résa. rest.';
+            ? '🎫 Pass du mois · épuisé'
+            : '🎫 Pass du mois · ' + remaining + ' résa. rest.';
           item.appendChild(remSpan);
         }
         item.addEventListener('mousedown', function(e) {
@@ -1346,8 +1346,8 @@ function openSlotPlanningModal(dateISO, slot, callbacks) {
             var remSpan = document.createElement('span');
             remSpan.style.cssText = 'font-size:11px;' + (exhausted ? 'color:#c00' : 'color:#1565c0');
             remSpan.textContent = exhausted
-              ? '🎫 Pass 2026 · épuisé'
-              : '🎫 Pass 2026 · ' + remaining + ' résa. rest.';
+              ? '🎫 Pass du mois · épuisé'
+              : '🎫 Pass du mois · ' + remaining + ' résa. rest.';
             item.appendChild(remSpan);
           }
           if (!exhausted) {

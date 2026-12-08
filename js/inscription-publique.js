@@ -316,10 +316,13 @@ function initInscriptionPublique() {
 if (typeof getSaisonDates === 'function') {
   getSaisonDates().then(function(dates) {
     var seasonEl = document.getElementById('pub-sidebar-season');
-    if (!seasonEl || !dates.debut || !dates.fin) return;
+    if (!dates.debut || !dates.fin) return;
     var debutLabel = new Date(dates.debut + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
     var finLabel   = new Date(dates.fin   + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-    seasonEl.textContent = debutLabel + ' – ' + finLabel;
+    if (seasonEl) seasonEl.textContent = debutLabel + ' – ' + finLabel;
+    // Année de la saison (titre et règlement) : jamais d'année écrite en dur dans la page
+    var annee = String(dates.debut).slice(0, 4);
+    document.querySelectorAll('.pub-annee').forEach(function(el) { el.textContent = annee; });
   }).catch(function(e) { console.error('getSaisonDates (sidebar):', e); /* repli : texte en dur déjà affiché */ });
 }
 

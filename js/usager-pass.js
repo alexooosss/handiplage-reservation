@@ -36,9 +36,9 @@ async function renderPass(container, inscription, showView) {
       +   '<div class="usager-card-title">Mon pass Handiplage</div>'
       +   '<div class="usager-pass-count">'
       +     '<div class="usager-pass-num">' + balance.remaining + '</div>'
-      +     '<div class="usager-pass-denom">/ ' + balance.quota + ' réservations restantes ce mois</div>'
+      +     '<div class="usager-pass-denom">réservation' + (balance.remaining > 1 ? 's' : '') + ' restante' + (balance.remaining > 1 ? 's' : '') + ' sur ' + balance.quota + ' ce mois</div>'
       +   '</div>'
-      +   '<div class="usager-pass-bar-wrap"><div class="usager-pass-bar-fill ' + fillCls + '" style="width:' + pct + '%"></div></div>'
+      +   '<div class="usager-pass-bar-wrap"' + ' role="img" aria-label="' + balance.remaining + ' réservations restantes sur ' + balance.quota + '"' + '><div class="usager-pass-bar-fill ' + fillCls + '" style="width:' + pct + '%"></div></div>'
       +   '<div class="usager-pass-meta">Réinitialisation le ' + resetLabel + '</div>'
       + '</div>'
       + '<div class="usager-card">'
@@ -58,6 +58,6 @@ async function renderPass(container, inscription, showView) {
 
     container.querySelector('#back-pass').addEventListener('click', function() { showView('accueil'); });
   } catch (e) {
-    container.innerHTML = '<div class="usager-error">Erreur : ' + e.message + '</div>';
+    container.innerHTML = '<div class="usager-error">' + messageErreur(e) + '</div>';
   }
 }

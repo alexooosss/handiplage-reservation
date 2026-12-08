@@ -173,7 +173,7 @@
       if (!message()) return;
       var b = this; b.disabled = true; etat('Envoi de l\'essai…');
       try { var r = await appeler({ action: 'essai', sujet: $('ml-sujet').value.trim(), corps: ed.innerHTML, type: brouillon.type, piece_jointe: brouillon.pj }); etat('Essai envoyé à ' + r.a + '. Vérifiez votre boîte (et les indésirables).'); }
-      catch (e) { etat('Essai non envoyé : ' + e.message); }
+      catch (e) { etat('Essai non envoyé : ' + messageErreur(e)); }
       b.disabled = false;
     });
     $('ml-sauver-modele').addEventListener('click', async function () {
@@ -312,7 +312,7 @@
           + (r.exemples.length ? '<small>Par exemple : ' + r.exemples.map(esc).join(', ') + (r.total > r.exemples.length ? '…' : '') + '</small>' : '')
           + '<small>Aujourd\'hui : ' + r.jour.envoyes + ' / ' + r.jour.quota + ' e-mails du mailing déjà envoyés.'
           + (r.total > r.jour.restant ? ' Cet envoi sera étalé : la suite partira automatiquement' + (jours > 1 ? ' sur ' + (jours + 1) + ' jours.' : ' demain.') : '') + '</small>';
-      } catch (e) { z.textContent = 'Nombre de destinataires indisponible : ' + e.message; }
+      } catch (e) { z.textContent = 'Nombre de destinataires indisponible : ' + messageErreur(e); }
     }, 350);
   }
   function confirmer() {
@@ -341,7 +341,7 @@
         var msg = plusTard ? 'Envoi programmé (environ ' + r.total + ' destinataire' + (r.total > 1 ? 's' : '') + ' aujourd\'hui ; la liste sera établie au moment de l\'envoi).'
           : r.partis >= r.total ? 'Envoyé à ' + r.total + ' destinataire' + (r.total > 1 ? 's' : '') + '.' : r.partis + ' e-mail' + (r.partis > 1 ? 's' : '') + ' déjà partis sur ' + r.total + ' ; la suite part automatiquement (toutes les 15 minutes, dans la limite du jour).';
         corps.insertAdjacentHTML('afterbegin', '<p class="ml-succes" role="status">' + esc(msg) + '</p>');
-      } catch (e) { b.disabled = false; b.textContent = plusTard ? 'Programmer l\'envoi' : 'Envoyer maintenant'; etat('Envoi impossible : ' + e.message); }
+      } catch (e) { b.disabled = false; b.textContent = plusTard ? 'Programmer l\'envoi' : 'Envoyer maintenant'; etat('Envoi impossible : ' + messageErreur(e)); }
     });
   }
 
@@ -370,7 +370,7 @@
     corps.querySelectorAll('[data-annuler]').forEach(function (b) {
       b.addEventListener('click', async function () {
         if (!confirm('Annuler cet envoi ? Les e-mails déjà partis restent partis.')) return;
-        try { await appeler({ action: 'annuler', id: b.dataset.annuler }); historique(); } catch (e) { alert(e.message); }
+        try { await appeler({ action: 'annuler', id: b.dataset.annuler }); historique(); } catch (e) { alert(messageErreur(e)); }
       });
     });
     corps.querySelectorAll('[data-voir]').forEach(function (b) {
