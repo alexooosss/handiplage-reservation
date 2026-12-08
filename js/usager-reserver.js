@@ -330,7 +330,7 @@ function _renderSlots(slots, dateISO) {
     // Créneau réservable ou déjà réservé (cliquable pour le gérer) = vrai bouton ;
     // créneau complet ou fermé = simple texte, lu mais pas activable.
     if (s.userBooked) {
-      return '<button type="button" class="usager-slot-card usager-slot-c' + s.creneauId + ' booked" data-creneau-id="' + s.creneauId + '"' + resaAttr + ' style="border-left:4px solid ' + color + ';cursor:pointer">'
+      return '<button type="button" class="usager-slot-card usager-slot-c' + s.creneauId + ' booked" data-creneau-id="' + s.creneauId + '"' + resaAttr + ' style="--c:' + color + ';border-left:4px solid ' + color + ';cursor:pointer">'
         + '<span class="usager-slot-dot" style="background:' + color + '" aria-hidden="true"></span>'
         + '<span class="usager-slot-body usager-slot-body-booked">'
         +   '<span class="usager-slot-label">' + _escR(s.label) + '</span> '
@@ -345,9 +345,10 @@ function _renderSlots(slots, dateISO) {
       : !s.available
         ? '<span class="usager-slot-badge full-badge">Complet</span>'
         : '';
-    var places = badge ? '' : '<span class="usager-slot-places' + (s.remaining <= 3 ? ' peu' : '') + '"><b>' + s.remaining + '</b> place' + (s.remaining > 1 ? 's' : '') + '</span>';
+    var places = badge ? '' : '<span class="usager-slot-places' + (s.remaining <= 3 ? ' peu' : '') + '"><b>' + s.remaining + '</b> place' + (s.remaining > 1 ? 's' : '') + '</span>'
+      + '<span class="usager-slot-cta" aria-hidden="true">Réserver</span>';
     var balise = cls === 'full' ? 'div' : 'button type="button"';
-    return '<' + balise + ' class="usager-slot-card usager-slot-c' + s.creneauId + ' ' + cls + '" data-creneau-id="' + s.creneauId + '" style="border-left:4px solid ' + color + '">'
+    return '<' + balise + ' class="usager-slot-card usager-slot-c' + s.creneauId + ' ' + cls + '" data-creneau-id="' + s.creneauId + '" style="--c:' + color + ';border-left:4px solid ' + color + '">'
       + '<span class="usager-slot-dot" style="background:' + color + '" aria-hidden="true"></span>'
       + '<span class="usager-slot-body">'
       +   '<span class="usager-slot-label">' + _escR(s.label) + '</span> '

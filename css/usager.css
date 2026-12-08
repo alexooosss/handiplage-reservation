@@ -1385,3 +1385,74 @@ main[tabindex="-1"]:focus { outline: none; }
 .usager-week-wrap::after  { background: linear-gradient(270deg, #eef2f6 35%, rgba(238,242,246,0)); }
 .usager-week-wrap::before, .usager-week-wrap::after { top: -2px; bottom: 0; }
 .usager-week-fleche { top: calc(50% - 4px); }
+
+/* Ordinateur : les créneaux de la journée côte à côte (carte compacte : heure en haut, places en grand dessous).
+   Téléphone et tablette en portrait : toujours empilés. */
+@media (min-width: 1100px) {
+  #slots-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: stretch; }
+  #slots-list > .usager-empty { grid-column: 1 / -1; }
+  #slots-list .usager-slot-card {
+    margin: 0; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr;
+    align-items: start; column-gap: 10px; row-gap: 14px; min-height: 140px; padding: 16px; }
+  #slots-list .usager-slot-dot { margin-top: 6px; }
+  #slots-list .usager-slot-body-booked { flex-direction: column; align-items: flex-start; gap: 10px; }
+  #slots-list .usager-slot-places { grid-column: 1 / -1; align-self: end; text-align: left; }
+  #slots-list .usager-slot-places b { font-size: 2rem; }
+  #slots-list .usager-slot-badge.full-badge { margin-top: 6px; }
+}
+@media (min-width: 1100px) {
+  #slots-list .usager-slot-body { justify-self: stretch; text-align: left; }
+  #slots-list .usager-slot-body-booked { display: flex; align-items: flex-start; }
+  #slots-list .usager-slot-badge.full-badge { display: flex; align-items: flex-start; text-align: left; line-height: 1.35; }
+  #slots-list .usager-slot-badge.full-badge::before { margin-top: 1px; }
+}
+
+/* Ordinateur : cartes de créneau au contenu centré, bouton « Réserver » sous les places
+   (toute la carte reste le bouton ; « Réserver » n'est qu'un repère visuel) */
+.usager-slot-cta { display: inline-block; flex-shrink: 0; padding: 9px 14px; border-radius: 10px; background: var(--blue); color: #fff; font-weight: 700; font-size: .9375rem; line-height: 1.2; }
+@media (min-width: 1100px) {
+  #slots-list .usager-slot-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 18px 14px; }
+  #slots-list .usager-slot-dot { margin: 0; }
+  #slots-list .usager-slot-body { text-align: center; }
+  #slots-list .usager-slot-body-booked { align-items: center; gap: 12px; }
+  #slots-list .usager-slot-badge.full-badge { justify-content: center; text-align: center; margin-top: 4px; }
+  #slots-list .usager-slot-places { text-align: center; margin-top: auto; align-self: center; }
+  .usager-slot-cta { display: inline-block; margin-top: 4px; padding: 8px 22px; border-radius: 10px;
+    background: var(--blue); color: #fff; font-weight: 700; font-size: .9375rem; transition: background .15s; }
+  #slots-list .usager-slot-card:hover .usager-slot-cta { background: var(--blue-dark); }
+}
+/* Survol d'un créneau : contour de la couleur du créneau (pas en bleu) */
+.usager-slot-card:not(.full):hover { border-color: var(--c, var(--blue)); }
+
+/* Ordinateur : changement de jour en carrousel. La rangée de créneaux glisse d'un bloc
+   (l'ancien jour sort d'un côté, le nouveau entre de l'autre) ; le titre du jour change en fondu. */
+@media (min-width: 1100px) {
+  .usager-jour-suiv #slots-list > *, .usager-jour-prec #slots-list > *,
+  .usager-jour-sort-suiv #slots-list > *, .usager-jour-sort-prec #slots-list > * { animation: none; }
+  .usager-jour-suiv #slots-list      { animation: usager-entre-droite .42s cubic-bezier(.25,.8,.25,1) backwards; }
+  .usager-jour-prec #slots-list      { animation: usager-entre-gauche .42s cubic-bezier(.25,.8,.25,1) backwards; }
+  .usager-jour-sort-suiv #slots-list { animation: usager-sort-gauche .42s cubic-bezier(.25,.8,.25,1) forwards; }
+  .usager-jour-sort-prec #slots-list { animation: usager-sort-droite .42s cubic-bezier(.25,.8,.25,1) forwards; }
+  .usager-jour-suiv > .usager-card-title, .usager-jour-prec > .usager-card-title { animation: usager-titre-fondu .3s ease-out backwards; animation-delay: 0s !important; }
+  .usager-jour-sortant > .usager-card-title { visibility: hidden; animation: none; }
+  @keyframes usager-titre-fondu { from { opacity: 0; } }
+}
+@media (min-width: 1100px) and (prefers-reduced-motion: reduce) {
+  .usager-jour-suiv #slots-list, .usager-jour-prec #slots-list { animation: usager-titre-fondu .2s ease-out; }
+}
+/* Téléphone et tablette : heure à gauche, places au centre, « Réserver » à droite (sous le pouce) */
+@media (max-width: 1099px) {
+  .usager-slot-card { gap: 10px; }
+  .usager-slot-card .usager-slot-body { flex: 1 1 0; min-width: 0; }
+  .usager-slot-card .usager-slot-places { flex: 1 1 0; text-align: center; }
+  .usager-slot-card:hover .usager-slot-cta { background: var(--blue-dark); }
+}
+@media (max-width: 1099px) {
+  .usager-slot-card { padding: 14px 14px; }
+  .usager-slot-card .usager-slot-body { flex: 0 1 auto; }
+  .usager-slot-card .usager-slot-label { white-space: nowrap; }
+  .usager-slot-card.booked .usager-slot-body, .usager-slot-card.full .usager-slot-body { flex: 1 1 auto; }
+}
+/* Fond teinté de la couleur du créneau, quelle que soit la grille horaire du jour (4, 5 ou 6 créneaux).
+   Même teinte qu'avant (couleur à ~9 % sur le fond de la page). */
+.usager-slot-card[style*="--c"]:not(.full):not(.booked) { background: color-mix(in srgb, var(--c) 9.4%, #eef2f6); }
