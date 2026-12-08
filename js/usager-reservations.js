@@ -297,6 +297,16 @@ function _heureCreneau(r, quoi) {
   return s && s[quoi] ? String(s[quoi]).slice(0, 5) : null;
 }
 
+// Bandeau : horaire dans une pastille blanche, avec un rond de la couleur du créneau (lisible pour toutes les couleurs),
+// puis les autres infos (accompagnants, emplacement)
+function _horaireHero(r) {
+  var couleur = CRENEAU_COULEURS[(r.creneauId || 1) - 1] || '#90a4ae';
+  var reste = _infosResa(r).split(' · ').slice(1).join(' · ');
+  return '<span class="ur-horaire"><i style="background:' + couleur + '" aria-hidden="true"></i>'
+    + _escRes(_creneauLabelRes(r.creneauId) || ('Créneau ' + r.creneauId)) + '</span>'
+    + (reste ? '<p>' + reste + '</p>' : '');
+}
+
 // Grande carte bleue de la prochaine réservation (ou de celle en cours)
 function _heroResa(r, todayISO) {
   var d = new Date(r.date + 'T00:00:00');
@@ -309,11 +319,12 @@ function _heroResa(r, todayISO) {
   return '<div class="ur-hero">'
     + '<div class="ur-jour"><small>' + _jourCourt(d) + '</small><b>' + d.getDate() + '</b><span>' + d.toLocaleDateString('fr-FR', { month: 'short' }) + '</span></div>'
     + '<div class="ur-hero-infos">'
-    +   '<div class="ur-surtitre">' + (enCours ? 'Réservation en cours' : 'Prochaine réservation') + '</div>'
+    +   '<div class="ur-surtitre">' + (enCours ? 'Réservation en cours' : 'Prochaine réservation · ' + quand.charAt(0).toLowerCase() + quand.slice(1)) + '</div>'
     +   '<h3>' + _dateLongue(d) + '</h3>'
-    +   '<p>' + _infosResa(r) + '</p>'
-    +   '<span class="ur-dans">' + quand + '</span>'
-    +   (r.statut !== 'attente' ? ' <span class="usager-resa-statut ' + st.cls + '">' + st.lbl + '</span>' : '')
+    +   '<div class="ur-hero-ligne">'
+    +     _horaireHero(r)
+    +     (r.statut !== 'attente' ? '<span class="usager-resa-statut ' + st.cls + '">' + st.lbl + '</span>' : '')
+    +   '</div>'
     + '</div>'
     + (canCancel ? _boutonAnnuler(r, 'ur-annuler-clair') : '')
     + '</div>';

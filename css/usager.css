@@ -1456,3 +1456,75 @@ main[tabindex="-1"]:focus { outline: none; }
 /* Fond teinté de la couleur du créneau, quelle que soit la grille horaire du jour (4, 5 ou 6 créneaux).
    Même teinte qu'avant (couleur à ~9 % sur le fond de la page). */
 .usager-slot-card[style*="--c"]:not(.full):not(.booked) { background: color-mix(in srgb, var(--c) 9.4%, #eef2f6); }
+/* Prochaine réservation (écran large) : « Annuler » plus grand et centré verticalement dans le bandeau */
+@container (min-width: 521px) {
+  .ur-hero .usager-cancel-btn.ur-annuler-clair { align-self: center; padding: 11px 24px; font-size: 1rem; font-weight: 700;
+    border: 2px solid rgba(255,255,255,.75); border-radius: 12px; }
+}
+/* Bandeau « Prochaine réservation » remanié : la date en titre, puis sur une même ligne l'horaire
+   et « Dans 4 jours » juste à sa droite ; tailles légèrement augmentées, sans excès. */
+.ur-hero-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 2px; }
+.ur-hero-ligne p { font-size: 1rem; font-weight: 600; opacity: 1; margin: 0; }
+.ur-hero-ligne .ur-dans { margin-top: 0; font-size: .875rem; padding: 3px 11px; background: rgba(255,255,255,.22); }
+.ur-hero h3 { font-size: 1.3rem; line-height: 1.25; margin: 2px 0 4px; }
+.ur-surtitre { opacity: .9; }
+.ur-hero .usager-cancel-btn.ur-annuler-clair { border: 2px solid rgba(255,255,255,.75); color: #fff; font-size: 1rem; font-weight: 700; border-radius: 12px; }
+@container (max-width: 520px) {
+  .ur-hero .usager-cancel-btn.ur-annuler-clair { padding: 11px; }
+}
+@container (min-width: 521px) {
+  .ur-hero { padding: 20px 24px; gap: 20px; }
+  .ur-jour { width: 80px; }
+  .ur-jour b { font-size: 2.05rem; }
+  .ur-hero h3 { font-size: 1.45rem; }
+  .ur-hero-ligne p { font-size: 1.0625rem; }
+  .ur-hero-ligne .ur-dans { font-size: .9375rem; }
+}
+/* Mes réservations : textes légèrement plus grands sur écran large */
+@container (min-width: 521px) {
+  .ur-petit { font-size: .9375rem; }
+  .ur-txt b { font-size: 1.0625rem; }
+  .ur-txt span, .ur-bilan { font-size: .9375rem; }
+}
+/* Horaire du bandeau : pastille arrondie aux couleurs du créneau, liseré blanc pour la détacher du fond bleu */
+.ur-horaire { display: inline-block; font-size: 1.125rem; font-weight: 800; line-height: 1.2; padding: 5px 13px; border-radius: 10px;
+  border: 2px solid rgba(255,255,255,.85); box-shadow: 0 2px 8px rgba(0,0,0,.15); white-space: nowrap; }
+@container (min-width: 521px) { .ur-horaire { font-size: 1.25rem; padding: 6px 15px; } }
+.ur-hero-ligne { gap: 8px 12px; margin-top: 4px; }
+/* Bandeau v2 : pastille blanche + rond de couleur ; « dans 4 jours » dans le surtitre ; Annuler discret à droite sur téléphone */
+.ur-horaire { background: #fff; color: #0f1b2e; border: 0; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.ur-horaire i { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(15,27,46,.12); }
+.ur-surtitre { opacity: 1; }
+@container (max-width: 520px) {
+  .ur-hero .usager-cancel-btn.ur-annuler-clair { width: auto; margin-left: auto; min-height: 44px; padding: 10px 24px; }
+}
+@container (max-width: 520px) {
+  .ur-hero .ur-hero-infos { flex: 1 1 calc(100% - 78px); }   /* infos sur toute la largeur restante : « Annuler » passe dessous, à droite */
+}
+/* Écran large : l'horaire à droite de la date */
+@container (min-width: 521px) {
+  .ur-hero-infos { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 6px; }
+  .ur-hero-infos > .ur-surtitre { flex-basis: 100%; }
+  .ur-hero-infos > h3 { margin: 0; }
+  .ur-hero-infos > .ur-hero-ligne { margin: 0; }
+}
+/* Téléphone : bandeau simplifié. La vignette de date (redite de « Samedi 12 décembre ») disparaît ;
+   surtitre, date, puis l'horaire à gauche et « Annuler » à droite sur la même ligne. */
+@container (max-width: 520px) {
+  .ur-hero { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 12px; padding: 16px 18px; }
+  .ur-hero .ur-jour { display: none; }
+  .ur-hero .ur-hero-infos { grid-column: 1; min-width: 0; }
+  .ur-hero .usager-cancel-btn.ur-annuler-clair { grid-column: 2; margin: 0; align-self: end; }
+  .ur-hero h3 { font-size: 1.3rem; margin: 2px 0 10px; }
+}
+@container (max-width: 520px) {
+  .ur-hero .ur-hero-infos { display: contents; }
+  .ur-hero .ur-hero-infos > .ur-surtitre, .ur-hero .ur-hero-infos > h3 { grid-column: 1 / -1; }
+  .ur-hero .ur-hero-infos > .ur-hero-ligne { grid-column: 1; align-self: center; }
+  .ur-hero .usager-cancel-btn.ur-annuler-clair { align-self: start; }
+}
+/* Téléphone : même écart entre chaque ligne du bandeau (surtitre, date, horaire) */
+@container (max-width: 520px) {
+  .ur-hero { row-gap: 10px; padding: 18px; }
+  .ur-hero .ur-hero-infos > .ur-surtitre, .ur-hero .ur-hero-infos > h3, .ur-hero .ur-hero-infos > .ur-hero-ligne { margin: 0; line-height: 1.2; }
+}
