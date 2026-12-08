@@ -693,3 +693,5 @@ body.rec-page { background: #f6f8fb; }
 .pub-check input, .pub-radio input { width: 24px; height: 24px; margin: 0; }
 /* « .pub-field label » (display: block) l'emportait : la case et son texte n'étaient pas alignés */
 .pub-field .pub-check, .pub-field .pub-radio { display: flex; margin-bottom: 0; }
+/* Lot D : les exemples (« ex. 06600 ») ne doivent pas ressembler à une réponse déjà saisie */
+.pub-field input::placeholder, .pub-field textarea::placeholder { font-style: italic; color: #6b7385; }

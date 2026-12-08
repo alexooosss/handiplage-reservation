@@ -19,6 +19,7 @@ function renderContact(container, inscription, showView) {
     +     '<option value="Question générale">Question générale</option>'
     +     '<option value="Problème avec ma réservation">Problème avec ma réservation</option>'
     +     '<option value="Accessibilité / matériel">Accessibilité / matériel</option>'
+    +     '<option value="Modifier mes informations">Modifier mes informations</option>'
     +     '<option value="Autre">Autre</option>'
     +   '</select>'
     +   '<div class="usager-contact-form">'
@@ -44,6 +45,16 @@ function renderContact(container, inscription, showView) {
   document.getElementById('contact-back').addEventListener('click', function() {
     showView('accueil');
   });
+
+  // Venu de « Mon compte » : sujet choisi et début de message à compléter
+  if (window._contactPrerempli) {
+    var pre = window._contactPrerempli; window._contactPrerempli = null;
+    document.getElementById('contact-sujet').value = pre.sujet;
+    var zone = document.getElementById('contact-msg');
+    zone.value = pre.message;
+    zone.focus();
+    zone.setSelectionRange(zone.value.length, zone.value.length);
+  }
 
   document.getElementById('btn-contact-send').addEventListener('click', async function() {
     var btn    = document.getElementById('btn-contact-send');

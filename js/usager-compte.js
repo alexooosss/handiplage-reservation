@@ -30,10 +30,19 @@ function renderCompte(container, inscription, showView) {
     +   _infoRow('Email',     inscription.mail)
     +   _infoRow('Téléphone', inscription.telephone)
     +   _infoRow('Ville',     inscription.ville ? (inscription.codePostal ? inscription.codePostal + ' ' : '') + inscription.ville : '—')
+    +   '<div class="usager-compte-modif">'
+    +     '<p>Une information a changé ou est inexacte ? L’équipe la corrige pour vous.</p>'
+    +     '<button type="button" class="usager-btn usager-btn-ghost" id="btn-compte-modif">Demander une correction</button>'
+    +   '</div>'
     + '</div>'
     + securiteHtml;
 
   container.querySelector('#back-compte').addEventListener('click', function() { showView('accueil'); });
+  // Ouvre « Contact » avec le sujet choisi et un début de message à compléter
+  container.querySelector('#btn-compte-modif').addEventListener('click', function() {
+    window._contactPrerempli = { sujet: 'Modifier mes informations', message: 'Bonjour, merci de corriger mes informations :\n- ' };
+    showView('contact');
+  });
   if (inscription.isDemo) return;   // pas de formulaire de mot de passe pour la démo
 
   var btnChangePwd = container.querySelector('#btn-change-pwd');

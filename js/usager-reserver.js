@@ -107,16 +107,21 @@ async function renderReserver(container, inscription, showView) {
 
 function _renderReserverContent(container, inscription, showView, days, dateKeys, selectedDate, sens) {
   var dayFr    = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
-  var monthsFr = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+  var monthsFr = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 
   // Jours = vrais boutons (clavier + lecteur d'écran). Le libellé lu est la date en toutes
   // lettres et la disponibilité ; l'affichage abrégé (« lun. 6 ») est masqué aux lecteurs d'écran.
-  var weekBar = '<div class="usager-week-bar" role="group" aria-label="Choisir un jour">';
+  var weekBar = '<div class="usager-week-wrap">'
+    + '<button type="button" class="usager-week-fleche g" tabindex="-1" aria-hidden="true">‹</button>'
+    + '<button type="button" class="usager-week-fleche d" tabindex="-1" aria-hidden="true">›</button>'
+    + '<div class="usager-week-bar" role="group" aria-label="Choisir un jour">';
   var lastMonth = -1;
   dateKeys.forEach(function(dateISO) {
     var d        = new Date(dateISO + 'T00:00:00');
     var slots    = _filterSlotsByCutoff(days[dateISO], dateISO);
     var hasAvail = slots.some(function(s) { return s.available; });
+    var restantes = slots.reduce(function(n, s) { return n + (s.available && !s.dayLimit ? (s.remaining || 0) : 0); }, 0);
+    var peu      = hasAvail && restantes > 0 && restantes <= _PEU_DE_PLACES;
     var cls      = hasAvail ? (dateISO === selectedDate ? 'selected available' : 'available') : 'full';
     if (dateISO === selectedDate) cls = hasAvail ? 'selected available' : 'selected full';
     // Séparateur de mois (décoratif : le mois est déjà dans le libellé de chaque jour)
@@ -127,13 +132,13 @@ function _renderReserverContent(container, inscription, showView, days, dateKeys
     var dateLue = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     weekBar += '<button type="button" class="usager-day-btn ' + cls + '" data-date="' + dateISO + '"'
       + ' aria-pressed="' + (dateISO === selectedDate) + '"'
-      + ' aria-label="' + dateLue + (hasAvail ? ', places disponibles' : ', complet') + '">'
+      + ' aria-label="' + dateLue + (hasAvail ? (peu ? ', peu de places' : ', places disponibles') : ', complet') + '">'
       + '<span class="usager-day-letter" aria-hidden="true">' + dayFr[d.getDay()] + '</span>'
       + '<span class="usager-day-num" aria-hidden="true">' + d.getDate() + '</span>'
-      + (hasAvail ? '<span class="usager-day-dot" aria-hidden="true"></span>' : '<span class="usager-day-vide" aria-hidden="true"></span>')
+      + (hasAvail ? '<span class="usager-day-dot' + (peu ? ' peu' : '') + '" aria-hidden="true"></span>' : '<span class="usager-day-vide" aria-hidden="true"></span>')
       + '</button>';
   });
-  weekBar += '</div>';
+  weekBar += '</div></div>';
 
   var slotsHtml = _renderSlots(days[selectedDate] || [], selectedDate);
 
@@ -151,6 +156,7 @@ function _renderReserverContent(container, inscription, showView, days, dateKeys
 
   var barre = container.querySelector('.usager-week-bar');
   _barreGlissable(barre);
+  _barreFondu(barre);
 
   container.querySelectorAll('.usager-day-btn').forEach(function(btn) {
     btn.addEventListener('click', function() {
@@ -227,6 +233,31 @@ function _cascade(jour) {
 
 // Ordinateur : la barre des jours se fait glisser à la souris (main), et la molette la fait défiler
 // de gauche à droite. Au doigt, le défilement natif reste inchangé.
+// Seuil « peu de places » pour une journée (toutes les places restantes des créneaux réservables)
+var _PEU_DE_PLACES = 5;
+
+// Fondu + flèche sur le bord où il reste des jours cachés ; la flèche fait défiler d'une bonne partie de la barre
+function _barreFondu(barre) {
+  if (!barre) return;
+  var cadre = barre.parentElement;
+  if (!cadre || !cadre.classList.contains('usager-week-wrap')) return;
+  function maj() {
+    var max = barre.scrollWidth - barre.clientWidth;
+    cadre.classList.toggle('peut-g', barre.scrollLeft > 4);
+    cadre.classList.toggle('peut-d', barre.scrollLeft < max - 4);
+  }
+  barre.addEventListener('scroll', maj, { passive: true });
+  window.addEventListener('resize', maj);
+  cadre.querySelectorAll('.usager-week-fleche').forEach(function(f) {
+    f.addEventListener('click', function() {
+      var pas = Math.max(160, barre.clientWidth * 0.7) * (f.classList.contains('g') ? -1 : 1);
+      barre.scrollBy({ left: pas, behavior: 'smooth' });
+    });
+  });
+  maj();
+  requestAnimationFrame(maj);
+}
+
 function _barreGlissable(barre) {
   if (!barre) return;
   var depart = null;
@@ -313,7 +344,8 @@ function _renderSlots(slots, dateISO) {
       ? '<span class="usager-slot-badge full-badge">Limite journalière atteinte</span>'
       : !s.available
         ? '<span class="usager-slot-badge full-badge">Complet</span>'
-        : '<span class="usager-slot-badge">' + s.remaining + ' place' + (s.remaining > 1 ? 's' : '') + '</span>';
+        : '';
+    var places = badge ? '' : '<span class="usager-slot-places' + (s.remaining <= 3 ? ' peu' : '') + '"><b>' + s.remaining + '</b> place' + (s.remaining > 1 ? 's' : '') + '</span>';
     var balise = cls === 'full' ? 'div' : 'button type="button"';
     return '<' + balise + ' class="usager-slot-card usager-slot-c' + s.creneauId + ' ' + cls + '" data-creneau-id="' + s.creneauId + '" style="border-left:4px solid ' + color + '">'
       + '<span class="usager-slot-dot" style="background:' + color + '" aria-hidden="true"></span>'
@@ -321,6 +353,7 @@ function _renderSlots(slots, dateISO) {
       +   '<span class="usager-slot-label">' + _escR(s.label) + '</span> '
       +   badge
       + '</span>'
+      + places
       + '</' + (cls === 'full' ? 'div' : 'button') + '>';
   }).join('');
 }

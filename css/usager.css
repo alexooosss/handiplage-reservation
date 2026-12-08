@@ -1344,3 +1344,44 @@ main[tabindex="-1"]:focus { outline: none; }
 .usager-btn-primary:disabled  { background: #5d6f86; color: #fff; }
 .ur-surtitre                  { opacity: 1; }
 .usager-evt.annule            { opacity: 1; color: #4a5260; }
+
+/* ═══ Lot D : espace usager ═══ */
+/* Mon compte : demander une correction */
+.usager-compte-modif { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.usager-compte-modif p { margin: 0 0 10px; color: #4a5260; font-size: .9375rem; }
+
+/* Barre des jours : fondu et flèche sur le bord quand des jours sont cachés */
+.usager-week-wrap { position: relative; }
+.usager-week-wrap::before, .usager-week-wrap::after {
+  content: ""; position: absolute; top: 0; bottom: 24px; width: 56px; pointer-events: none; z-index: 1;
+  opacity: 0; transition: opacity .2s; }
+.usager-week-wrap::before { left: 0; background: linear-gradient(90deg, #eef2f7 15%, rgba(238,242,247,0)); }
+.usager-week-wrap::after { right: 0; background: linear-gradient(270deg, #eef2f7 15%, rgba(238,242,247,0)); }
+.usager-week-wrap.peut-g::before, .usager-week-wrap.peut-d::after { opacity: 1; }
+.usager-week-fleche {
+  position: absolute; top: calc(50% - 16px); transform: translateY(-50%); z-index: 2;
+  width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid #cfd8e3; background: #fff; color: #05559b;
+  font: inherit; font-size: 20px; font-weight: 700; line-height: 1; padding: 0 0 2px; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15,27,46,.12); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.usager-week-fleche.g { left: 4px; }
+.usager-week-fleche.d { right: 4px; }
+.usager-week-wrap.peut-g .usager-week-fleche.g, .usager-week-wrap.peut-d .usager-week-fleche.d { opacity: 1; pointer-events: auto; }
+.usager-week-fleche:hover { background: #eaf2fb; border-color: #05559b; }
+.usager-month-sep { font-size: .8125rem; }
+
+/* Jour avec peu de places : pastille ambre */
+.usager-day-dot.peu { background: #b45309; width: 8px; height: 8px; }
+.usager-day-btn.selected .usager-day-dot.peu { background: #ffd8a8; }
+
+/* Créneau : places restantes en grand, à droite */
+.usager-slot-places { flex-shrink: 0; text-align: right; color: var(--green); font-size: .875rem; font-weight: 700; line-height: 1.1; }
+.usager-slot-places b { display: block; font-size: 1.6rem; font-weight: 800; }
+.usager-slot-places.peu { color: #8a4b00; }
+/* Flèche discrète : simple chevron gris, sans fond */
+.usager-week-fleche { background: transparent; border: 0; box-shadow: none; color: #6b7385; font-size: 26px; font-weight: 400; width: 24px; }
+.usager-week-fleche:hover { background: transparent; color: #4a5260; }
+.usager-week-wrap::before, .usager-week-wrap::after { width: 64px; }
+.usager-week-wrap::before { background: linear-gradient(90deg, #eef2f6 35%, rgba(238,242,246,0)); }
+.usager-week-wrap::after  { background: linear-gradient(270deg, #eef2f6 35%, rgba(238,242,246,0)); }
+.usager-week-wrap::before, .usager-week-wrap::after { top: -2px; bottom: 0; }
+.usager-week-fleche { top: calc(50% - 4px); }

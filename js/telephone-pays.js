@@ -113,7 +113,7 @@
       var nom = nomPays(etat.code);
       bouton.innerHTML = '<span class="telp-drapeau" aria-hidden="true">' + drapeau(etat.code) + '</span><span class="telp-ind">+' + INDICATIFS[etat.code] + '</span><span class="telp-fl" aria-hidden="true">▾</span>';
       bouton.setAttribute('aria-label', 'Pays du numéro : ' + nom + ', indicatif +' + INDICATIFS[etat.code] + '. Changer');
-      input.placeholder = EXEMPLES[etat.code] || 'Numéro';
+      input.placeholder = EXEMPLES[etat.code] ? 'ex. ' + EXEMPLES[etat.code] : 'Numéro';
     }
     function remplir(filtre) {
       var f = sansAccent(filtre || '').replace(/^\+/, '');
