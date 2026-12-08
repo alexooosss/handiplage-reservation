@@ -5076,3 +5076,37 @@ header#app-header .header-logout-btn svg { display: block; flex-shrink: 0; }
   header#app-header .header-logout-txt { display: none; }
   header#app-header .header-logout-btn { padding: 0; width: 32px; height: 32px; justify-content: center; }
 }
+
+/* ═══ Lot C : une couleur = un sens ═══
+   Bleu = aujourd'hui / la semaine en cours. Ambre doux = à traiter, alerte, absence (jamais de rouge).
+   Orange vif = l'action principale de l'écran. Les couleurs des créneaux ne changent pas. */
+.nb-today, .entr-bulk-t:not(.entr-bulk-t-closed) { background: #05559b; color: #fff; }
+.entr-th-today { background: #05559b !important; }
+.entr-th-today .entr-day-num, .entr-th-today .entr-day-wd, .entr-today-tag { color: #fff !important; }
+.entr-td-today { background: #eef5fc !important; box-shadow: inset 2px 0 0 #05559b, inset -2px 0 0 #05559b; }
+.plan-nav-today { background: #05559b; color: #fff; }
+.plan-nav-today:hover { filter: none; background: #03437a; }
+.planning-grid-header.today, .planning-grid-header.pgh-btn.today { background: #05559b; color: #fff; box-shadow: 0 4px 14px rgba(5,85,155,.3); }
+.planning-grid-header.pgh-btn.today:hover { background: #03437a; }
+.planning-grid-header.today .pgh-regler { color: #fff; opacity: .9; }
+.pgh-today-tag { opacity: 1; }
+.planning-cell.today-col { border-color: #05559b; box-shadow: 0 0 0 2px #05559b, 0 3px 10px rgba(5,85,155,.16); }
+
+/* Ambre doux (comme « Demandes à valider » dans Groupes) */
+.idb-kpi.k-alerte, .idb-traiter.a-faire { border-color: #f0b46a; box-shadow: 0 0 0 3px #fff3e0; }
+.k-wait .idb-kpi-n { background: #fff3e0; color: #8a4b00; }
+.k-ko .idb-kpi-n { background: #eef0f3; color: #4a5260; }
+.idb-count, .mx-seg-c { background: #b45309; color: #fff; }
+.idb-traiter.a-faire .idb-card-t::before { content: "⚠ "; color: #b45309; }
+.gpd-alerte, .evs-suppr-alerte, .stats-col-absent { color: #8a4b00; }
+.gpd-alerte { background: #fff3e0; border-radius: 10px; padding: 8px 12px; }
+.insc-hs-absent { background: #fff3e0; color: #8a4b00; }
+.absence-niveau { font-weight: 800; }
+.absence-niveau.ok { color: #1b5e20; }
+.absence-niveau.attention, .absence-niveau.bloque { color: #8a4b00; }
+/* En-tête : onglets un peu plus aérés quand la place le permet (ordinateur, et tablette où « Plus » regroupe les autres) */
+@media (min-width: 1501px) { header#app-header .staff-tabs { gap: 14px; } }
+@media (min-width: 641px) and (max-width: 1300px) { header#app-header .staff-tabs { gap: 10px; } }
+/* Événements : « Nouvel événement » est l'action principale de l'écran → orange, comme « Nouvelle inscription » et « Nouveau groupe » */
+#evs-nouveau, #evs-nouveau-vide { background: linear-gradient(135deg, var(--accent-light), var(--accent)); border-color: transparent; color: #0f1b2e; }
+#evs-nouveau:hover, #evs-nouveau-vide:hover { filter: brightness(1.05); }

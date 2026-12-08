@@ -1326,3 +1326,21 @@ main[tabindex="-1"]:focus { outline: none; }
 .usager-evt-unique:empty { display: none; }
 .usager-evt-inscrire[hidden], .usager-evt-desinscrire[hidden] { display: none; }
 .usager-evt-cr-quand span:only-child { font-size: 18px; }
+
+/* ═══ Lot C : contrastes de l'espace usager ═══
+   Plus de transparence pour « indisponible » (texte illisible) : fonds gris pleins, textes ≥ 4,5:1,
+   et un repère (icône ou mot) en plus de la couleur. Les couleurs des créneaux ne changent pas. */
+.usager-day-btn.full          { opacity: 1; background: #eef0f3; border-color: #d5dae1; border-style: dashed; color: #4a5260; }
+.usager-day-btn.full .usager-day-vide::before { content: ""; display: block; width: 12px; height: 2px; border-radius: 2px; background: currentColor; margin: 5px auto 0; }
+.usager-day-btn.selected.full { background: var(--blue); border-color: var(--blue); border-style: solid; color: #fff; }
+.usager-day-btn.past          { opacity: 1; background: #f5f6f8; color: #5b6576; }
+.usager-month-sep             { opacity: 1; color: #5b6576; }
+.usager-slot-card.full        { opacity: 1; background: #f3f4f6; color: #3d4757; }
+.usager-slot-card.full:hover  { background: #f3f4f6; }
+.usager-slot-badge.full-badge { color: #4a5260; display: inline-flex; align-items: center; gap: 5px; }
+.usager-slot-badge.full-badge::before { content: "⊘"; font-size: 1rem; line-height: 1; }
+.usager-tile-pass-off         { opacity: 1; background: #5d6f86; border-color: #5d6f86; }
+.usager-tile-pass-off:hover   { background: #4f5f74; border-color: #4f5f74; }
+.usager-btn-primary:disabled  { background: #5d6f86; color: #fff; }
+.ur-surtitre                  { opacity: 1; }
+.usager-evt.annule            { opacity: 1; color: #4a5260; }
