@@ -5104,8 +5104,8 @@ header#app-header .header-logout-btn svg { display: block; flex-shrink: 0; }
 .absence-niveau { font-weight: 800; }
 .absence-niveau.ok { color: #1b5e20; }
 .absence-niveau.attention, .absence-niveau.bloque { color: #8a4b00; }
-/* En-tête : onglets un peu plus aérés quand la place le permet (ordinateur, et tablette où « Plus » regroupe les autres) */
-@media (min-width: 1501px) { header#app-header .staff-tabs { gap: 14px; } }
+/* En-tête sur tablette : « Plus » regroupe les onglets secondaires, il reste de la place pour aérer les autres.
+   Pas sur ordinateur : les 9 onglets y tiennent tout juste sur une ligne. */
 @media (min-width: 641px) and (max-width: 1300px) { header#app-header .staff-tabs { gap: 10px; } }
 /* Événements : « Nouvel événement » est l'action principale de l'écran → orange, comme « Nouvelle inscription » et « Nouveau groupe » */
 #evs-nouveau, #evs-nouveau-vide { background: linear-gradient(135deg, var(--accent-light), var(--accent)); border-color: transparent; color: #0f1b2e; }
