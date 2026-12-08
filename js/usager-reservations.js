@@ -57,9 +57,9 @@ async function renderReservations(container, inscription, showView) {
         + nextReset.toLocaleDateString('fr-FR', { month: 'long' });
       cartes.push('<div class="ur-stat">'
         + '<small>Pass de ' + nomMoisCourant() + '</small>'
-        + '<div class="ur-n ur-pass ' + niveau + '">' + balance.remaining + '<span> restante' + (balance.remaining > 1 ? 's' : '') + ' sur ' + balance.quota + '</span></div>'
+        + '<div class="ur-n ur-pass ' + niveau + '">' + balance.remaining + '<span> /' + balance.quota + '</span></div>'
         + '<div class="ur-barre ' + niveau + '"' + ' role="img" aria-label="' + balance.remaining + ' réservations restantes sur ' + balance.quota + '"' + '><i style="width:' + pct + '%"></i></div>'
-        + '<div class="ur-petit">' + balance.used + ' utilisée' + (balance.used > 1 ? 's' : '') + ' ce mois. Repart à ' + PASS_QUOTA + ' le ' + resetLabel + '. Les réservations non utilisées ne sont pas reportées.</div>'
+        + '<div class="ur-petit">Restante' + (balance.remaining > 1 ? 's' : '') + ' ce mois (' + balance.used + ' utilisée' + (balance.used > 1 ? 's' : '') + '). Repart à ' + PASS_QUOTA + ' le ' + resetLabel + '. Les réservations non utilisées ne sont pas reportées.</div>'
         + '</div>');
     }
 

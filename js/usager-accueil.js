@@ -74,11 +74,11 @@ async function renderAccueil(container, inscription, showView) {
     } else if (inscription.passActif) {
       passCard = '<div class="usager-summary-card usager-summary-pass">'
         +   '<div class="usager-summary-label">Pass de ' + nomMoisCourant() + '</div>'
-        +   '<div class="usager-summary-value">' + balance.remaining + ' <small style="font-size:.6em;font-weight:600;color:#5b6576">restante' + (balance.remaining > 1 ? 's' : '') + ' sur ' + balance.quota + '</small></div>'
+        +   '<div class="usager-summary-value">' + balance.remaining + '<span style="font-size:.75em;font-weight:700;color:#5b6576;margin-left:2px">/' + balance.quota + '</span></div>'
         +   '<div class="usager-pass-bar-wrap" style="margin-top:8px"' + ' role="img" aria-label="' + balance.remaining + ' réservations restantes sur ' + balance.quota + '"' + '>'
         +     '<div class="usager-pass-bar-fill ' + fillCls + '" style="width:' + pct + '%"></div>'
         +   '</div>'
-        +   '<div class="usager-summary-sub">' + balance.used + ' utilisée' + (balance.used > 1 ? 's' : '') + ' ce mois</div>'
+        +   '<div class="usager-summary-sub">restante' + (balance.remaining > 1 ? 's' : '') + ' ce mois</div>'
         + '</div>';
     } else {
       passCard = '<div class="usager-summary-card">'
