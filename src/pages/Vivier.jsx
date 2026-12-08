@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { accord } from "../data.js";
 import { Mail, Copy, Trash2, UserPlus, Send, Loader2, Plus, X, Check } from "lucide-react";
 import { supabase, RESERVATION_URL } from "../supabase.js";
 import { Panel, Field } from "../ui.jsx";
@@ -41,7 +42,7 @@ export default function Vivier({ saison, say, inviter }) {
     const e = error ? (await error.context?.json?.().catch(() => null))?.error || error.message : data?.error;
     if (e) { await demander(); say(`Envoi automatique impossible (${e}). Les liens sont préparés : utilisez « Écrire » sur chaque ligne.`); return; }
     await charger(); setChoix([]);
-    say(`${data.envoyes} e-mail(s) envoyé(s)${data.ignores ? `, ${data.ignores} personne(s) ayant déjà répondu` : ""}${data.echecs?.length ? `. Échec pour : ${data.echecs.join(", ")}` : "."}`);
+    say(`${accord(data.envoyes, `${data.envoyes} e-mail(s) envoyé(s)`)}${data.ignores ? `, ${accord(data.ignores, `${data.ignores} personne(s)`)} ayant déjà répondu` : ""}${data.echecs?.length ? `. Échec pour : ${data.echecs.join(", ")}` : "."}`);
   };
   const demander = async () => {
     const cibles = (liste || []).filter((v) => choix.includes(v.id));
@@ -54,8 +55,8 @@ export default function Vivier({ saison, say, inviter }) {
       if (error) echecs++;
     }
     await charger(); setChoix([]);
-    say(echecs ? `${echecs} demande(s) n’ont pas pu être préparées : vérifiez la connexion internet.`
-      : `Demande(s) préparée(s). Envoyez-les avec le bouton « Écrire » de chaque ligne (l’envoi automatique arrivera avec les e-mails).`);
+    say(echecs ? `${accord(echecs, `${echecs} demande(s)`)} ${echecs > 1 ? "n’ont" : "n’a"} pas pu être ${echecs > 1 ? "préparées" : "préparée"} : vérifiez la connexion internet.`
+      : `Demandes préparées. Envoyez-les avec le bouton « Écrire » de chaque ligne (l’envoi automatique arrivera avec les e-mails).`);
   };
   const retirer = async (v) => {
     if (!window.confirm(`Retirer ${v.prenom} ${v.nom.toUpperCase()} des anciens handiplagistes ? Ses informations seront supprimées.`)) return;

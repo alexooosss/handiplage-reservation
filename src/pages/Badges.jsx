@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Info, Sparkles, ArrowRight, Image as ImageIcon, Printer, Loader2 } from "lucide-react";
 import { PageHead, Panel, RoleDot, PersonName, Stepper } from "../ui.jsx";
-import { pkey, fullName } from "../data.js";
+import { pkey, fullName, accord } from "../data.js";
 
 const NAVY = "oklch(28% 0.08 268)";
 export const THEMES = {
@@ -178,9 +178,9 @@ export default function Badges({ team: monthTeam, badges, setBadges, say }) {
 
   return (
     <>
-      <PageHead title="Badges nominatifs" sub={`${count} badges · ${pages} ${print.layout === "sheet" ? "planche(s) A4" : "page(s)"} · ${FORMATS[print.format][0]} · ${print.color === "cmyk" ? "CMJN imprimeur" : "RVB bureau"}`}>
+      <PageHead title="Badges nominatifs" sub={`${count} badges · ${pages} ${print.layout === "sheet" ? accord(pages, "planche(s) A4") : accord(pages, "page(s)")} · ${FORMATS[print.format][0]} · ${print.color === "cmyk" ? "CMJN imprimeur" : "RVB bureau"}`}>
       </PageHead>
-      {todo.length > 0 && <div className="todo"><button className="todo-item magenta" onClick={() => { const beforeB = badges; setTeam((t) => t.map((a) => ({ ...a, badge: "ok" }))); say(`${todo.length} badges marqués comme créés.`, () => setBadges(beforeB)); }}><Sparkles size={16} />{todo.length} personne(s) de l’équipe sans badge à jour · tout créer<ArrowRight size={15} className="arrow" /></button></div>}
+      {todo.length > 0 && <div className="todo"><button className="todo-item magenta" onClick={() => { const beforeB = badges; setTeam((t) => t.map((a) => ({ ...a, badge: "ok" }))); say(`${todo.length} badges marqués comme créés.`, () => setBadges(beforeB)); }}><Sparkles size={16} />{accord(todo.length, `${todo.length} personne(s)`)} de l’équipe sans badge à jour · tout créer<ArrowRight size={15} className="arrow" /></button></div>}
 
       <div className="badge-layout">
         <div className="stack">

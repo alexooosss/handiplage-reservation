@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { accord } from "../data.js";
 import { Mail, Send, ShieldCheck, History, RotateCcw, Save, Loader2 } from "lucide-react";
 import { supabase } from "../supabase.js";
 import { Panel, Field } from "../ui.jsx";
@@ -33,7 +34,7 @@ export function EmailsEtConservation({ say, partie = "tout" }) {
     const e = await erreurFonction(error, data);
     if (e) return say(`Bilan non envoyé : ${e}`);
     const smtp = data?.smtp === "ok" ? "SMTP : OK." : `SMTP en échec (${data?.smtp}) : vérifiez les secrets BREVO_SMTP_LOGIN et BREVO_SMTP_KEY.`;
-    say(`Bilan envoyé à ${data?.envoyes ?? 0} responsable(s) par l’API. ${smtp}${data?.echecs?.length ? ` Échecs : ${data.echecs.join(", ")}` : ""}`);
+    say(`Bilan envoyé à ${accord(data?.envoyes ?? 0, `${data?.envoyes ?? 0} responsable(s)`)} par l’API. ${smtp}${data?.echecs?.length ? ` Échecs : ${data.echecs.join(", ")}` : ""}`);
   };
   if (erreur) return <Panel title={<><Mail size={16} style={{ verticalAlign: -3 }} /> E-mails et conservation</>}><p className="muted" style={{ margin: 0 }}>Ces réglages apparaîtront une fois la migration « lot 3 » exécutée dans Supabase.</p></Panel>;
   if (!r) return null;

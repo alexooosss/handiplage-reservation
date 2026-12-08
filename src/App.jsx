@@ -9,7 +9,7 @@ import {
   monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear,
   resoudreConditions, verifierConditions, conditionDepuisSouhait, conditionsDuMois, fixSeason,
   regles, definirAbsences, cellulesParPersonne, changementsPublies, OT_ADD, simulationTest, suiteAvant,
-  installerGrilles, installerGrillesTest, figerHoraires, horairesDuMois, minDuJour } from "./data.js";
+  installerGrilles, installerGrillesTest, figerHoraires, horairesDuMois, minDuJour, accord } from "./data.js";
 import { Avatar } from "./ui.jsx";
 import Planning from "./pages/Planning.jsx";
 import Equipe from "./pages/Equipe.jsx";
@@ -462,7 +462,7 @@ export default function App() {
     setPlans((p) => ({ ...p, [mk]: nouveau }));
     noterGeneration([mk]);
     setSel(null); setPage("planning"); setConfirm(null);
-    say(`Planning ${deM(mName)} généré : ${dates.length} jours, ${team.length} personnes.${ecarts.length ? ` ${oblig ? `${oblig} condition(s) obligatoire(s)` : `${ecarts.length} souhait(s)`} non respecté(s) : détail dans « À traiter ».` : " Toutes les conditions sont respectées."}`, before ? () => setPlans((p) => ({ ...p, [mk]: before })) : null);
+    say(`Planning ${deM(mName)} généré : ${dates.length} jours, ${team.length} personnes.${ecarts.length ? ` ${oblig ? accord(oblig, `${oblig} condition(s) obligatoire(s) non respectée(s)`) : accord(ecarts.length, `${ecarts.length} souhait(s) non respecté(s)`)} : détail dans « À traiter ».` : " Toutes les conditions sont respectées."}`, before ? () => setPlans((p) => ({ ...p, [mk]: before })) : null);
   };
   // Copie des conditions utilisées à la génération (pour voir ensuite ce qui a changé depuis)
   const noterGeneration = (ms) => setDb((d) => ({ ...d, generations: { ...(d.generations || {}), ...Object.fromEntries(ms.map((m) => [m, { at: Date.now(), by: nomAffiche, conditions: clone(conditionsDuMois(d.conditions, m)) }])) } }));
@@ -583,7 +583,7 @@ export default function App() {
     const { data, error } = await supabase.functions.invoke("courriel", { body: { action: "renfort", id } });
     const e = error ? (await error.context?.json?.().catch(() => null))?.error || error.message : data?.error;
     fetchRenforts();
-    say(e ? `Remplaçants enregistrés : ils voient la demande dans leur espace, mais l’e-mail n’est pas parti (${e}).` : `${data?.envoyes ?? 0} remplaçant(s) prévenu(s) par e-mail et dans leur espace.`);
+    say(e ? `Remplaçants enregistrés : ils voient la demande dans leur espace, mais l’e-mail n’est pas parti (${e}).` : accord(data?.envoyes ?? 0, `${data?.envoyes ?? 0} remplaçant(s) prévenu(s) par e-mail et dans leur espace.`));
   };
   const lancerRenfort = async ({ mk: m, dk, demi, motif, candidats }) => {
     const { data: r, error } = await supabase.from("planning_renforts").insert({ espace: ESPACE, mk: m, dk, demi, motif: motif || "", cree_par: nomAffiche }).select().single();
@@ -669,7 +669,7 @@ export default function App() {
     if (e) { say(`Nettoyage incomplet : ${e}`); return; }
     if (comptes) setMonthTeams((mt) => Object.fromEntries(Object.entries(mt).map(([m, t]) => [m, (t || []).map(({ uid: _u, ...a }) => a)])));
     fetchNotifs(); fetchSignalements(); fetchRenforts(); fetchRequests();
-    say(comptes ? `Échanges de test effacés, ${data?.comptes_supprimes ?? 0} compte(s) de test supprimé(s).` : "Échanges de test effacés (changements, absences, renforts, demandes).");
+    say(comptes ? accord(data?.comptes_supprimes ?? 0, `Échanges de test effacés, ${data?.comptes_supprimes ?? 0} compte(s) de test supprimé(s).`) : "Échanges de test effacés (changements, absences, renforts, demandes).");
   };
 
   const submitSouhait = async (s) => {
@@ -744,7 +744,7 @@ export default function App() {
     const next = loadState(raw);
     const lost = db.archives.filter((a) => !next.archives.some((b) => b.mk === a.mk));
     const ok = window.confirm(`Remplacer toutes les données du Planning par ${origine} ?\n\n` +
-      `Sauvegarde : saison ${next.season.open.slice(0, 4)}, ${Object.values(next.monthTeams).reduce((s, x) => s + x.length, 0)} fiches d’équipe, ${next.archives.length} mois clôturé(s).\n` +
+      `Sauvegarde : saison ${next.season.open.slice(0, 4)}, ${Object.values(next.monthTeams).reduce((s, x) => s + x.length, 0)} fiches d’équipe, ${accord(next.archives.length, `${next.archives.length} mois clôturé(s)`)}.\n` +
       `Une copie des données actuelles va d’abord être téléchargée.` + (lost.length ? `\nLes ${lost.length} mois clôturés absents de la sauvegarde seront conservés.` : ""));
     if (!ok) return false;
     exportJSON();
@@ -845,7 +845,7 @@ export default function App() {
             regenAll: ["Régénérer tous les brouillons de la saison ? Les mois publiés et clôturés ne sont pas touchés.", "Régénérer", () => generateAll(true)],
             publish: [`Publier ${m} ? L’équipe le verra dans son espace.${(() => {
               const ob = plan ? verifierConditions(db.conditions, team, dates, plan, season.minHalf, mk).filter((v) => v.force === "obligatoire").length : 0;
-              const t = [lowCount && `${lowCount} demi-journée(s) sous le minimum`, ob && `${ob} condition(s) obligatoire(s) non respectée(s)`].filter(Boolean);
+              const t = [lowCount && accord(lowCount, `${lowCount} demi-journée(s) sous le minimum`), ob && accord(ob, `${ob} condition(s) obligatoire(s) non respectée(s)`)].filter(Boolean);
               return t.length ? ` Attention : ${t.join(" et ")}.` : "";
             })()}`, "Publier", publish],
             unpublish: [`Repasser ${m} en brouillon ? L’équipe ne le verra plus.`, "Repasser en brouillon", unpublish],

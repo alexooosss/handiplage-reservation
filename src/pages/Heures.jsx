@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Download, Lock, Plus, X, Check, AlertTriangle, CheckCircle2 } from "lucide-react";
-import { SHIFTS, OT_ADD, ROLES, keyOf, fmtH, shortDay, totalsFor, deM, downloadHoursCsv, downloadDetailCsv, bilanTemps, parseDate, dayLabel, regles as reglesDe } from "../data.js";
+import { SHIFTS, OT_ADD, ROLES, keyOf, fmtH, shortDay, totalsFor, deM, downloadHoursCsv, downloadDetailCsv, bilanTemps, parseDate, dayLabel, regles as reglesDe, accord } from "../data.js";
 import { PageHead, Panel, NoPlan, Avatar, PersonName, Shift } from "../ui.jsx";
 
 export default function Heures({ team, plan, dates, mk, mName, generate, setCell, say, cells = {}, regles }) {
@@ -81,7 +81,7 @@ export default function Heures({ team, plan, dates, mk, mName, generate, setCell
               <select className="select" value={selId} onChange={(e) => setSelId(e.target.value)} aria-label="Personne">
                 {team.map((a) => <option key={a.id} value={a.id}>{a.first} {a.last.toUpperCase()}</option>)}
               </select>
-              {sel && <p className="small muted">{freeN} jour(s) disponible(s) en {mName.toLowerCase()}.</p>}
+              {sel && <p className="small muted">{accord(freeN, `${freeN} jour(s) disponible(s)`)} en {mName.toLowerCase()}.</p>}
             </div>
             <div className="ot-list">
               {selDays.map((d) => {

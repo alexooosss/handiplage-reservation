@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { AlertTriangle, ArrowRight, ArrowLeftRight, CalendarDays, CheckCircle2, Inbox, Lock, Plus, Wand2, X, Archive, Flag, Send, Undo2, History } from "lucide-react";
-import { SHIFTS, shiftDu, otCase, matinDe, apremDe, minDuJour, horairesDuJour, estJournee, WORK, OFF, OFF_ACTIFS, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM, verifierConditions, conditionsDuMois, resumeCondition, memeContenu, alertesEquipe } from "../data.js";
+import { SHIFTS, shiftDu, otCase, matinDe, apremDe, minDuJour, horairesDuJour, estJournee, WORK, OFF, OFF_ACTIFS, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM, verifierConditions, conditionsDuMois, resumeCondition, memeContenu, alertesEquipe, accord } from "../data.js";
 import { Shift, Avatar, PersonName, RoleDot, PageHead, Legend, NoPlan, Stepper, Cov } from "../ui.jsx";
 
 export const halfCounts = (team, plan, d) => {
@@ -61,12 +61,12 @@ export default function Planning(p) {
         {lows.length > 0
           ? <button className="todo-item danger" onClick={() => setSel({ day: keyOf(lows[0].d) })}><AlertTriangle size={16} />Effectif insuffisant : {lows.length} demi-journée{lows.length > 1 ? "s" : ""} sous le minimum ({lows.slice(0, 3).map((l) => `${WD[l.d.getDay()]} ${l.d.getDate()} ${l.half}`).join(", ")}{lows.length > 3 ? "…" : ""})<ArrowRight size={15} className="arrow" /></button>
           : <span className="todo-item ok"><CheckCircle2 size={16} />Toutes les demi-journées ont au moins le minimum de personnes</span>}
-        {(p.signalements || []).some((s) => s.statut === "nouveau") && <button className="todo-item danger" onClick={() => setPage("renforts")}><AlertTriangle size={16} />{(p.signalements || []).filter((s) => s.statut === "nouveau").length} absence(s) imprévue(s) signalée(s) : à confirmer, puis renfort si besoin<ArrowRight size={15} className="arrow" /></button>}
+        {(p.signalements || []).some((s) => s.statut === "nouveau") && <button className="todo-item danger" onClick={() => setPage("renforts")}><AlertTriangle size={16} />{(() => { const n = (p.signalements || []).filter((s) => s.statut === "nouveau").length; return accord(n, `${n} absence(s) imprévue(s) signalée(s)`); })()} : à confirmer, puis renfort si besoin<ArrowRight size={15} className="arrow" /></button>}
         {pending.length > 0 && <button className="todo-item magenta" onClick={() => setPage("demandes")}><Inbox size={16} />{pending.length} demande{pending.length > 1 ? "s" : ""} d’agents en attente<ArrowRight size={15} className="arrow" /></button>}
         {ecarts.length > 0 && <button className={`todo-item ${ecarts.some((v) => v.force === "obligatoire") ? "danger" : "warn"}`} onClick={() => setPage("conditions")}><AlertTriangle size={16} />{ecarts.length} condition{ecarts.length > 1 ? "s" : ""} non respectée{ecarts.length > 1 ? "s" : ""} : {ecarts[0].texte}{ecarts.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
         {alertes.length > 0 && <button className="todo-item warn" onClick={() => setPage("heures")}><AlertTriangle size={16} />{alertes.length} alerte{alertes.length > 1 ? "s" : ""} de temps de travail : {alertes[0].a.first}, {alertes[0].texte.charAt(0).toLowerCase() + alertes[0].texte.slice(1)}{alertes.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
         {sansChef.length > 0 && <button className="todo-item warn" onClick={() => setSel({ day: keyOf(sansChef[0]) })}><AlertTriangle size={16} />{sansChef.length} jour{sansChef.length > 1 ? "s" : ""} en journée sans chef·fe ({sansChef.slice(0, 3).map((d) => `${WD[d.getDay()]} ${d.getDate()}`).join(", ")}{sansChef.length > 3 ? "…" : ""})<ArrowRight size={15} className="arrow" /></button>}
-        <span className={`todo-item ${chefsAlone ? "warn" : "ok"}`}>{chefsAlone ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}{chefsAlone ? `${chefsAlone} jour(s) avec les 2 chef·fes sur la même demi-journée` : "Les 2 chef·fes ne sont jamais seul·es sur la même demi-journée"}</span>
+        <span className={`todo-item ${chefsAlone ? "warn" : "ok"}`}>{chefsAlone ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}{chefsAlone ? `${accord(chefsAlone, `${chefsAlone} jour(s)`)} avec les 2 chef·fes sur la même demi-journée` : "Les 2 chef·fes ne sont jamais seul·es sur la même demi-journée"}</span>
         {state === "brouillon" && !ended && <button className="todo-item neutral" onClick={() => askConfirm("publish")}><Send size={16} />Publier {mName.toLowerCase()} pour que l’équipe le voie<ArrowRight size={15} className="arrow" /></button>}
         {state === "publie" && !ended && <button className="todo-item neutral" onClick={() => setPage("historique")}><History size={16} />Publié : chaque modification est notée au journal (qui, quand)<ArrowRight size={15} className="arrow" /></button>}
         {state !== "cloture" && ended && <button className="todo-item neutral" onClick={() => askConfirm("close")}><Archive size={16} />{mName} est terminé : clôturez-le pour le figer et l’envoyer à la paie<ArrowRight size={15} className="arrow" /></button>}
@@ -198,8 +198,8 @@ function RecapConditions({ conditions = [], generations = {}, mk, mName, ecarts,
     <details className="panel cond-recap">
       <summary>
         <b>{actuelles.length} condition{actuelles.length > 1 ? "s" : ""} pour {mName.toLowerCase()}</b>
-        <span className="muted small">{gen ? `· planning généré le ${quand}${gen.by ? ` par ${gen.by}` : ""} avec ${avant.length} condition(s)` : "· planning généré avant le suivi des conditions"}</span>
-        {changements > 0 && <span className="chip warn">{changements} changement(s) depuis la génération{state === "brouillon" ? " : régénérez pour en tenir compte" : " : à reporter à la main"}</span>}
+        <span className="muted small">{gen ? `· planning généré le ${quand}${gen.by ? ` par ${gen.by}` : ""} avec ${accord(avant.length, `${avant.length} condition(s)`)}` : "· planning généré avant le suivi des conditions"}</span>
+        {changements > 0 && <span className="chip warn">{accord(changements, `${changements} changement(s)`)} depuis la génération{state === "brouillon" ? " : régénérez pour en tenir compte" : " : à reporter à la main"}</span>}
       </summary>
       <div className="cond-list">
         {actuelles.map((c) => {

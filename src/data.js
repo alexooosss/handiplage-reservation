@@ -109,6 +109,8 @@ export const MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin",
 export const WD = ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"];
 export const WD_FULL = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 export const cap = (s) => s[0].toUpperCase() + s.slice(1);
+// Accord avec le nombre : « (s) » devient « s » au-delà de 1, et disparaît sinon (jamais de « (s) » à l'écran)
+export const accord = (n, texte) => texte.replace(/\(s\)/g, Number(n) > 1 ? "s" : "");
 export const MONTHS_ABBR = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
 export const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -798,11 +800,11 @@ export function resumeCondition(c) {
     case "recurrent": return p(`chaque ${(c.jours || []).map((j) => JOURS_SEMAINE[j]).join(", ") || "?"} : ${c.mode === "absent" ? "absent·e" : `seulement ${demiTxt(c.mode)}`}`);
     case "prefere": return p(`préfère ${demiTxt(c.half)}`);
     case "heures": return p([c.min != null && `au moins ${fmtH(c.min)}`, c.max != null && `au plus ${fmtH(c.max)}`].filter(Boolean).join(" et ") + " sur le mois");
-    case "coupes": return p([c.min != null && `au moins ${c.min}`, c.max != null && `au plus ${c.max}`].filter(Boolean).join(" et ") + " coupé(s) sur le mois");
+    case "coupes": return p([c.min != null && `au moins ${c.min}`, c.max != null && `au plus ${c.max}`].filter(Boolean).join(" et ") + " coupé" + ((c.max ?? c.min) > 1 ? "s" : "") + " sur le mois");
     case "affilee": return p(`au plus ${c.max} jours travaillés d’affilée`);
     case "ensemble": return p(`ensemble avec ${c.autre?.name || "?"}`);
     case "separes": return p(`jamais avec ${c.autre?.name || "?"}`);
-    case "tagMin": return `Au moins ${c.n} personne(s) « ${c.tag} » sur chaque demi-journée`;
+    case "tagMin": return accord(c.n, `Au moins ${c.n} personne(s) « ${c.tag} » sur chaque demi-journée`);
     case "effectif": return `Effectif minimum de ${c.n} ${c.half ? demiTxt(c.half) : "par demi-journée"} ${periode(c)}`;
     case "note": return p(c.note || "note");
     default: return c.type;
@@ -845,7 +847,7 @@ export function verifierConditions(conditions, team, mDates, plan, minHalf, mk) 
   const cell = (a, dk) => plan[a.id]?.[dk] || { type: "R" };
   const travaille = (a, dk) => WORK.includes(cell(a, dk).type);
   const halves = (t) => (t === "CP" ? ["M", "AM"] : t === "M" || t === "AM" ? [t] : t === "AD" ? ["M", "AM"] : []);
-  const liste = (dks) => (dks.length > 3 ? `${dks.slice(0, 3).map(jour).join(", ")} et ${dks.length - 3} autre(s)` : dks.map(jour).join(", "));
+  const liste = (dks) => (dks.length > 3 ? accord(dks.length - 3, `${dks.slice(0, 3).map(jour).join(", ")} et ${dks.length - 3} autre(s)`) : dks.map(jour).join(", "));
   const ajoute = (c, texte, jours = []) => out.push({ id: c.id, force: c.force || "obligatoire", type: c.type, texte, jours });
   conditionsDuMois(conditions, mk).forEach((c) => {
     const p = c.who ? findPerson(team, c.who.uid, c.who.key) : null;
@@ -866,7 +868,7 @@ export function verifierConditions(conditions, team, mDates, plan, minHalf, mk) 
       case "prefere": {
         const tous = mDates.map(keyOf).filter((dk) => ["M", "AM"].includes(cell(p, dk).type));
         const k = tous.filter((dk) => cell(p, dk).type !== c.half);
-        if (k.length > tous.length / 2) ajoute({ ...c, force: "souhaitee" }, `${nom(p)} préfère ${c.half === "M" ? "le matin" : "l’après-midi"} : respecté ${tous.length - k.length} jour(s) sur ${tous.length}.`, k);
+        if (k.length > tous.length / 2) ajoute({ ...c, force: "souhaitee" }, `${nom(p)} préfère ${c.half === "M" ? "le matin" : "l’après-midi"} : respecté ${accord(tous.length - k.length, `${tous.length - k.length} jour(s)`)} sur ${tous.length}.`, k);
         break;
       }
       case "heures": {
@@ -903,7 +905,7 @@ export function verifierConditions(conditions, team, mDates, plan, minHalf, mk) 
         const k = [];
         mDates.forEach((d) => { const dk = keyOf(d); ["M", "AM"].forEach((h) => { const n = team.filter((a) => (a.tags || []).includes(c.tag) && halves(cell(a, dk).type).includes(h)).length; if (n < c.n) k.push(dk); }); });
         const u = [...new Set(k)];
-        if (u.length) ajoute(c, `Moins de ${c.n} personne(s) « ${c.tag} » sur une demi-journée : ${liste(u)}.`, u);
+        if (u.length) ajoute(c, accord(c.n, `Moins de ${c.n} personne(s) « ${c.tag} »`) + ` sur une demi-journée : ${liste(u)}.`, u);
         break;
       }
       case "effectif": {

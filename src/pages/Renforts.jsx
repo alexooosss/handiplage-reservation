@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, BellRing, Check, CheckCircle2, LifeBuoy, Send, UserX, X, Star, KeyRound } from "lucide-react";
-import { SHIFTS, keyOf, parseDate, dayLabel, monthDates, cap, fmtH, candidatsRenfort, conditionsDuMois, since, OFF_ACTIFS } from "../data.js";
+import { SHIFTS, keyOf, parseDate, dayLabel, monthDates, cap, fmtH, candidatsRenfort, conditionsDuMois, since, OFF_ACTIFS, accord } from "../data.js";
 import { PageHead, Panel, Shift } from "../ui.jsx";
 
 const DEMI = { M: "matin", AM: "après-midi" };
@@ -91,7 +91,7 @@ export default function Renforts(p) {
           <div className="cond-list">
             {termines.map((r) => {
               const retenu = r.reponses.find((x) => x.statut === "retenu");
-              return <article key={r.id} className="cond-item"><div className="cond-txt"><b>{cap(dayLabel(parseDate(r.dk)))}, {DEMI[r.demi]}</b><span className="small">{r.statut === "pourvu" ? `Pourvu : ${retenu?.nom || "?"}` : "Annulé"} · {r.reponses.length} personne(s) prévenue(s)</span></div></article>;
+              return <article key={r.id} className="cond-item"><div className="cond-txt"><b>{cap(dayLabel(parseDate(r.dk)))}, {DEMI[r.demi]}</b><span className="small">{r.statut === "pourvu" ? `Pourvu : ${retenu?.nom || "?"}` : "Annulé"} · {accord(r.reponses.length, `${r.reponses.length} personne(s) prévenue(s)`)}</span></div></article>;
             })}
           </div>
         </details>
@@ -137,7 +137,7 @@ function Appel({ r, choisir, annuler, suivants }) {
     <article className="rf-appel">
       <div className="rf-appel-tete">
         <b>{cap(dayLabel(parseDate(r.dk)))}, {DEMI[r.demi]}</b>
-        <span className="muted small">lancé {since(Date.parse(r.created_at))}{r.cree_par ? ` par ${r.cree_par}` : ""} · {dispo.length} disponible(s) sur {r.reponses.length}</span>
+        <span className="muted small">lancé {since(Date.parse(r.created_at))}{r.cree_par ? ` par ${r.cree_par}` : ""} · {accord(dispo.length, `${dispo.length} disponible(s)`)} sur {r.reponses.length}</span>
       </div>
       <div className="rf-reps">
         {r.reponses.map((x) => {
@@ -188,7 +188,7 @@ function Composer({ cible, grille, fermer, lancer, cells, regles, conditions, pl
             <span className="rf-tags">
               {c.competence.map((t) => <span key={t} className="chip brand"><Star size={11} /> {t}</span>)}
               {c.ecarte ? <span className="chip danger">écarté·e : {c.ecarte}</span>
-                : c.alertes.length ? <span className="chip warn" title={c.alertes.map((x) => x.texte).join("\n")}><AlertTriangle size={11} /> {c.alertes.length} alerte(s)</span>
+                : c.alertes.length ? <span className="chip warn" title={c.alertes.map((x) => x.texte).join("\n")}><AlertTriangle size={11} /> {accord(c.alertes.length, `${c.alertes.length} alerte(s)`)}</span>
                   : <span className="chip ok"><CheckCircle2 size={11} /> aucune alerte</span>}
               {!c.a.uid && <span className="chip neutral"><KeyRound size={11} /> pas de compte : à appeler</span>}
               {!c.ecarte && placerDirect && <button type="button" className="btn btn-ghost btn-sm" title="La personne a accepté par téléphone : elle est placée tout de suite, sans e-mail"

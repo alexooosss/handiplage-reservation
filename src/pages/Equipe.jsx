@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Copy, KeyRound, Trash2, Unlink, UserPlus, Wand2 } from "lucide-react";
-import { WD_FULL, pkey, newAgent, deM, monthName } from "../data.js";
+import { WD_FULL, pkey, newAgent, deM, monthName, accord } from "../data.js";
 import { badgeStatus } from "./Badges.jsx";
 import { PageHead, Panel, RoleDot } from "../ui.jsx";
 
@@ -24,11 +24,11 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, plan,
   const noAccount = accounts ? team.filter((a) => !a.uid) : [];
   const sameRest = chefs.length === 2 && chefs[0].restDay === chefs[1].restDay;
   const checks = [
-    [chefs.length === 2 ? "ok" : "danger", chefs.length === 2 ? "2 chef·fes d’équipe" : `${chefs.length} chef·fe(s) d’équipe : il en faut 2`],
+    [chefs.length === 2 ? "ok" : "danger", chefs.length === 2 ? "2 chef·fes d’équipe" : accord(chefs.length, `${chefs.length} chef·fe(s) d’équipe : il en faut 2`)],
     [sameRest ? "warn" : "ok", sameRest ? "Les 2 chef·fes ont le même jour de repos" : `Repos des chef·fes : ${chefs.map((c) => `${c.first} le ${WD_FULL[c.restDay]}`).join(", ")}`],
     [team.filter((a) => a.role === "agent").length >= 6 ? "ok" : "warn", `${team.filter((a) => a.role === "agent").length} handiplagistes, ${team.filter((a) => a.role === "adm").length} administratif`],
     [team.some((a) => !a.first || !a.last) ? "danger" : "ok", team.some((a) => !a.first || !a.last) ? "Une personne n’a pas de prénom ou de nom" : "Tous les noms sont renseignés (planning, comptes et badges)"],
-    ...(accounts ? [[noAccount.length ? "warn" : "ok", noAccount.length ? `${noAccount.length} personne(s) sans compte : ne verront pas leur planning (à inviter depuis Recrutement)` : "Chaque personne a son compte"]] : []),
+    ...(accounts ? [[noAccount.length ? "warn" : "ok", noAccount.length ? accord(noAccount.length, `${noAccount.length} personne(s) sans compte`) + ` : ne verront pas leur planning (à inviter depuis Recrutement)` : "Chaque personne a son compte"]] : []),
   ];
   const Ico = { ok: CheckCircle2, warn: AlertTriangle, danger: AlertCircle };
   const idx = months.indexOf(mk);
