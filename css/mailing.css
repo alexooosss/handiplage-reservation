@@ -114,7 +114,7 @@
   .ml-outil-modele { margin-left: 0; }
   .ml-main { padding: 16px 12px 40px; }
   .ml-tete h1 { font-size: 24px; }
-  .ml-espaces { display: none; }
+  /* .ml-espaces : l'icône « Changer d'espace » reste visible sur téléphone */
 }
 .ml-bouton.ml-gros { justify-self: stretch; justify-content: center; }
 .ml-agrandir { justify-self: center; min-height: 34px; font-size: 13px; }

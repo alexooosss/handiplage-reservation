@@ -43,12 +43,17 @@ assert.strictEqual(DURATION_MS_DOUBLE, 210 * 60 * 1000);
 }
 
 // formatCountdown
-assert.strictEqual(formatCountdown(105 * 60 * 1000), '105:00');
-assert.strictEqual(formatCountdown(75 * 60 * 1000),  '75:00');
-assert.strictEqual(formatCountdown(90 * 1000),        '01:30');
-assert.strictEqual(formatCountdown(5 * 1000),         '00:05');
-assert.strictEqual(formatCountdown(0),                '00:00');
-assert.strictEqual(formatCountdown(61 * 1000),        '01:01');
+assert.strictEqual(formatCountdown(105 * 60 * 1000), '1h45');
+assert.strictEqual(formatCountdown(75 * 60 * 1000),  '1h15');
+assert.strictEqual(formatCountdown(60 * 60 * 1000),  '1h00');
+assert.strictEqual(formatCountdown(59 * 60 * 1000 + 30 * 1000), '1h00');
+assert.strictEqual(formatCountdown(45 * 60 * 1000),  '45 min');
+assert.strictEqual(formatCountdown(90 * 1000),        '2 min');
+assert.strictEqual(formatCountdown(61 * 1000),        '2 min');
+assert.strictEqual(formatCountdown(60 * 1000),        '1 min');
+assert.strictEqual(formatCountdown(5 * 1000),         '5 s');
+assert.strictEqual(formatCountdown(0),                'fini');
+assert.strictEqual(formatCountdown(210 * 60 * 1000), '3h30');
 
 // getUrgencyLevel
 assert.strictEqual(getUrgencyLevel(0),                      'expired');

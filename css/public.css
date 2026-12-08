@@ -671,3 +671,15 @@ body.rec-page { background: #f6f8fb; }
 @media (max-width: 640px) { .choix-espaces.trois { grid-template-columns: 1fr; } }
 .choix-carte[hidden] { display: none; }
 .choix-visuel-mailing { display: grid; place-items: center; background: linear-gradient(135deg, #05559b, #2a7fd1); }
+
+/* En-tête des pages de l'équipe (Choix, Mailing) : mêmes boutons que les sites Réservations et Planning */
+.ent-espace { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex: none; border-radius: 50%;
+  border: 1.5px solid #cfd8e3; background: rgba(255,255,255,.7); color: #05559b; }
+.ent-espace:hover { background: #eaf2fb; border-color: #05559b; }
+.ent-espace svg { display: block; }
+.ent-deco { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 38px; padding: 0 16px; border-radius: 50px;
+  border: 1.5px solid #cfd8e3; background: transparent; color: #05559b; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.ent-deco:hover { background: #eaf2fb; color: #03437a; border-color: #05559b; }
+.ent-deco svg { display: block; flex-shrink: 0; }
+.ent-espace:focus-visible, .ent-deco:focus-visible { outline: 3px solid #05559b; outline-offset: 2px; }
+@media (max-width: 640px) { .ent-deco { padding: 0; width: 38px; justify-content: center; } .ent-deco span { display: none; } }

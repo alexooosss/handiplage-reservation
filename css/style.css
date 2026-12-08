@@ -5043,3 +5043,36 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 .gpd-unite input { width: 90px; }
 .gpd-case { display: flex; align-items: center; gap: 7px; }
 .gpd-ok { color: #2e7d32; font-weight: 700; margin-right: auto; }
+
+/* ═══ Lot B : tablette sur la plage ═══ */
+/* Menu « Plus » : caché sur ordinateur et téléphone */
+.tabs-plus { display: none; position: relative; }
+.tabs-plus[hidden] { display: none !important; }
+#btn-tabs-plus { display: inline-flex; align-items: center; gap: 4px; }
+.tabs-plus-menu { position: absolute; top: calc(100% + 8px); left: 0; min-width: 210px; z-index: 1000; display: grid; gap: 2px; padding: 6px;
+  background: #fff; border: 1px solid #dbe3ee; border-radius: 14px; box-shadow: 0 12px 32px rgba(15,27,46,.18); }
+.tabs-plus-menu[hidden] { display: none; }
+.tabs-plus-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 14px;
+  border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 15px; font-weight: 700; color: #1a2340; text-align: left; cursor: pointer; }
+.tabs-plus-item:hover, .tabs-plus-item:focus-visible { background: #eaf2fb; }
+.tabs-plus-item.active { background: #05559b; color: #fff; }
+@media (min-width: 641px) and (max-width: 1300px) {
+  .tabs-plus { display: inline-flex; }
+  #btn-groupes-tab, #btn-messages-tab, #btn-evts-tab, #btn-stats-tab, #btn-plans-tab { display: none !important; }
+  header#app-header .staff-tabs .planning-tab-btn { padding: 0 12px; font-size: 13.5px; }
+  header#app-header .datetime { display: flex !important; }
+  header#app-header .header-logout-txt { display: none; }
+  header#app-header .header-logout-btn { padding: 0; width: 38px; height: 38px; justify-content: center; }
+}
+/* Déconnexion : bouton discret (contour), plus le bouton le plus visible de l'en-tête */
+header#app-header .header-logout-btn { display: inline-flex; align-items: center; gap: 6px; background: transparent; color: #05559b; border: 1.5px solid #cfd8e3; box-shadow: none; }
+header#app-header .header-logout-btn:hover { background: #eaf2fb; color: #03437a; border-color: #05559b; }
+header#app-header .header-logout-btn svg { display: block; flex-shrink: 0; }
+/* Plage : noms en entier (sur deux lignes si besoin), annulation à confirmer */
+.vp-ligne .resa-name { white-space: normal; overflow-wrap: anywhere; }
+.vp-btn.btn-annule.vp-confirmer { background: #c62828; color: #fff; border-color: #c62828; }
+/* Téléphone : Déconnexion en icône seule, l'en-tête reste sur une ligne */
+@media (max-width: 640px) {
+  header#app-header .header-logout-txt { display: none; }
+  header#app-header .header-logout-btn { padding: 0; width: 32px; height: 32px; justify-content: center; }
+}

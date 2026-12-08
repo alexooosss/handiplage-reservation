@@ -28,7 +28,7 @@ function renderPanel(container, slot, reservations, waitingList, callbacks) {
   container.innerHTML = `
     ${_renderHeader(slot, presentCount, freeCount, waiting.length)}
     <div class="vp-actions">
-      <button type="button" class="vp-walkin" id="btn-walkin">↓ Sans réservation</button>
+      <button type="button" class="vp-walkin" id="btn-walkin">+ Arrivée sans réservation</button>
       <button type="button" class="vp-planning" id="btn-ouvrir-planning">${_VP_ICO_CAL}Ouvrir le planning</button>
     </div>
     <div class="resa-list vp-liste">
@@ -100,7 +100,20 @@ function renderPanel(container, slot, reservations, waitingList, callbacks) {
   container.querySelectorAll('.btn-annule[data-index]').forEach(btn => {
     const idx  = parseInt(btn.dataset.index);
     const resa = waitingList[idx];
-    btn.addEventListener('click', e => { e.stopPropagation(); callbacks.onAnnule(resa && resa.id); });
+    // Deux appuis : le premier demande confirmation (4 s), le second annule — un appui de travers ne suffit pas
+    let delai = null;
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (!btn.classList.contains('vp-confirmer')) {
+        btn.classList.add('vp-confirmer');
+        btn.textContent = 'Confirmer l’annulation';
+        delai = setTimeout(() => { btn.classList.remove('vp-confirmer'); btn.textContent = 'Annuler la réservation'; }, 4000);
+        return;
+      }
+      clearTimeout(delai);
+      btn.disabled = true;
+      callbacks.onAnnule(resa && resa.id);
+    });
   });
   container.querySelectorAll('.resa-item[data-spot-id]:not(.departed-item)').forEach(el => {
     el.addEventListener('click', () => callbacks.onItemClick(el.dataset.spotId));
@@ -233,7 +246,7 @@ function _renderWaitingItem(resa, index, showActions) {
         ? `<button class="vp-btn vp-arrivee btn-accueil-groupe" data-index="${index}">Accueillir</button>`
         : `<button class="vp-btn vp-arrivee btn-arrive" data-index="${index}">✓ Arrivée</button>`}
       <button class="vp-btn vp-petit btn-pas-venu" data-index="${index}">Pas venu</button>
-      <button class="vp-btn vp-petit btn-annule" data-index="${index}">Annuler</button>
+      <button class="vp-btn vp-petit btn-annule" data-index="${index}">Annuler la réservation</button>
     </div>
   ` : '';
   return `

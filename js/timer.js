@@ -10,10 +10,13 @@ function getTimeRemaining(checkinTimestamp, durationMs) {
 }
 
 function formatCountdown(ms) {
-  const totalSeconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  if (totalSeconds === 0) return 'fini';
+  if (totalSeconds < 60) return totalSeconds + ' s';
+  const minutes = Math.ceil(totalSeconds / 60);           // 59 min 30 s restantes : « 60 min » puis « 59 min »
+  if (minutes < 60) return minutes + ' min';
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return h + 'h' + String(m).padStart(2, '0');
 }
 
 function getUrgencyLevel(ms) {
