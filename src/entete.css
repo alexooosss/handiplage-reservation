@@ -276,3 +276,34 @@
   .auj-semaine .auj-sjour { grid-template-columns: 1fr; justify-items: start; align-content: start; gap: 8px; min-height: 150px; }
   .auj-semaine .auj-smarks { justify-content: flex-start; flex-wrap: wrap; }
 }
+
+/* Équipe : tableau en pleine largeur (nom + étiquettes, fonction + repos), « Avant de générer » et règles dessous */
+.eq-page { display: grid; gap: 18px; }
+.eq-cotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; align-items: start; }
+table.m-team td { vertical-align: top; }
+table.m-team .eq-tags { display: block; width: calc(100% - 50px); max-width: 230px; margin: 4px 0 0 50px; font-size: 12.5px; color: var(--ink-2); }
+table.m-team .eq-fonction { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+table.m-team .eq-fonction .select { min-width: 170px; }
+table.m-team .contrat-cell { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+table.m-team .eq-mail { max-width: 210px; }
+table.m-team .eq-mail > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+table.m-team .compte-select { max-width: 210px; }
+@media (max-width: 860px) {
+  table.m-team .eq-tags { max-width: none; width: 100%; margin-left: 0; }
+  table.m-team tr { grid-auto-flow: row dense; }
+  table.m-team td:nth-child(1) > div { gap: 8px !important; }
+  table.m-team td:nth-child(1), table.m-team td:nth-child(2), table.m-team td:nth-child(3), table.m-team td:nth-child(4), table.m-team td:nth-child(5), table.m-team td:nth-child(6) { grid-row: auto; display: block; }
+  table.m-team td:nth-child(1) { grid-column: 1 / 3; grid-row: 1; }
+  table.m-team td:nth-child(6) { grid-column: 3; grid-row: 1; align-self: start; }
+  table.m-team td:nth-child(2) { grid-column: 1 / -1; }
+  table.m-team .eq-fonction { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  table.m-team .eq-fonction .select { flex: 1 1 160px; width: auto; }
+  table.m-team td:nth-child(3), table.m-team td:nth-child(5) { display: flex; align-items: center; }
+  table.m-team td:nth-child(3) { grid-column: 1; }
+  table.m-team td:nth-child(5) { grid-column: 2 / -1; }
+  table.m-team td:nth-child(4) { grid-column: 1 / -1; display: flex; align-items: center; }
+  table.m-team td:nth-child(3)::before { content: "Contrat"; font-size: 12px; color: var(--ink-3); margin-right: 8px; }
+  table.m-team td:nth-child(4)::before { content: "Compte"; font-size: 12px; color: var(--ink-3); margin-right: 8px; }
+  table.m-team td:nth-child(5)::before { content: "Badge"; font-size: 12px; color: var(--ink-3); margin-right: 8px; }
+  table.m-team .compte-select, table.m-team .eq-mail { max-width: none; flex: 1; min-width: 0; }
+}

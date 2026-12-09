@@ -10,7 +10,7 @@ function Etiquettes({ a, upd }) {
   const [txt, setTxt] = useState((a.tags || []).join(", "));
   useEffect(() => setTxt((a.tags || []).join(", ")), [a.tags]);
   const valider = () => { const tags = [...new Set(txt.split(",").map((t) => t.trim()).filter(Boolean))]; if (tags.join() !== (a.tags || []).join()) upd(a.id, { tags }); };
-  return <input className="inline-input" style={{ width: 120 }} value={txt} placeholder="ex. ancien" aria-label={`Étiquettes de ${a.first || "cette personne"}`} title="Séparées par des virgules (ex. ancien, débutant)" onChange={(e) => setTxt(e.target.value)} onBlur={valider} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />;
+  return <input className="inline-input eq-tags" value={txt} placeholder="Étiquettes (ex. ancien)" aria-label={`Étiquettes de ${a.first || "cette personne"}`} title="Séparées par des virgules (ex. ancien, débutant)" onChange={(e) => setTxt(e.target.value)} onBlur={valider} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />;
 }
 
 export default function Equipe({ team, setTeam, mk, mName, months, season, plan, generate, generateAll, copyPrev, badges, setPage, say, comptes, state, regles }) {
@@ -41,8 +41,60 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, plan,
         <button className="btn btn-ghost btn-sm" onClick={() => setTeam((t) => [...t, newAgent()])}><UserPlus size={15} />Ajouter une personne</button>
       </PageHead>
 
-      <div className="split">
-        <div className="stack">
+      <div className="eq-page">
+        <Panel title={`${team.length} ${team.length > 1 ? "personnes" : "personne"}`} right={<span className="muted small">Les modifications s’appliquent à {mName.toLowerCase()} uniquement</span>} flush>
+          <div style={{ overflowX: "auto" }}>
+            <table className="data m-team">
+              <thead><tr><th>Personne · étiquettes</th><th>Fonction · repos</th><th title="Heures par semaine prévues au contrat (heures sup au-delà)">Contrat</th><th>Compte</th><th>Badge</th><th className="r"><span className="sr">Actions</span></th></tr></thead>
+              <tbody>
+                {team.map((a) => {
+                  const acc = compteDe(a); const bs = badgeStatus(a, badges);
+                  return (
+                    <tr key={a.id} id={`eq-${a.id}`}>
+                      <td>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <AvatarCompte a={a} uid={a.uid} size={28} />
+                          <RoleDot role={a.role} />
+                          <input className="inline-input" value={a.first} placeholder="Prénom" aria-label="Prénom" onChange={(e) => upd(a.id, { first: e.target.value })} style={{ width: 92, flex: "none" }} />
+                          <input className="inline-input" value={a.last.toUpperCase()} placeholder="NOM" aria-label="Nom" onChange={(e) => upd(a.id, { last: e.target.value })} style={{ width: 120, flex: "none" }} />
+                        </div>
+                        <Etiquettes a={a} upd={upd} />
+                      </td>
+                      <td>
+                        <div className="eq-fonction">
+                        <select className="select" value={a.role} onChange={(e) => upd(a.id, { role: e.target.value })} aria-label="Fonction">
+                          <option value="agent">Handiplagiste</option><option value="chef">Chef·fe d’équipe</option><option value="adm">Administratif</option>
+                        </select>
+                        {a.role === "chef" ? (
+                          <select className="select" value={a.restDay} onChange={(e) => upd(a.id, { restDay: +e.target.value })} aria-label="Jour de repos">
+                            {[1, 2, 3, 4, 5, 6, 0].map((d) => <option key={d} value={d}>{WD_FULL[d]}</option>)}
+                          </select>
+                        ) : <span className="muted small eq-repos">Repos : {a.role === "adm" ? "mer. et jeu." : "tous les 6 j"}</span>}
+                        </div>
+                      </td>
+                      <td>
+                        <span className="contrat-cell"><input className="inline-input num" type="number" min={10} max={48} step={0.5} key={a.contrat ?? "commun"} defaultValue={a.contrat ?? ""} placeholder={String(contratCommun)} aria-label={`Contrat de ${a.first || "cette personne"} (heures par semaine)`}
+                          onBlur={(e) => { const v = e.target.value === "" ? null : Number(e.target.value); const ok = v && v >= 10 && v <= 48 ? v : null; if (ok !== (a.contrat ?? null)) upd(a.id, { contrat: ok }); if (v && !ok) say("Contrat entre 10 h et 48 h par semaine : valeur commune gardée."); }} style={{ width: 58 }} /><span className="muted small">h</span></span>
+                      </td>
+                      <td>{accounts === null ? <span className="muted small">…</span>
+                        : acc ? <span className="compte-lie"><span className="chip ok eq-mail" title={`Se connecte avec : ${acc.email}`}><KeyRound size={12} /><span>{acc.email}</span></span><button className="icon-btn" title="Délier ce compte" aria-label={`Délier le compte de ${a.first}`} onClick={() => upd(a.id, { uid: null })}><Unlink size={14} /></button></span>
+                        : a.uid ? <span className="chip neutral" title="Compte relié (dossier non visible)"><KeyRound size={12} />relié</span>
+                        : <select className="select compte-select" value="" aria-label={`Relier ${a.first || "cette personne"} à un compte`}
+                            onChange={(e) => { if (e.target.value === "__inviter") { setPage("recrutement"); return; } const c = accounts.find((x) => x.uid === e.target.value); if (c) { upd(a.id, { uid: c.uid }); say(`${a.first || "La fiche"} est reliée au compte ${c.email}.`); } }}>
+                            <option value="">Aucun compte : relier…</option>
+                            {libres.map((c) => <option key={c.uid} value={c.uid}>{c.name} · {c.email}</option>)}
+                            <option value="__inviter">Inviter depuis Recrutement…</option>
+                          </select>}</td>
+                      <td><button className="btn btn-quiet btn-sm" style={{ padding: 0 }} onClick={() => setPage("badges")}>{bs === "ok" ? <span className="chip ok">à jour</span> : bs === "outdated" ? <span className="chip warn">à réimprimer</span> : <span className="chip magenta">à créer</span>}</button></td>
+                      <td className="r"><button className="icon-btn" aria-label={`Retirer ${a.first}`} onClick={() => { const before = team; setTeam((t) => t.filter((x) => x.id !== a.id)); say(`${a.first} ${a.last.toUpperCase()} retiré·e de l’équipe ${deM(mName)}.`, () => setTeam(before)); }}><Trash2 size={16} /></button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+        <div className="eq-cotes">
           <Panel title="Avant de générer" flush>
             <div className="panel-body" style={{ paddingTop: 10, paddingBottom: 10, gap: 0 }}>
               {checks.map(([k, t], i) => { const I = Ico[k]; return <div key={i} className={`check ${k}`}><I size={17} />{t}</div>; })}
@@ -66,59 +118,6 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, plan,
             </ul>
           </Panel>
         </div>
-
-        <Panel title={`${team.length} ${team.length > 1 ? "personnes" : "personne"}`} right={<span className="muted small">Les modifications s’appliquent à {mName.toLowerCase()} uniquement</span>} flush>
-          <div style={{ overflowX: "auto" }}>
-            <table className="data m-team">
-              <thead><tr><th>Prénom · Nom</th><th>Étiquettes</th><th>Fonction</th><th>Repos</th><th title="Heures par semaine prévues au contrat (heures sup au-delà)">Contrat</th><th>Compte</th><th>Badge</th><th className="r"><span className="sr">Actions</span></th></tr></thead>
-              <tbody>
-                {team.map((a) => {
-                  const acc = compteDe(a); const bs = badgeStatus(a, badges);
-                  return (
-                    <tr key={a.id} id={`eq-${a.id}`}>
-                      <td>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <AvatarCompte a={a} uid={a.uid} size={28} />
-                          <RoleDot role={a.role} />
-                          <input className="inline-input" value={a.first} placeholder="Prénom" aria-label="Prénom" onChange={(e) => upd(a.id, { first: e.target.value })} style={{ width: 94, flex: "none" }} />
-                          <input className="inline-input" value={a.last.toUpperCase()} placeholder="NOM" aria-label="Nom" onChange={(e) => upd(a.id, { last: e.target.value })} style={{ width: 132, flex: "none" }} />
-                        </div>
-                      </td>
-                      <td><Etiquettes a={a} upd={upd} /></td>
-                      <td>
-                        <select className="select" value={a.role} onChange={(e) => upd(a.id, { role: e.target.value })} aria-label="Fonction">
-                          <option value="agent">Handiplagiste</option><option value="chef">Chef·fe d’équipe</option><option value="adm">Administratif</option>
-                        </select>
-                      </td>
-                      <td>
-                        {a.role === "chef" ? (
-                          <select className="select" value={a.restDay} onChange={(e) => upd(a.id, { restDay: +e.target.value })} aria-label="Jour de repos">
-                            {[1, 2, 3, 4, 5, 6, 0].map((d) => <option key={d} value={d}>{WD_FULL[d]}</option>)}
-                          </select>
-                        ) : <span className="muted small">{a.role === "adm" ? "mer. et jeu." : "tous les 6 j"}</span>}
-                      </td>
-                      <td>
-                        <span className="contrat-cell"><input className="inline-input num" type="number" min={10} max={48} step={0.5} key={a.contrat ?? "commun"} defaultValue={a.contrat ?? ""} placeholder={String(contratCommun)} aria-label={`Contrat de ${a.first || "cette personne"} (heures par semaine)`}
-                          onBlur={(e) => { const v = e.target.value === "" ? null : Number(e.target.value); const ok = v && v >= 10 && v <= 48 ? v : null; if (ok !== (a.contrat ?? null)) upd(a.id, { contrat: ok }); if (v && !ok) say("Contrat entre 10 h et 48 h par semaine : valeur commune gardée."); }} style={{ width: 58 }} /><span className="muted small">h</span></span>
-                      </td>
-                      <td>{accounts === null ? <span className="muted small">…</span>
-                        : acc ? <span className="compte-lie"><span className="chip ok" title={`Se connecte avec : ${acc.email}`}><KeyRound size={12} />{acc.email}</span><button className="icon-btn" title="Délier ce compte" aria-label={`Délier le compte de ${a.first}`} onClick={() => upd(a.id, { uid: null })}><Unlink size={14} /></button></span>
-                        : a.uid ? <span className="chip neutral" title="Compte relié (dossier non visible)"><KeyRound size={12} />relié</span>
-                        : <select className="select compte-select" value="" aria-label={`Relier ${a.first || "cette personne"} à un compte`}
-                            onChange={(e) => { if (e.target.value === "__inviter") { setPage("recrutement"); return; } const c = accounts.find((x) => x.uid === e.target.value); if (c) { upd(a.id, { uid: c.uid }); say(`${a.first || "La fiche"} est reliée au compte ${c.email}.`); } }}>
-                            <option value="">Aucun compte : relier…</option>
-                            {libres.map((c) => <option key={c.uid} value={c.uid}>{c.name} · {c.email}</option>)}
-                            <option value="__inviter">Inviter depuis Recrutement…</option>
-                          </select>}</td>
-                      <td><button className="btn btn-quiet btn-sm" style={{ padding: 0 }} onClick={() => setPage("badges")}>{bs === "ok" ? <span className="chip ok">à jour</span> : bs === "outdated" ? <span className="chip warn">à réimprimer</span> : <span className="chip magenta">à créer</span>}</button></td>
-                      <td className="r"><button className="icon-btn" aria-label={`Retirer ${a.first}`} onClick={() => { const before = team; setTeam((t) => t.filter((x) => x.id !== a.id)); say(`${a.first} ${a.last.toUpperCase()} retiré·e de l’équipe ${deM(mName)}.`, () => setTeam(before)); }}><Trash2 size={16} /></button></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
       </div>
     </>
   );
