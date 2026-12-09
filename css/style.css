@@ -5236,3 +5236,13 @@ header#app-header .header-logout-btn svg { display: block; flex-shrink: 0; }
 }
 /* Zones masquées (détail des documents, motif de refus, formulaire d'inscription) : hidden l'emporte sur display */
 .evs-page [hidden] { display: none !important; }
+
+/* Événements (équipe) : « Inscrire quelqu'un » à droite de la ligne du créneau, en orange plein (texte foncé) */
+.evs-cr-bloc { grid-template-columns: minmax(0, 1fr) auto; }
+.evs-cr-bloc > * { grid-column: 1 / -1; }
+.evs-cr-bloc > h4 { grid-column: 1; grid-row: 1; }
+.evs-cr-bloc > .evs-aj { display: contents; }
+.evs-cr-bloc .evs-aj-btn { grid-column: 2; grid-row: 1; align-self: center; justify-self: end; background: var(--accent-light); border-color: var(--accent-light); color: #1a2340; }
+.evs-cr-bloc .evs-aj-btn:hover { background: var(--accent); border-color: var(--accent); }
+.evs-cr-bloc .evs-aj-btn[aria-expanded="true"] { background: #fff3e0; border-color: #f0b46a; color: #8a4b00; }
+.evs-cr-bloc .evs-aj-zone { grid-column: 1 / -1; }
