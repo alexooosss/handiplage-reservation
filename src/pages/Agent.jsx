@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox, BellRing, Check, LifeBuoy, Phone, X } from "lucide-react";
+import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox, BellRing, Check, LifeBuoy, Phone, X, Contact } from "lucide-react";
 import { SHIFTS, shiftDu, heuresCase, otCase, estJournee, OFF, WD, MONTHS_ABBR, keyOf, parseDate, fmtH, shortDay, dayLabel, monthName, totalsFor, pkey, deM, findPerson, since } from "../data.js";
 import { Panel, Shift, RoleDot, Field } from "../ui.jsx";
 import { supabase } from "../supabase.js";
 import AgentSouhaits from "./AgentSouhaits.jsx";
+import { MonEquipe } from "./Trombinoscope.jsx";
 
 const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return keyOf(x); };
 
@@ -12,7 +13,7 @@ const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDa
  * (Planning, Événements, Demandes, Passés) n'affiche qu'une partie à la fois et le mois se choisit
  * dans la section Planning.
  */
-export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, dates, mName, happenings, requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus, souhaits = [], submitSouhait, retirerSouhait, deadlines = {}, notifs = [], marquerVus, signalements = [], signalerAbsence, retirerSignalement, renforts = [], repondreRenfort }) {
+export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, dates, mName, happenings, requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus, souhaits = [], submitSouhait, retirerSouhait, deadlines = {}, notifs = [], marquerVus, signalements = [], signalerAbsence, retirerSignalement, renforts = [], repondreRenfort, say = () => {} }) {
   const [tab, setTab] = useState("planning");
   const [open, setOpen] = useState(null);
   const [swap, setSwap] = useState({ date: "", to: "", reason: "" });
@@ -48,6 +49,7 @@ export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, date
   const TABS = [
     ["planning", "Planning", CalendarRange, (nonVus.length + renfortsOuverts.filter((r) => r.moi.statut === "prevenu").length) || null],
     ["events", "Événements", Flag, upcoming.length || null],
+    ["team", "Équipe", Contact, null],
     ["requests", "Demandes", Inbox, pendingMine || null],
     ["past", "Passés", Archive, null],
   ];
@@ -170,6 +172,10 @@ export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, date
             ))}
           </Panel>
         </div>
+      </div>
+
+      <div className="sec sec-team">
+        <MonEquipe team={team} mName={mName} moiUid={myUid} moi={me} say={say} />
       </div>
 
       <div className={`sec sec-past${past.length || mesNotifs.some((n) => n.vu_at) ? "" : " mobile-only"}`}>

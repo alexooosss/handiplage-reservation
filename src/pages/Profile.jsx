@@ -1,12 +1,10 @@
 import React, { useState } from "react";
-import { X, Sun, Moon, Check } from "lucide-react";
-import { Avatar } from "../ui.jsx";
+import { X, Sun, Moon } from "lucide-react";
+import { MaPhoto } from "./Trombinoscope.jsx";
 
-export default function Profile({ session, profile, setProfile, changePassword, onClose }) {
-  const [photo, setPhoto] = useState(profile.photo || "");
+export default function Profile({ session, moi, say, profile, setProfile, changePassword, onClose }) {
   const [pw, setPw] = useState({ cur: "", next: "", conf: "" });
   const [msg, setMsg] = useState(null);
-  const [saved, setSaved] = useState(false);
   const savePw = async () => {
     if (!pw.next || pw.next !== pw.conf) return setMsg({ ok: false, t: "Les nouveaux mots de passe ne correspondent pas." });
     if (pw.next.length < 8) return setMsg({ ok: false, t: "8 caractères minimum." });
@@ -20,9 +18,8 @@ export default function Profile({ session, profile, setProfile, changePassword, 
       <aside className="drawer" aria-label="Mon profil" onClick={(e) => e.stopPropagation()}>
         <div className="panel-head"><h2>Mon profil</h2><div className="right"><button className="icon-btn" aria-label="Fermer" onClick={onClose}><X size={18} /></button></div></div>
         <div className="panel-body">
-          <div className="insp-who"><Avatar a={{ id: session.id, name: session.name, first: session.name.split(" ")[0], last: session.name.split(" ")[1] || "" }} size={52} photo={photo} /><div><h3>{session.name}</h3><p>{{ admin: "Responsable administratif", lecture: "Administratif plage", agent: "Handiplagiste" }[session.mode] || ""} · {session.email}</p></div></div>
-          <label className="field"><span className="field-label">Photo (adresse d’une image, facultatif)</span><input className="input" type="url" name="photo-profil" autoComplete="off" inputMode="url" value={photo} placeholder="https://…" onChange={(e) => setPhoto(e.target.value)} />{photo && !/^https?:\/\//i.test(photo.trim()) && <span className="field-error">Il faut une adresse d’image qui commence par https://</span>}</label>
-          <button className="btn btn-primary" onClick={() => { setProfile({ ...profile, photo: /^https?:\/\//i.test(photo.trim()) ? photo.trim() : "" }); setSaved(true); setTimeout(() => setSaved(false), 1800); }}>{saved ? <><Check size={16} />Enregistré</> : "Enregistrer le profil"}</button>
+          <div className="insp-who"><div><h3>{session.name}</h3><p>{{ admin: "Responsable administratif", lecture: "Administratif plage", agent: "Handiplagiste" }[session.mode] || ""} · {session.email}</p></div></div>
+          <MaPhoto uid={session.uid} personne={moi} say={say} />
 
           <span className="field-label">Apparence</span>
           <div className="seg wide" role="group" aria-label="Apparence">

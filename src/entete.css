@@ -44,6 +44,8 @@
 .hp-profil { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex: none; padding: 0; border-radius: 50%; border: 1.5px solid #cfd8e3; background: rgba(255,255,255,.7); cursor: pointer; }
 .hp-profil:hover { background: #eaf2fb; border-color: #05559b; }
 .hp-profil img { width: 20px; height: 20px; display: block; }
+.hp-profil img.hp-profil-photo { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.hp-profil:has(.hp-profil-photo) { overflow: hidden; }
 .hp-header .hp-deco { padding: 8px 20px; font-size: 14px; }
 .hp-heure { text-align: right; color: #5b6576; font-size: 11px; flex-shrink: 0; padding-left: 12px; border-left: 1px solid #dfe6ee; line-height: 1.3; }
 .hp-heure span { display: block; font-size: 20px; font-weight: 800; color: #05559b; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -205,4 +207,38 @@
 @media (min-width: 861px) {
   .agent-space .agent-grid > .sec-planning { display: flex; flex-direction: column; gap: 18px; }
   .agent-space .agent-grid > .sec-planning > .panel { margin: 0; }
+}
+
+/* Trombinoscope (page des responsables, onglet Équipe des handiplagistes, Mon profil) */
+.trombi-groupe + .trombi-groupe { margin-top: 22px; }
+.trombi-titre { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+.trombi-grille { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.trombi-carte { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); text-align: center; min-width: 0; }
+.trombi-carte.moi { border-color: var(--electric); box-shadow: 0 0 0 1px var(--electric) inset; }
+.trombi-photo { display: grid; place-items: center; width: 112px; height: 112px; border-radius: 18px; overflow: hidden; background: var(--line); flex: none; margin-bottom: 6px; }
+.trombi-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.trombi-photo .avatar { width: 100% !important; height: 100% !important; border-radius: 0; font-size: 34px !important; }
+.trombi-photo.petite { width: 72px; height: 72px; border-radius: 14px; margin: 0; }
+.trombi-photo.petite .avatar { font-size: 24px !important; }
+.trombi-nom { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.trombi-moi { margin-left: 6px; vertical-align: 1px; }
+.trombi-fonction { font-size: 12.5px; color: var(--ink-3); }
+.trombi-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 2px; margin-top: 4px; }
+.trombi-lien { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; cursor: pointer; border-radius: 12px; padding: 2px; }
+.trombi-lien:hover .trombi-nom { text-decoration: underline; }
+.trombi-lien:focus-visible { outline: 3px solid var(--electric); outline-offset: 2px; }
+.trombi-actions .btn { padding: 0 8px; min-height: 30px; font-size: 12.5px; }
+.trombi-dialogue { align-self: flex-start; height: auto; background: var(--surface); border-radius: var(--r-lg); max-width: 440px; width: calc(100% - 32px); margin: 12vh auto 0; box-shadow: 0 20px 60px rgb(0 0 0 / .25); }
+.ma-photo { display: flex; align-items: flex-start; gap: 14px; padding-bottom: 14px; }
+.ma-photo .check-line { display: flex; align-items: flex-start; gap: 8px; line-height: 1.4; cursor: pointer; }
+.ma-photo .check-line input { margin-top: 2px; width: 17px; height: 17px; flex: none; accent-color: var(--electric); }
+.trombi-agent { border-top: 1px solid var(--line); padding-top: 14px; }
+.trombi-agent .trombi-grille { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+.trombi-agent .trombi-photo { width: 92px; height: 92px; }
+.eq-repere td { background: #fff3e0; transition: background .3s; }
+@media (max-width: 860px) {
+  .agent-tabs { grid-template-columns: repeat(5, 1fr) !important; }
+  .agent-space[data-tab="team"] .sec-team { display: block; }
+  .trombi-grille, .trombi-agent .trombi-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trombi-photo, .trombi-agent .trombi-photo { width: 96px; height: 96px; }
 }

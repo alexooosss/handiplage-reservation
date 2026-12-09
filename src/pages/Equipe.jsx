@@ -3,6 +3,7 @@ import { AlertCircle, AlertTriangle, CheckCircle2, Copy, KeyRound, Trash2, Unlin
 import { WD_FULL, pkey, newAgent, deM, monthName, accord } from "../data.js";
 import { badgeStatus } from "./Badges.jsx";
 import { PageHead, Panel, RoleDot } from "../ui.jsx";
+import { AvatarCompte } from "./Trombinoscope.jsx";
 
 // Étiquettes d'une personne (ancien, débutant…) : utilisées par les règles d'équipe des Conditions
 function Etiquettes({ a, upd }) {
@@ -74,9 +75,10 @@ export default function Equipe({ team, setTeam, mk, mName, months, season, plan,
                 {team.map((a) => {
                   const acc = compteDe(a); const bs = badgeStatus(a, badges);
                   return (
-                    <tr key={a.id}>
+                    <tr key={a.id} id={`eq-${a.id}`}>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <AvatarCompte a={a} uid={a.uid} size={28} />
                           <RoleDot role={a.role} />
                           <input className="inline-input" value={a.first} placeholder="Prénom" aria-label="Prénom" onChange={(e) => upd(a.id, { first: e.target.value })} style={{ width: 94, flex: "none" }} />
                           <input className="inline-input" value={a.last.toUpperCase()} placeholder="NOM" aria-label="Nom" onChange={(e) => upd(a.id, { last: e.target.value })} style={{ width: 132, flex: "none" }} />

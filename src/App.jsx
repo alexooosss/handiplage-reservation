@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import {
   Users, LayoutGrid, Activity, Clock, Inbox, CalendarDays, FileDown, IdCard, Archive,
-  Wand2, CheckCircle2, Check, LogOut, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight, UserPlus, Settings, Send, Lock, ListChecks, LifeBuoy, Sun,
+  Wand2, CheckCircle2, Check, LogOut, Contact, Loader2, AlertTriangle, X, Menu, UserRound, ArrowLeftRight, UserPlus, Settings, Send, Lock, ListChecks, LifeBuoy, Sun,
 } from "lucide-react";
 import { supabase, PLANNING_ID, RESERVATION_URL, modeDepuisSession, droitsDe, pagePermise, ESPACE, ESPACE_TEST, changerEspace } from "./supabase.js";
 import {
@@ -24,6 +24,7 @@ import Agent from "./pages/Agent.jsx";
 import Lecture from "./pages/Lecture.jsx";
 import Recrutement from "./pages/Recrutement.jsx";
 import Profile from "./pages/Profile.jsx";
+import Trombinoscope, { AvatarCompte, IconeProfil } from "./pages/Trombinoscope.jsx";
 import Reglages from "./pages/Reglages.jsx";
 import Renforts from "./pages/Renforts.jsx";
 import Aujourdhui from "./pages/Aujourdhui.jsx";
@@ -319,7 +320,7 @@ export default function App() {
   // Raccourci depuis l'écran de choix du site Réservation : ?page=demandes ouvre directement la page
   const [page, setPage] = useState(() => {
     const demandee = new URLSearchParams(window.location.search).get("page");
-    const pages = ["aujourdhui", "recrutement", "equipe", "conditions", "planning", "renforts", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique", "reglages"];
+    const pages = ["aujourdhui", "recrutement", "equipe", "trombinoscope", "conditions", "planning", "renforts", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique", "reglages"];
     if (demandee) window.history.replaceState(null, "", window.location.pathname);
     // Les responsables arrivent sur « Aujourd'hui » : ce qu'il reste à faire, puis la journée (comme l'accueil des Réservations)
     return pages.includes(demandee) ? demandee : "aujourdhui";
@@ -781,7 +782,7 @@ export default function App() {
   const aTraiterRenforts = signalements.filter((s) => s.statut === "nouveau").length
     + renforts.filter((r) => r.statut === "ouvert" && r.reponses.some((x) => x.statut === "dispo")).length;
   const NAV_TOUT = [
-    ["Préparer", [["recrutement", "Recrutement", UserPlus], ["equipe", "Équipe", Users, team.length], ["conditions", "Conditions", ListChecks, souhaitsAttente ? { count: souhaitsAttente } : null], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
+    ["Préparer", [["recrutement", "Recrutement", UserPlus], ["equipe", "Équipe", Users, team.length], ["trombinoscope", "Trombinoscope", Contact], ["conditions", "Conditions", ListChecks, souhaitsAttente ? { count: souhaitsAttente } : null], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
     ["Contrôler", [["aujourdhui", "Aujourd’hui", Sun], ["renforts", "Renforts", LifeBuoy, aTraiterRenforts ? { count: aTraiterRenforts } : null], ["couverture", "Couverture", Activity], ["heures", "Heures", Clock]]],
     ["Communiquer", [["demandes", "Demandes", Inbox, pending.length ? { count: pending.length } : null], ["evenements", "Événements", CalendarDays], ["export", "Export", FileDown], ["badges", "Badges", IdCard, badgeTodo ? `${badgeTodo} à faire` : null]]],
     ["Gérer", [["historique", "Historique", Archive], ["reglages", "Réglages", Settings]]],
@@ -807,7 +808,7 @@ export default function App() {
     droits: mesDroits,
     covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
   };
-  const Page = { equipe: Equipe, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions, renforts: Renforts, aujourdhui: Aujourdhui }[page];
+  const Page = { equipe: Equipe, trombinoscope: Trombinoscope, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions, renforts: Renforts, aujourdhui: Aujourdhui }[page];
   const moi = mode === "agent" ? findPerson(team, session.uid, session.pkey) || findPerson(Object.values(db.monthTeams).flat(), session.uid, session.pkey) : null;
   const nomAffiche = moi ? `${moi.first} ${(moi.last || "").toUpperCase()}`.trim() : session.name;
   const me = { id: session.id, name: nomAffiche, first: nomAffiche.split(" ")[0], last: nomAffiche.split(" ").slice(1).join(" ") };
@@ -866,11 +867,11 @@ export default function App() {
           if (state === "publie") return <span className="chip ok lg"><CheckCircle2 size={15} />Publié le {published.at}</span>;
           return <button className="btn btn-primary" onClick={() => setConfirm("publish")}><Send size={16} />Publier {m}</button>;
         })()}
-        {isAdmin && <span className="hp-actions admin"><EspaceBtn /><button className="hp-profil" onClick={() => setProfileOpen(true)} aria-label="Mon profil" title="Mon profil"><img src={`${BASE}icone-mon-compte.svg`} alt="" /></button><button className="hp-deco" onClick={deconnexion}><LogOut size={15} /><span>Déconnexion</span></button><Horloge /></span>}
+        {isAdmin && <span className="hp-actions admin"><EspaceBtn /><button className="hp-profil" onClick={() => setProfileOpen(true)} aria-label="Mon profil" title="Mon profil"><IconeProfil uid={session.uid} icone={`${BASE}icone-mon-compte.svg`} /></button><button className="hp-deco" onClick={deconnexion}><LogOut size={15} /><span>Déconnexion</span></button><Horloge /></span>}
         {!isAdmin && <>
           <span className="hp-actions">
             {mode === "lecture" && <EspaceBtn />}
-            <button className="hp-profil" onClick={() => setProfileOpen(true)} aria-label="Mon profil" title="Mon profil"><img src={`${BASE}icone-mon-compte.svg`} alt="" /></button>
+            <button className="hp-profil" onClick={() => setProfileOpen(true)} aria-label="Mon profil" title="Mon profil"><IconeProfil uid={session.uid} icone={`${BASE}icone-mon-compte.svg`} /></button>
             <button className="hp-deco" onClick={deconnexion} aria-label="Déconnexion"><LogOut size={15} /><span>Déconnexion</span></button>
             <Horloge />
           </span>
@@ -894,7 +895,7 @@ export default function App() {
           </nav>
           <div className="side-foot">
             <button className="profile-btn" onClick={() => setProfileOpen(true)} aria-label="Mon profil">
-              <Avatar a={me} size={32} photo={profile.photo} /><span className="who">{nomAffiche}<span>Mon profil</span></span>
+              <AvatarCompte a={me} uid={session.uid} size={32} /><span className="who">{nomAffiche}<span>Mon profil</span></span>
             </button>
           </div>
         </aside>
@@ -912,7 +913,7 @@ export default function App() {
         <main className="page">
           {isAdmin ? <Page {...ctx} />
             : mode === "lecture" ? <Lecture {...{ team, plan, dates, mk, mName, season, dayNotes: db.dayNotes, happenings: db.happenings, today: todayKey(), monthStatus: status(mk) }} />
-            : <Agent me={findPerson(team, session.uid, session.pkey)} prenom={moi?.first || (session.name && !session.name.includes("@") ? session.name.split(" ")[0] : "")} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {}, notifs, marquerVus, signalements, signalerAbsence, retirerSignalement, renforts, repondreRenfort, regles: R }} />}
+            : <Agent me={findPerson(team, session.uid, session.pkey)} prenom={moi?.first || (session.name && !session.name.includes("@") ? session.name.split(" ")[0] : "")} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {}, notifs, marquerVus, signalements, signalerAbsence, retirerSignalement, renforts, repondreRenfort, regles: R, say }} />}
         </main>
       </div>
 
@@ -938,7 +939,7 @@ export default function App() {
                 );
               })}
               <button aria-current={inMore || moreOpen ? "page" : undefined} aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
-                <Menu size={21} strokeWidth={1.9} />{inMore && !moreOpen ? byId[page]?.[1] || "Plus" : "Plus"}
+                <Menu size={21} strokeWidth={1.9} />{inMore && !moreOpen ? ({ trombinoscope: "Trombi" }[page] || byId[page]?.[1] || "Plus") : "Plus"}
               </button>
             </nav>
             {moreOpen && (
@@ -965,7 +966,7 @@ export default function App() {
           </>
         );
       })()}
-      {profileOpen && <Profile session={{ ...session, name: nomAffiche }} profile={profile} setProfile={(p) => setProfiles({ ...profiles, [session.id]: p })} changePassword={changePassword} onClose={() => setProfileOpen(false)} />}
+      {profileOpen && <Profile session={{ ...session, name: nomAffiche }} moi={moi || me} say={say} profile={profile} setProfile={(p) => setProfiles({ ...profiles, [session.id]: p })} changePassword={changePassword} onClose={() => setProfileOpen(false)} />}
       {ESPACE_TEST && <div className="bandeau-test" role="note"><b>ESPACE DE TEST</b><span>rien ici ne touche le vrai planning</span>{isAdmin && <button onClick={() => changerEspace(false)}>Quitter</button>}</div>}
       {toast && <div className="toast" role="status"><Check size={17} />{toast.msg}{toast.undo && <button onClick={() => { toast.undo(); setToast(null); }}>Annuler</button>}</div>}
     </div>
