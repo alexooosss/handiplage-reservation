@@ -10,7 +10,7 @@ function Etiquettes({ a, upd }) {
   const [txt, setTxt] = useState((a.tags || []).join(", "));
   useEffect(() => setTxt((a.tags || []).join(", ")), [a.tags]);
   const valider = () => { const tags = [...new Set(txt.split(",").map((t) => t.trim()).filter(Boolean))]; if (tags.join() !== (a.tags || []).join()) upd(a.id, { tags }); };
-  return <input className="inline-input eq-tags" value={txt} placeholder="Étiquettes (ex. ancien)" aria-label={`Étiquettes de ${a.first || "cette personne"}`} title="Séparées par des virgules (ex. ancien, débutant)" onChange={(e) => setTxt(e.target.value)} onBlur={valider} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />;
+  return <input className="inline-input eq-tags" value={txt} placeholder="+ étiquette" aria-label={`Étiquettes de ${a.first || "cette personne"}`} title="Séparées par des virgules (ex. ancien, débutant)" onChange={(e) => setTxt(e.target.value)} onBlur={valider} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />;
 }
 
 export default function Equipe({ team, setTeam, mk, mName, months, season, plan, generate, generateAll, copyPrev, badges, setPage, say, comptes, state, regles }) {

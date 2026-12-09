@@ -307,3 +307,25 @@ table.m-team .compte-select { max-width: 210px; }
   table.m-team td:nth-child(5)::before { content: "Badge"; font-size: 12px; color: var(--ink-3); margin-right: 8px; }
   table.m-team .compte-select, table.m-team .eq-mail { max-width: none; flex: 1; min-width: 0; }
 }
+/* Équipe : champs compacts, contrat lisible (sans flèches du champ nombre) */
+@media (min-width: 861px) {
+  table.m-team td { padding-top: 8px; padding-bottom: 8px; }
+  table.m-team .select { min-height: 34px; height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: 13.5px; }
+  table.m-team .eq-fonction .select { min-width: 0; width: 160px; }
+  table.m-team .contrat-cell input { width: 46px !important; padding-left: 6px; padding-right: 6px; text-align: right; -moz-appearance: textfield; appearance: textfield; }
+  table.m-team .contrat-cell input::-webkit-outer-spin-button, table.m-team .contrat-cell input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  table.m-team .eq-fonction { gap: 4px; }
+}
+/* Grand écran : une ligne par personne (étiquettes à côté du nom, repos à côté de la fonction) */
+@media (min-width: 1400px) {
+  table.m-team td { vertical-align: middle; }
+  table.m-team td:first-child { display: flex; align-items: center; gap: 10px; }
+  table.m-team td:first-child > div { flex: none; }
+  table.m-team .eq-tags { margin: 0; width: 130px; flex: none; }
+  table.m-team .eq-fonction { flex-direction: row; align-items: center; gap: 8px; }
+  table.m-team .eq-fonction .select { width: 158px; }
+  table.m-team .eq-fonction .select + .select { width: 116px; }
+  table.m-team .eq-repos { white-space: nowrap; }
+  table.m-team .eq-mail, table.m-team .compte-select { max-width: 190px; }
+  table.m-team th:nth-child(3), table.m-team td:nth-child(3), table.m-team th:nth-child(5), table.m-team td:nth-child(5), table.m-team td:last-child { width: 1%; white-space: nowrap; }
+}
