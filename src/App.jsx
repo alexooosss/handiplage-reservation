@@ -321,14 +321,13 @@ export default function App() {
     const demandee = new URLSearchParams(window.location.search).get("page");
     const pages = ["aujourdhui", "recrutement", "equipe", "conditions", "planning", "renforts", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique", "reglages"];
     if (demandee) window.history.replaceState(null, "", window.location.pathname);
-    // Sur téléphone, les responsables arrivent sur « Aujourd'hui »
-    const telephone = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches;
-    return pages.includes(demandee) ? demandee : telephone ? "aujourdhui" : "planning";
+    // Les responsables arrivent sur « Aujourd'hui » : ce qu'il reste à faire, puis la journée (comme l'accueil des Réservations)
+    return pages.includes(demandee) ? demandee : "aujourdhui";
   });
   // Page non permise par le profil (ex. recrutement seul) : première page autorisée
   useEffect(() => {
     if (session?.mode !== "admin" || pagePermise(page, session.droits || [])) return;
-    const ordre = ["planning", "aujourdhui", "recrutement", "reglages"];
+    const ordre = ["aujourdhui", "planning", "recrutement", "reglages"];
     const p = ordre.find((x) => pagePermise(x, session.droits || []));
     if (p) setPage(p);
   }, [session, page]);
@@ -913,7 +912,7 @@ export default function App() {
         <main className="page">
           {isAdmin ? <Page {...ctx} />
             : mode === "lecture" ? <Lecture {...{ team, plan, dates, mk, mName, season, dayNotes: db.dayNotes, happenings: db.happenings, today: todayKey(), monthStatus: status(mk) }} />
-            : <Agent me={findPerson(team, session.uid, session.pkey)} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {}, notifs, marquerVus, signalements, signalerAbsence, retirerSignalement, renforts, repondreRenfort, regles: R }} />}
+            : <Agent me={findPerson(team, session.uid, session.pkey)} prenom={moi?.first || (session.name && !session.name.includes("@") ? session.name.split(" ")[0] : "")} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {}, notifs, marquerVus, signalements, signalerAbsence, retirerSignalement, renforts, repondreRenfort, regles: R }} />}
         </main>
       </div>
 

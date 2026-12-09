@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, LifeBuoy, Sun, Sunset, UserX, Flag, CheckCircle2, ArrowRight } from "lucide-react";
-import { SHIFTS, shiftDu, matinDe, apremDe, minDuJour, estJournee, ROLES, WD, keyOf, parseDate, addDays, dayLabel, cap, monthDates } from "../data.js";
+import { AlertTriangle, ChevronLeft, ChevronRight, LifeBuoy, Sun, Sunset, UserX, Flag, CheckCircle2, ArrowRight, Inbox, ListChecks, Send, Lock } from "lucide-react";
+import { SHIFTS, shiftDu, matinDe, apremDe, minDuJour, estJournee, ROLES, WD, keyOf, parseDate, addDays, dayLabel, cap, monthDates, monthName, monthEnded, deM } from "../data.js";
 import { PageHead, Panel, RoleDot, Cov, Shift } from "../ui.jsx";
 
 const ORDRE_ROLE = { chef: 0, agent: 1, adm: 2 };
@@ -11,7 +11,7 @@ const lundiDe = (d) => addDays(d, -((d.getDay() + 6) % 7));
  * Responsables, surtout sur téléphone : la journée en un coup d'œil (qui est là, qui manque, ce qui est à traiter)
  * et un onglet Semaine. Les mois sans planning ou hors saison affichent simplement « pas de planning ».
  */
-export default function Aujourdhui({ monthTeams, plans, archives, season, today, happenings = [], dayNotes = {}, signalements = [], renforts = [], ouvrirRenfort, setPage, openMonth }) {
+export default function Aujourdhui({ monthTeams, plans, archives, season, today, happenings = [], dayNotes = {}, signalements = [], renforts = [], ouvrirRenfort, setPage, openMonth, pending = [], souhaits = [], publishedAll = {}, months = [] }) {
   const debutSaison = season.open, finSaison = season.close;
   const jourInitial = today < debutSaison ? debutSaison : today > finSaison ? finSaison : today;
   const [jour, setJour] = useState(jourInitial);
@@ -34,6 +34,29 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
   const decaler = (n) => { const d = keyOf(addDays(parseDate(jour), n)); setJour(d < debutSaison ? debutSaison : d > finSaison ? finSaison : d); };
   const ev = (dk) => happenings.filter((e) => e.date === dk && e.title);
 
+  // Tableau de bord : tout ce qui attend le responsable, quel que soit le jour affiché
+  const signales = signalements.filter((s) => s.statut === "nouveau");
+  const ouverts = renforts.filter((r) => r.statut === "ouvert" && r.dk >= today);
+  const souhaitsAtt = souhaits.filter((s) => s.statut === "pending").length;
+  const estClos = (m) => archives.some((a) => a.mk === m);
+  const aPublier = months.filter((m) => !estClos(m) && !publishedAll[m] && plans[m] && (monthTeams[m] || []).some((a) => plans[m][a.id]) && !monthEnded(m, season, today));
+  const aCloturer = months.filter((m) => !estClos(m) && publishedAll[m] && monthEnded(m, season, today));
+  const pl = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
+  const lien = (key, Icone, texte, aller) => <button key={key} className="rf-ligne auj-lien" onClick={aller}><Icone size={16} /><span>{texte}</span><ArrowRight size={15} /></button>;
+  const aTraiter = setPage && [
+    signales.length > 0 && lien("sig", UserX, `${pl(signales.length, "absence signalée", "absences signalées")} à confirmer`, () => setPage("renforts")),
+    ...ouverts.map((r) => { const dispo = r.reponses.filter((x) => x.statut === "dispo").length; return lien(r.id, LifeBuoy, `Renfort ${dayLabel(parseDate(r.dk))}, ${r.demi === "M" ? "matin" : "après-midi"} : ${pl(dispo, "disponible", "disponibles")}`, () => setPage("renforts")); }),
+    pending.length > 0 && lien("dem", Inbox, `${pl(pending.length, "demande d’agent", "demandes d’agents")} en attente`, () => setPage("demandes")),
+    souhaitsAtt > 0 && lien("sou", ListChecks, `${pl(souhaitsAtt, "souhait", "souhaits")} de disponibilité à valider`, () => setPage("conditions")),
+    ...aPublier.map((m) => lien("pub" + m, Send, `Planning ${deM(monthName(m))} en brouillon : à publier`, () => openMonth && openMonth(m))),
+    ...aCloturer.map((m) => lien("clo" + m, Lock, `Planning ${deM(monthName(m))} terminé : à clôturer`, () => openMonth && openMonth(m))),
+  ].filter(Boolean);
+  const blocATraiter = aTraiter && (
+    <Panel title="À traiter" flush>
+      {aTraiter.length ? aTraiter : <p className="panel-body muted" style={{ margin: 0 }}><CheckCircle2 size={15} style={{ verticalAlign: -3 }} /> Rien à traiter.</p>}
+    </Panel>
+  );
+
   const nav = (
     <div className="auj-nav">
       <div className="seg" role="group" aria-label="Vue">
@@ -54,6 +77,7 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
     return (
       <>
         <PageHead title={`Semaine du ${dayLabel(lundi)}`} sub="Effectif du matin et de l’après-midi ; touchez un jour pour le détail." />
+        <div className="auj">{blocATraiter}</div>
         {nav}
         <div className="auj-semaine">
           {jours.map((dk) => {
@@ -82,8 +106,6 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
   const bas = !i.plan ? [] : estJournee(jour)
     ? [["M", "journée", Math.min(i.matin.length, i.aprem.length)]].filter(([, , n]) => n < minJour)
     : [["M", "matin", i.matin.length], ["AM", "après-midi", i.aprem.length]].filter(([, , n]) => n < minJour);
-  const signales = signalements.filter((s) => s.statut === "nouveau");
-  const ouverts = renforts.filter((r) => r.statut === "ouvert" && r.dk >= today);
   const ligne = (a) => {
     const c = i.cell(a);
     return <li key={a.id}><RoleDot role={a.role} /><span>{a.first} <b>{a.last.toUpperCase()}</b>{a.role === "chef" && <span className="muted small"> · {ROLES.chef.short}</span>}</span>{c.type === "CP" && <Shift c={c} size="sm" />}</li>;
@@ -91,6 +113,7 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
   return (
     <>
       <PageHead title={cap(dayLabel(parseDate(jour)))} sub={jour === today ? "Aujourd’hui" : jour < today ? "Jour passé" : "Jour à venir"} />
+      <div className="auj">{blocATraiter}</div>
       {nav}
       {!i.plan ? (
         <Panel><p className="muted" style={{ margin: 0 }}>{i.ouvert ? "Pas encore de planning pour ce jour." : "La plage est fermée ce jour-là (hors saison)."}</p></Panel>
@@ -120,16 +143,6 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
               {dayNotes[jour] && <p style={{ margin: 0 }}><Flag size={14} style={{ verticalAlign: -2 }} /> <b>{dayNotes[jour]}</b></p>}
               {ev(jour).map((e) => <p key={e.id} style={{ margin: 0 }}><Flag size={14} style={{ verticalAlign: -2 }} /> {e.time?.replace(":", "h")} · <b>{e.title}</b>{e.instructions && <span className="block muted small">{e.instructions}</span>}</p>)}
             </div></Panel>
-          )}
-          {setPage && (
-            <Panel title="À traiter" flush>
-              {!signales.length && !ouverts.length && <p className="panel-body muted" style={{ margin: 0 }}><CheckCircle2 size={15} style={{ verticalAlign: -3 }} /> Rien à traiter.</p>}
-              {signales.length > 0 && <button className="rf-ligne auj-lien" onClick={() => setPage("renforts")}><UserX size={16} /><span>{signales.length} absence{signales.length > 1 ? "s" : ""} signalée{signales.length > 1 ? "s" : ""} à confirmer</span><ArrowRight size={15} /></button>}
-              {ouverts.map((r) => {
-                const dispo = r.reponses.filter((x) => x.statut === "dispo").length;
-                return <button key={r.id} className="rf-ligne auj-lien" onClick={() => setPage("renforts")}><LifeBuoy size={16} /><span>Renfort {dayLabel(parseDate(r.dk))}, {r.demi === "M" ? "matin" : "après-midi"} : {dispo} disponible{dispo > 1 ? "s" : ""}</span><ArrowRight size={15} /></button>;
-              })}
-            </Panel>
           )}
           {openMonth && <button className="btn btn-quiet btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => openMonth(i.m)}>Voir la grille du mois</button>}
         </div>

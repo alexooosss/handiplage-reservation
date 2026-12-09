@@ -12,7 +12,7 @@ const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDa
  * (Planning, Événements, Demandes, Passés) n'affiche qu'une partie à la fois et le mois se choisit
  * dans la section Planning.
  */
-export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, happenings, requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus, souhaits = [], submitSouhait, retirerSouhait, deadlines = {}, notifs = [], marquerVus, signalements = [], signalerAbsence, retirerSignalement, renforts = [], repondreRenfort }) {
+export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, dates, mName, happenings, requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus, souhaits = [], submitSouhait, retirerSouhait, deadlines = {}, notifs = [], marquerVus, signalements = [], signalerAbsence, retirerSignalement, renforts = [], repondreRenfort }) {
   const [tab, setTab] = useState("planning");
   const [open, setOpen] = useState(null);
   const [swap, setSwap] = useState({ date: "", to: "", reason: "" });
@@ -64,7 +64,8 @@ export default function Agent({ me, myUid, myPkey, team, plan, dates, mName, hap
       </nav>
 
       <div className="agent-hello sec sec-planning">
-        <h1>Bonjour {me ? me.first : ""}</h1>
+        {/* Prénom même hors de l’équipe du mois affiché (fiche d’un autre mois, ou nom du compte) */}
+        <h1>Bonjour{(me?.first || prenom) ? ` ${me?.first || prenom}` : ""}</h1>
         <p className="sub">{me && myPlan ? <>{mName} {mk.slice(0, 4)} · {myDays.length} jours travaillés · {fmtH(t.total)}{t.ot ? ` dont ${fmtH(t.ot)} d’heures sup` : ""}</> : `${mName} ${mk.slice(0, 4)}`}</p>
       </div>
 
