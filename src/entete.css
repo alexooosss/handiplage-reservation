@@ -207,6 +207,8 @@
 @media (min-width: 861px) {
   .agent-space .agent-grid > .sec-planning { display: flex; flex-direction: column; gap: 18px; }
   .agent-space .agent-grid > .sec-planning > .panel { margin: 0; }
+  .agent-space .sec-past:not(.mobile-only) { display: flex; flex-direction: column; gap: 18px; }
+  .agent-space .sec-past > .panel { margin: 0; }
 }
 
 /* Trombinoscope (page des responsables, onglet Équipe des handiplagistes, Mon profil) */
