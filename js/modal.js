@@ -632,7 +632,8 @@ function openSpotDetailModal(spotId, resa, callbacks, history) {
       <div class="fw-carte fw-temps">
         <div class="fw-temps-l"><span>Temps restant</span><b class="${urgency}">${_fwTemps(ms)}</b></div>
         <div class="vp-barre fw-barre"><i class="${sansResa ? 'orange' : ''} ${urgency}" style="width:${pct}%"></i></div>
-        ${deuxCreneaux ? '<small>Reste 2 créneaux : jusqu\'à la fin du créneau suivant</small>' : ''}
+        ${resa._reporte ? '<small>Toujours sur sa place depuis un créneau précédent : son départ n’a pas été noté. La personne reste affichée jusqu’à « Marquer le départ ».</small>'
+          : deuxCreneaux ? '<small>Reste 2 créneaux : jusqu\'à la fin du créneau suivant</small>' : ''}
       </div>` : '';
 
   const actionBtns = attente
@@ -760,9 +761,13 @@ function openWaitingDetailModal(resa, history, callbacks) {
           <div class="detail-row"><span class="detail-label">Statut</span><span class="detail-value">${statusLabel}</span></div>
           ${resa.checkinTime ? `<div class="detail-row"><span class="detail-label">Arrivée</span><span class="detail-value">${_fwHeure(resa.checkinTime)}</span></div>` : ''}
         </div>
+        ${resa._reporte ? '<p class="fw-note">Arrivé·e à un créneau précédent, pas encore placé·e. La personne reste dans « À placer » jusqu’à son placement ou jusqu’à « Marquer le départ ».</p>' : ''}
       </div>
       <div class="fw-pied">
-        <button type="button" class="fw-valider fw-bleu" id="btn-profil">Historique du jour</button>
+        ${resa.status === 'present' && callbacks.onDepart
+          ? `<button type="button" class="fw-annuler" id="btn-profil">Historique du jour</button>
+             <button type="button" class="fw-valider fw-depart" id="btn-depart-attente">↩ Marquer le départ</button>`
+          : '<button type="button" class="fw-valider fw-bleu" id="btn-profil">Historique du jour</button>'}
       </div>
     </div>
   `;
@@ -770,6 +775,8 @@ function openWaitingDetailModal(resa, history, callbacks) {
 
   document.getElementById('modal-close').addEventListener('click', closeModal);
   _bindProfilBtn('waiting-detail-body', 'btn-profil', history || []);
+  const bDepart = document.getElementById('btn-depart-attente');
+  if (bDepart) bDepart.addEventListener('click', () => { closeModal(); callbacks.onDepart(); });
   if (callbacks.onUpdateAccompagnants) {
     const row = document.getElementById('accomp-row');
     const ouvrir = () => _inlineEditAccompagnants('accomp-row', resa.accompagnants, callbacks.onUpdateAccompagnants);

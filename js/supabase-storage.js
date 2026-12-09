@@ -246,6 +246,13 @@ async function updateReservationStatus(reservationId, status) {
   if (result.error) throw result.error;
 }
 
+// Personne arrivée, jamais placée, qui est repartie : elle passe dans « Partis »
+async function marquerDepartSansPlace(reservationId) {
+  var result = await supabaseClient.from('reservations')
+    .update({ statut: 'parti', depart_time: new Date().toISOString() }).eq('id', reservationId);
+  if (result.error) throw result.error;
+}
+
 async function updateReservationField(reservationId, field, value) {
   var col = field === 'accompagnants' ? 'accompagnants' : field;
   var update = {};
@@ -358,9 +365,13 @@ async function addWalkinToList(date, slotId, data) {
   return _rowToWaitingResa(result.data);
 }
 
-async function assignSpotFromWaiting(reservationId, spotId) {
+// versSlotId : personne arrivée à un créneau précédent et placée seulement maintenant ;
+// sa ligne passe sur le créneau où elle est placée (temps restant juste, pas de réservation en plus)
+async function assignSpotFromWaiting(reservationId, spotId, versSlotId) {
+  var maj = { spot_id: spotId };
+  if (versSlotId) maj.creneau_id = versSlotId;
   var result = await supabaseClient.from('reservations')
-    .update({ spot_id: spotId })
+    .update(maj)
     .eq('id', reservationId);
   if (result.error) throw result.error;
 }

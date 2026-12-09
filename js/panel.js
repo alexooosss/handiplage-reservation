@@ -217,7 +217,8 @@ function _renderArrivedUnplacedItem(resa, index) {
   const detail = _vpJoin([
     isGroupe ? (resa.nbUsagers || 1) + ' empl.' : _vpAcc(resa.accompagnants),
     resa.type === 'walkin' ? 'sans résa' : 'réservé',
-    resa.checkinTime ? new Date(resa.checkinTime).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '',
+    resa.checkinTime ? (resa._reporte ? 'arrivé·e à ' : '') + new Date(resa.checkinTime).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '',
+    resa._reporte ? 'créneau précédent' : '',
   ]);
   return `
     <div class="resa-item vp-ligne arrived-unplaced-item" data-index="${index}">
@@ -270,7 +271,7 @@ function _renderPresentItem(spotId, resa, dureeSlotMs) {
   const duree = (typeof resaDureeMs === 'function' && resaDureeMs(resa)) || dureeSlotMs;
   const pct = duree > 0 ? Math.max(0, Math.min(100, Math.round(ms / duree * 100))) : 0;
   const deux = typeof resaFinSlotId === 'function' ? resaFinSlotId(resa) !== resa.slotId : resa.nbCreneaux > 1;
-  const detail = _vpJoin([spotId, _vpAcc(resa.accompagnants), sansResa ? 'sans résa' : '', deux ? '2 créneaux' : '']);
+  const detail = _vpJoin([spotId, _vpAcc(resa.accompagnants), sansResa ? 'sans résa' : '', resa._reporte ? 'départ non noté' : deux ? '2 créneaux' : '']);
   return `
     <div class="resa-item vp-ligne vp-present" data-state="${resa.status}" data-spot-id="${spotId}">
       <div class="vp-ligne-l">

@@ -485,8 +485,13 @@ const App = (() => {
       // Créneau suivant : sert à repérer les personnes qui restent 2 créneaux (temps restant juste)
       _idSuivant() ? getReservations(_date, _idSuivant()).catch(() => ({})) : Promise.resolve({}),
     ]);
+    // Personnes arrivées à un créneau précédent et jamais notées parties : elles restent affichées
+    // (sur leur place, ou dans « À placer » si elles n'ont pas encore été placées)
+    const reportes = await _presentsReportes(reservations, attente, partisSansPlace)
+      .catch(e => { console.error(e); return { places: {}, aPlacer: [] }; });
+    Object.assign(reservations, reportes.places);
     // Les partis dont la place a été reprise s'affichent dans « Partis » avec les autres
-    const waitingList = attente.concat(partisSansPlace);
+    const waitingList = reportes.aPlacer.concat(attente, partisSansPlace);
     Object.keys(reservations).forEach(spotId => {
       const r = reservations[spotId], n = suivantes[spotId];
       if (r && n && String(n.nom || '').toUpperCase() === String(r.nom || '').toUpperCase()
@@ -553,6 +558,11 @@ const App = (() => {
         if (!resa) return;
         const history = await _buildProfileHistory(resa);
         openWaitingDetailModal(resa, history, {
+          // Arrivée mais jamais placée, et repartie
+          onDepart: resa.status === 'present' ? async () => {
+            try { await marquerDepartSansPlace(resaId); } catch (e) { alert('Impossible de noter le départ : ' + (e.message || e)); }
+            await refresh();
+          } : null,
           onUpdateAccompagnants: async n => {
             await updateReservationField(resaId, 'accompagnants', n);
             await refresh();
@@ -566,9 +576,70 @@ const App = (() => {
     } finally { _refreshing = false; }
   }
 
+  // ── Report des présents d'un créneau à l'autre ──
+  // Une place n'est enregistrée que pour les créneaux prévus. Si personne n'a noté le départ,
+  // la personne est sans doute encore là : on la garde sur sa place jusqu'au départ noté à la main.
+  // Rien n'est écrit en base : la ligne reste celle du créneau d'origine (_origineSlotId),
+  // et c'est elle que modifient « Marquer le départ », « Changer de place »… (pas de réservation en plus).
+  // Même logique pour une personne arrivée mais jamais placée (plage pleine ou oubli) : elle reste dans « À placer ».
+  async function _presentsReportes(reservations, attente, partisIci) {
+    const vide = { places: {}, aPlacer: [] };
+    const courant = getSlotById(_selectedSlotId);
+    if (!courant) return vide;
+    const auj = getTodayISO();
+    if (_date > auj) return vide;
+    if (_date === auj && minutesSinceSlotStart(_selectedSlotId) < 0) return vide;   // créneau pas encore commencé
+    const debut = timeToMinutes(courant.start);
+    const avant = SLOTS.filter(s => timeToMinutes(s.start) < debut)
+      .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
+    if (!avant.length) return vide;
+    const [places, partis, listes] = await Promise.all([
+      Promise.all(avant.map(s => getReservations(_date, s.id))),
+      Promise.all(avant.map(s => getPartisSansPlace(_date, s.id).catch(() => []))),
+      Promise.all(avant.map(s => getReservationList(_date, s.id))),
+    ]);
+    // Un groupe porte le même nom sur plusieurs places : on le suit place par place
+    const cle = (r, sid) => r.resaType === 'groupe' ? 'g|' + String(r.nom || '').toUpperCase() + '|' + (sid || r.id) : _cleNom(r.nom, r.prenom);
+    // Déjà sur ce créneau (placé, arrivé et à placer, parti) : pas de report
+    const ici = new Set();
+    Object.entries(reservations).forEach(([sid, r]) => ici.add(cle(r, sid)));
+    (attente || []).filter(r => r.status === 'present').forEach(r => ici.add(cle(r, null)));
+    (partisIci || []).forEach(r => ici.add(cle(r, r.ancienneSpot)));
+    // Pour « À placer » : si elle a aussi une réservation sur ce créneau, c'est cette ligne qui sert (bouton « Arrivée »)
+    const iciListe = new Set(ici);
+    (attente || []).forEach(r => iciListe.add(cle(r, null)));
+    const out = {}, aPlacer = [], vus = new Set();
+    // Du créneau le plus récent au plus ancien : c'est la dernière ligne de la personne qui compte
+    // (une réservation restée « en attente », annulée ou « pas venu » ne compte pas : la personne n'était pas là)
+    for (let i = avant.length - 1; i >= 0; i--) {
+      partis[i].forEach(r => vus.add(cle(r, r.ancienneSpot)));
+      Object.entries(places[i]).forEach(([sid, r]) => {
+        const k = cle(r, sid);
+        if (vus.has(k)) return;
+        vus.add(k);
+        if (r.status !== 'present' || ici.has(k)) return;
+        const occ = reservations[sid];
+        if ((occ && occ.status !== 'free') || out[sid]) return;
+        out[sid] = Object.assign({}, r, { _origineSlotId: avant[i].id, _reporte: true });
+      });
+      listes[i].filter(r => r.status === 'present').forEach(r => {
+        const k = cle(r, null);
+        if (vus.has(k)) return;
+        vus.add(k);
+        if (iciListe.has(k)) return;
+        aPlacer.push(Object.assign({}, r, { _origineSlotId: avant[i].id, _reporte: true }));
+      });
+    }
+    // Les plus anciennes arrivées d'abord
+    aPlacer.sort((a, b) => (a.checkinTime || 0) - (b.checkinTime || 0));
+    return { places: out, aPlacer };
+  }
+
   // ── Spot click (carte ou liste) ──
   async function _onSpotClick(spotId, reservations, freeSpots) {
     const resa = reservations[spotId];
+    // Créneau de la ligne à modifier (celui d'origine pour une personne restée depuis un créneau précédent)
+    const slotDe = r => (r && r._origineSlotId) || _selectedSlotId;
     if (!resa || resa.status === 'free' || resa.status === 'departed') {
       // Emplacement libre : proposer de placer une personne arrivée non placée
       const arrivedUnplaced = _waitingList.filter(r => r.status === 'present');
@@ -582,7 +653,7 @@ const App = (() => {
     openSpotDetailModal(spotId, resa, {
       onCheckin: async id => {
         const now = Date.now();
-        await updateStatus(_date, _selectedSlotId, id, 'present', { checkinTime: now });
+        await updateStatus(_date, slotDe(reservations[id]), id, 'present', { checkinTime: now });
         await refresh();
       },
       onDepart: async id => {
@@ -595,10 +666,10 @@ const App = (() => {
               && r.status !== 'departed')
             .map(([sid]) => sid);
           await Promise.all(groupIds.map(sid =>
-            updateStatus(_date, _selectedSlotId, sid, 'departed', { departTime: now })
+            updateStatus(_date, slotDe(reservations[sid]), sid, 'departed', { departTime: now })
           ));
         } else {
-          await updateStatus(_date, _selectedSlotId, id, 'departed', { departTime: now });
+          await updateStatus(_date, slotDe(departResa), id, 'departed', { departTime: now });
         }
         await refresh();
       },
@@ -608,11 +679,11 @@ const App = (() => {
         refresh().catch(console.error);
       },
       onAbsent: async id => {
-        await updateStatus(_date, _selectedSlotId, id, 'absent');
+        await updateStatus(_date, slotDe(reservations[id]), id, 'absent');
         await refresh();
       },
       onUpdateAccompagnants: async n => {
-        await updateSpotField(_date, _selectedSlotId, spotId, 'accompagnants', n);
+        await updateSpotField(_date, slotDe(resa), spotId, 'accompagnants', n);
         await refresh();
       },
     }, history);
@@ -727,9 +798,10 @@ const App = (() => {
     if (occupant && occupant.status !== 'free' && occupant.status !== 'departed') return;
     const meme = r => r && String(r.nom || '').toUpperCase() === String(resa.nom || '').toUpperCase()
       && String(r.prenom || '').toUpperCase() === String(resa.prenom || '').toUpperCase();
-    const creneaux = [_selectedSlotId];
+    // Restée depuis un créneau précédent : on déplace la ligne de ce créneau-là
+    const creneaux = [resa._origineSlotId || _selectedSlotId];
     const fin = typeof resaFinSlotId === 'function' ? resaFinSlotId(resa) : null;
-    if (fin && fin !== _selectedSlotId) {
+    if (!resa._origineSlotId && fin && fin !== _selectedSlotId) {
       const suivantes = await getReservations(_date, fin);
       const occ = suivantes[spotId];
       if (occ && occ.status !== 'departed' && !meme(occ)) {
@@ -764,7 +836,7 @@ const App = (() => {
 
     // Assigne le spot_id sur l'enregistrement existant (déjà statut=present) ; place d'une personne partie : on la libère d'abord
     if (occupant && occupant.status === 'departed') await libererPlacePartie(_date, _selectedSlotId, spotId);
-    await assignSpotFromWaiting(waitingResaId, spotId);
+    await assignSpotFromWaiting(waitingResaId, spotId, waitingResa._origineSlotId ? _selectedSlotId : null);
 
     if (isDouble) {
       const nextList  = _idSuivant() ? await getReservationList(_date, _idSuivant()) : [];
