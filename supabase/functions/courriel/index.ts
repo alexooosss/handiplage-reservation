@@ -11,6 +11,7 @@
 //   action « absences_levee » (responsable) : l'usager est prévenu qu'il peut de nouveau réserver.
 //   « evenement_place » (automatique) : une place s'est libérée, l'usager en liste d'attente est inscrit.
 //   « evenement_piece_refusee » (automatique) : un document déposé pour un événement est refusé, l'usager doit en redéposer un.
+//   « trombi_photo_retiree » (automatique) : un responsable a retiré la photo du trombinoscope, la personne peut en déposer une autre.
 //   « evenements_pieces_rappels » (tâche de la nuit) : document manquant, rappel dans les 3 jours avant le créneau.
 //   Espace groupe : « groupe_demande », « groupe_statut », « groupe_compte_demande », « groupe_compte_refus », « groupe_fiche » (automatiques,
 //   appelés par la base) ; « groupe_inviter », « groupe_compte_valider », « groupe_retirer » (droit « groupes ») ;
@@ -323,6 +324,24 @@ async function prevenirPieceRefusee(admin: any, id: string) {
     'Déposez un nouveau document depuis votre espace, case « Événements ». Votre inscription est conservée.']
   await envoyer(admin, { email: u.mail, name: `${u.prenom || ''} ${u.nom || ''}`.trim() }, `Handiplage : document à redéposer pour « ${e.titre} »`,
     paragraphes.join('\n\n'), gabarit('Document à redéposer', paragraphes, { texte: 'Mon espace', url: `${site}/login.html` }))
+  return { success: true, envoyes: 1 }
+}
+
+// Trombinoscope : un responsable a retiré la photo d'une personne (migration-trombinoscope.sql)
+// deno-lint-ignore no-explicit-any
+async function prevenirPhotoRetiree(admin: any, id: string) {
+  const { data: r } = await admin.from('trombi_retraits').select('user_id, motif').eq('id', id).single()
+  if (!r) return { success: true, envoyes: 0 }
+  const { data: u } = await admin.auth.admin.getUserById(r.user_id)
+  const email = u?.user?.email
+  if (!email) return { success: true, envoyes: 0 }
+  const prenom = String(u.user.user_metadata?.prenom ?? '').trim()
+  const paragraphes = [prenom ? `Bonjour ${prenom},` : 'Bonjour,',
+    'Votre photo du trombinoscope a été retirée par un responsable.',
+    `Motif : ${r.motif || 'non précisé'}.`,
+    'Vous pouvez en déposer une autre depuis votre espace Planning, onglet « Équipe ». La photo reste facultative.']
+  await envoyer(admin, { email, name: prenom || email }, 'Handiplage : votre photo du trombinoscope',
+    paragraphes.join('\n\n'), gabarit('Photo du trombinoscope', paragraphes, { texte: 'Mon espace', url: lienPlanning() }))
   return { success: true, envoyes: 1 }
 }
 
@@ -860,6 +879,7 @@ Deno.serve(async (req) => {
       if (c.action === 'absences' && c.id) return json(await prevenirAbsences(admin, c.id, c.dates ?? []))
       if (c.action === 'evenement_place') return json(await prevenirPlaceEvenement(admin, c.ids ?? []))
       if (c.action === 'evenement_piece_refusee' && c.id) return json(await prevenirPieceRefusee(admin, c.id))
+      if (c.action === 'trombi_photo_retiree' && c.id) return json(await prevenirPhotoRetiree(admin, c.id))
       if (c.action === 'evenements_pieces_rappels') return json({ success: true, ...(await rappelsPiecesEvenements(admin)) })
       if (c.action === 'groupe_demande' && c.id) return json(await groupeDemandeRecue(admin, c.id))
       if (c.action === 'groupe_statut' && c.id) return json(await groupeStatut(admin, c.id))

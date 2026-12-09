@@ -152,5 +152,18 @@ Deno.serve(async (req) => {
     bilan.evenements_documents_purges = n ?? 0
   } catch (e) { bilan.evenements_documents = (e as Error).message }
 
+  // ── 6. Trombinoscope (migration-trombinoscope.sql) : photos des personnes sorties du vivier,
+  //   puis fichiers qui ne correspondent plus à aucune photo (remplacée, retirée, compte supprimé)
+  try {
+    const { data: n, error } = await admin.rpc('_trombi_purger')
+    if (error) throw error
+    const { data: orph, error: eo } = await admin.rpc('_trombi_fichiers_orphelins')
+    if (eo) throw eo
+    const liste = (orph ?? []) as string[]
+    for (let i = 0; i < liste.length; i += 100) await admin.storage.from('trombinoscope').remove(liste.slice(i, i + 100))
+    bilan.trombi_photos_purgees = n ?? 0
+    bilan.trombi_fichiers_supprimes = liste.length
+  } catch (e) { bilan.trombinoscope = (e as Error).message }
+
   return json({ success: true, ...bilan })
 })

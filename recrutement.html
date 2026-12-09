@@ -136,13 +136,21 @@
     <ul class="rec-docs" id="rec-docs"></ul>
   </section>
 
+  <!-- 6. Photo du trombinoscope (facultative) -->
+  <section class="pub-card" id="rec-photo" aria-labelledby="photo-titre">
+    <h2 class="pub-card-title" id="photo-titre">6. Ma photo pour le trombinoscope <span class="rec-facultatif">(facultatif)</span></h2>
+    <p class="pub-hint rec-aide">Une photo bien cadrée et souriante, d’identité ou non. Elle permet à l’équipe de vous reconnaître. Ce n’est pas un document administratif : votre dossier peut être envoyé sans.</p>
+    <div class="rec-photo-zone"></div>
+    <p class="rec-doc-etat" role="status"></p>
+  </section>
+
   <section class="pub-card rec-envoi">
     <h2 class="pub-card-title">Envoyer mon dossier</h2>
     <p>Quand tout est rempli et déposé, envoyez votre dossier. L'équipe le vérifie et vous prévient si un document doit être refait.</p>
     <button type="button" class="pub-btn" id="rec-envoyer">Envoyer mon dossier</button>
   </section>
 
-  <p class="rec-rgpd">Vos informations et documents servent uniquement à constituer votre contrat saisonnier au CCAS d'Antibes. Seule l'équipe administrative y a accès. Les documents sont conservés pendant la durée légale des dossiers du personnel, puis supprimés. Questions sur vos données : <a href="mailto:rgpd@ccas-antibes.fr">rgpd@ccas-antibes.fr</a>.</p>
+  <p class="rec-rgpd">Vos informations et documents servent uniquement à constituer votre contrat saisonnier au CCAS d'Antibes. Seule l'équipe administrative y a accès. Les documents sont conservés pendant la durée légale des dossiers du personnel, puis supprimés. La photo du trombinoscope, facultative, n'est visible que par l'équipe ; vous pouvez la retirer à tout moment. Questions sur vos données : <a href="mailto:rgpd@ccas-antibes.fr">rgpd@ccas-antibes.fr</a>.</p>
 </main>
 
 <footer class="site-footer">
@@ -159,5 +167,7 @@
 <script src="js/supabase-client.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/recrutement.js"></script>
+<script src="js/recadreur.js"></script>
+<script src="js/recrutement-photo.js"></script>
 </body>
 </html>
