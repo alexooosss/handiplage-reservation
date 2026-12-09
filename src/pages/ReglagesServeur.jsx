@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { accord } from "../data.js";
-import { Mail, Send, ShieldCheck, History, RotateCcw, Save, Loader2 } from "lucide-react";
+import { Mail, Send, ShieldCheck, History, RotateCcw, Save, Loader2, Phone } from "lucide-react";
 import { supabase } from "../supabase.js";
 import { Panel, Field } from "../ui.jsx";
 
@@ -38,6 +38,17 @@ export function EmailsEtConservation({ say, partie = "tout" }) {
   };
   if (erreur) return <Panel title={<><Mail size={16} style={{ verticalAlign: -3 }} /> E-mails et conservation</>}><p className="muted" style={{ margin: 0 }}>Ces réglages apparaîtront une fois la migration « lot 3 » exécutée dans Supabase.</p></Panel>;
   if (!r) return null;
+  if (partie === "astreinte") {
+    const titre = <><Phone size={16} style={{ verticalAlign: -3 }} /> Absences : numéro à appeler</>;
+    if (!("astreinte_tel" in r)) return <Panel title={titre}><p className="muted" style={{ margin: 0 }}>Ce réglage apparaîtra une fois la migration « planning-astreinte » exécutée dans Supabase.</p></Panel>;
+    return (
+      <Panel title={titre}>
+        <p className="hint" style={{ marginTop: 0 }}>Un handiplagiste qui ne pourra pas venir appelle ce numéro (téléphone d’astreinte par exemple). Le responsable qui répond saisit l’absence dans le planning.</p>
+        <Field label="Numéro de téléphone"><input className="input" type="tel" inputMode="tel" autoComplete="off" defaultValue={r.astreinte_tel || ""} placeholder="ex. 06 12 34 56 78" style={{ maxWidth: 240 }} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (r.astreinte_tel || "")) enregistrer({ astreinte_tel: v }); }} /></Field>
+        {!r.astreinte_tel && <p className="hint" style={{ marginBottom: 0 }}>Tant qu’aucun numéro n’est saisi, les handiplagistes voient seulement « appelez votre responsable ».</p>}
+      </Panel>
+    );
+  }
   return (
     <>
       {partie !== "conservation" && <Panel title={<><Mail size={16} style={{ verticalAlign: -3 }} /> E-mails</>}>

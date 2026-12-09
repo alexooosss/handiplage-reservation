@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox, BellRing, Check, UserX, LifeBuoy, Phone, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox, BellRing, Check, LifeBuoy, Phone, X } from "lucide-react";
 import { SHIFTS, shiftDu, heuresCase, otCase, estJournee, OFF, WD, MONTHS_ABBR, keyOf, parseDate, fmtH, shortDay, dayLabel, monthName, totalsFor, pkey, deM, findPerson, since } from "../data.js";
 import { Panel, Shift, RoleDot, Field } from "../ui.jsx";
 import { supabase } from "../supabase.js";
@@ -93,7 +93,7 @@ export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, date
           </div>
           <RenfortsDemandes renforts={mesRenforts} repondre={repondreRenfort} />
           <MesChangements nonVus={nonVus} marquerVus={marquerVus} />
-          {signalerAbsence && <SignalerAbsence nom={me ? `${me.first} ${me.last.toUpperCase()}` : ""} today={TODAY} mes={signalements.filter((s) => s.de_uid === myUid)} signaler={signalerAbsence} retirer={retirerSignalement} />}
+          {signalerAbsence && <AppelAbsence />}
           {monthStatus(mk) === "en préparation" ? (
             <Panel title={`Planning ${deM(mName)} en préparation`}><p className="muted">Les responsables préparent ce planning. Il apparaîtra ici dès sa publication.</p></Panel>
           ) : !me ? (
@@ -251,52 +251,25 @@ function RenfortsDemandes({ renforts, repondre }) {
   );
 }
 
-/* « Je ne pourrai pas venir » : prévient les responsables tout de suite ; un responsable confirme */
-function SignalerAbsence({ nom, today, mes, signaler, retirer }) {
-  const [ouvert, setOuvert] = useState(false);
-  const [f, setF] = useState({ du: today, au: "", type: "MAL", mot: "" });
-  const [envoi, setEnvoi] = useState(false);
-  const STATUT = { nouveau: ["warn", "en attente"], confirme: ["ok", "confirmé"], refuse: ["neutral", "classé"] };
-  const valide = f.du && f.du >= today && (!f.au || f.au >= f.du);
-  // Fermé : une ligne compacte. Visibles seulement les signalements à confirmer et ceux classés encore à venir
-  // (une absence confirmée apparaît déjà dans le planning).
-  const enCours = mes.filter((s) => s.statut === "nouveau" || (s.statut === "refuse" && (s.au || s.du) >= today)).slice(0, 4);
-  const jours = (s) => s.du === s.au || !s.au ? shortDay(parseDate(s.du)) : `${shortDay(parseDate(s.du))} → ${shortDay(parseDate(s.au))}`;
-  if (!ouvert) return (
-    <div className="abs-rapide">
-      <button className="btn btn-ghost btn-sm" onClick={() => setOuvert(true)}><UserX size={15} />Je ne pourrai pas venir</button>
-      {enCours.map((s) => {
-        const [ton, txt] = STATUT[s.statut] || ["neutral", s.statut];
-        return (
-          <span key={s.id} className={`chip ${ton} abs-chip`} title={[s.mot && `« ${s.mot} »`, s.reponse && `Réponse : ${s.reponse}`].filter(Boolean).join(" · ") || undefined}>
-            {jours(s)} · {txt}
-            {s.statut === "nouveau" && <button aria-label="Retirer ce signalement" onClick={() => retirer(s.id)}><X size={13} /></button>}
-          </span>
-        );
-      })}
-    </div>
-  );
+/* Absence imprévue : l'agent appelle le numéro réglé par les responsables (Réglages › Saison et planning).
+   Pas de formulaire : un appel engage davantage qu'un clic. Le responsable qui répond saisit l'absence dans le planning. */
+function AppelAbsence() {
+  const [num, setNum] = useState(null);
+  useEffect(() => {
+    let actif = true;
+    supabase.rpc("numero_astreinte").then(({ data, error }) => { if (actif) setNum(error ? "" : (data || "").trim()); });
+    return () => { actif = false; };
+  }, []);
+  if (num === null) return null;
+  const tel = num.replace(/[^+0-9]/g, "");
   return (
-    <Panel title={<><UserX size={15} style={{ verticalAlign: -2 }} /> Absence imprévue</>}>
-      <div className="stack" style={{ gap: 10 }}>
-        <p className="muted small" style={{ margin: 0 }}>Malade ou empêché·e ? Prévenez les responsables ici ; ils confirment et organisent le remplacement.</p>
-        <div className="note warn"><Phone size={16} /><span>Si c’est pour <b>aujourd’hui ou demain</b>, appelez aussi votre responsable : un e-mail peut ne pas être lu à temps.</span></div>
-        <div className="form-row">
-          <Field label="Jour"><input className="input" type="date" min={today} value={f.du} onChange={(e) => setF({ ...f, du: e.target.value })} /></Field>
-          <Field label="Jusqu’au (facultatif)"><input className="input" type="date" min={f.du || today} value={f.au} onChange={(e) => setF({ ...f, au: e.target.value })} /></Field>
-        </div>
-        <Field label="Motif">
-          <select className="select" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
-            <option value="MAL">Maladie</option><option value="IN">Autre empêchement</option>
-          </select>
-        </Field>
-        <Field label="Message (facultatif)"><textarea className="input" rows={2} maxLength={500} value={f.mot} placeholder="ex. arrêt de travail jusqu’à vendredi" onChange={(e) => setF({ ...f, mot: e.target.value })} /></Field>
-        <div className="rf-acts">
-          <button className="btn btn-primary" disabled={!valide || envoi} onClick={async () => { setEnvoi(true); const ok = await signaler({ ...f, nom, au: f.au || f.du }); setEnvoi(false); if (ok) { setOuvert(false); setF({ du: today, au: "", type: "MAL", mot: "" }); } }}><Send size={15} />Prévenir les responsables</button>
-          <button className="btn btn-quiet" onClick={() => setOuvert(false)}>Annuler</button>
-        </div>
-      </div>
-    </Panel>
+    <div className="abs-appel">
+      {tel ? (
+        <a className="btn btn-ghost btn-sm abs-appel-btn" href={`tel:${tel}`}><Phone size={15} /><span>Absence imprévue ? <b>Appeler le responsable</b> <span className="abs-num">{num}</span></span></a>
+      ) : (
+        <span className="muted small"><Phone size={14} style={{ verticalAlign: -2 }} /> Absence imprévue : appelez votre responsable pour le prévenir.</span>
+      )}
+    </div>
   );
 }
 

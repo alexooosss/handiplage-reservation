@@ -73,6 +73,7 @@ export default function Reglages(props) {
             </div>
           </Panel>
 
+          <EmailsEtConservation say={say} partie="astreinte" />
           {regles && <TempsDeTravail regles={regles} setRegles={setRegles} say={say} />}
           {regles && <TypesAbsence regles={regles} setRegles={setRegles} say={say} />}
         </>}
