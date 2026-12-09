@@ -703,3 +703,16 @@ body.rec-page { background: #f6f8fb; }
 .rec-photo-ok { margin: 0 0 10px; }
 .rec-photo-btn.is-off { background: #cfd6df; color: #2f3b52; cursor: not-allowed; }
 #rec-photo .rec-accord { margin-bottom: 12px; }
+
+/* Documents utiles (js/documents-publics.js) : liste de fichiers à ouvrir (PDF ou images) */
+.docs-utiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.docs-utiles a { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fff; text-decoration: none; color: #05559b; }
+.docs-utiles a:hover { background: #f1f6fc; }
+.docs-utiles a:focus-visible { outline: 3px solid #05559b; outline-offset: 2px; }
+.docs-utiles-type { flex: none; min-width: 44px; padding: 4px 6px; border-radius: 8px; background: #e8f1fb; color: #05559b; font-size: .75rem; font-weight: 800; text-align: center; }
+.docs-utiles-txt { display: grid; gap: 2px; min-width: 0; }
+.docs-utiles-txt b { font-size: .95rem; }
+.docs-utiles-txt span { color: #4a5568; font-size: .85rem; }
+.docs-utiles-titre { margin: 0 0 10px; font-size: 1rem; color: #0f1b2e; }
+.docs-utiles-bloc { margin: 0 0 18px; }
+.docs-utiles-bloc[hidden] { display: none; }

@@ -480,6 +480,20 @@
     @media (pointer: coarse) {
       input, select, textarea { font-size: max(16px, 1em) !important; }
     }
+
+    /* Documents utiles (js/documents-publics.js) : liste de fichiers à ouvrir (PDF ou images) */
+    .docs-utiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .docs-utiles a { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fff; text-decoration: none; color: #05559b; }
+    .docs-utiles a:hover { background: #f1f6fc; }
+    .docs-utiles a:focus-visible { outline: 3px solid #05559b; outline-offset: 2px; }
+    .docs-utiles-type { flex: none; min-width: 44px; padding: 4px 6px; border-radius: 8px; background: #e8f1fb; color: #05559b; font-size: .75rem; font-weight: 800; text-align: center; }
+    .docs-utiles-txt { display: grid; gap: 2px; min-width: 0; }
+    .docs-utiles-txt b { font-size: .95rem; }
+    .docs-utiles-txt span { color: #4a5568; font-size: .85rem; }
+    .docs-utiles-titre { margin: 0 0 10px; font-size: 1rem; color: #0f1b2e; }
+    .docs-utiles-bloc { margin: 0 0 18px; }
+    .docs-utiles-bloc[hidden] { display: none; }
+    .login-docs { margin: 22px 0 0; padding-top: 16px; border-top: 1px solid #e2e8f0; text-align: left; }
   </style>
 </head>
 <body>
@@ -537,6 +551,9 @@
     <!-- Compte démonstration : connexion à l'espace usager avec un compte fictif,
          les réservations y sont simulées (voir isDemo dans js/usager-*.js) -->
     <button type="button" class="login-demo-link" id="btn-demo">Essayer l'espace usager en démo →</button>
+
+    <!-- Documents utiles cochés « aussi sans compte » par les responsables (js/documents-publics.js) -->
+    <section class="docs-utiles-bloc login-docs" id="docs-publics" aria-label="Documents utiles" hidden></section>
   </main>
 
   <footer class="login-footer">
@@ -641,6 +658,8 @@
   <script src="js/env.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/auth.js"></script>
+  <script src="js/documents-publics.js"></script>
+  <script>DocumentsPublics.afficherDocuments('docs-publics');</script>
   <script>
     // Chaque connexion rejoue l'animation d'ouverture (elle n'est sautée que sur un rechargement de page)
     try { sessionStorage.removeItem('hp_intro_vue'); } catch (e) {}

@@ -339,7 +339,7 @@ async function _evtRenderInscrits(corps, e) {
   var aVerifier = _evtPieces.filter(function (p) { return p.evenement_id === e.id && p.statut === 'a_verifier' && rows.some(function (x) { return _evtPiecePour(x, p); }); }).length;
   zone.innerHTML = _evtAnnonceHtml() + '<div class="evs-insc-tete"><h3>Inscrits</h3>'
     + (aVerifier ? '<span class="evs-chip att">' + _evtPl(aVerifier, 'document') + ' à vérifier</span>' : '')
-    + (rows.some(function (x) { return x.statut !== 'annule'; }) ? '<button type="button" class="evs-btn" id="evs-export">⬇ Exporter la liste (Excel)</button>' : '') + '</div>'
+    + (rows.some(function (x) { return x.statut !== 'annule'; }) ? '<button type="button" class="evs-btn" id="evs-export">🖨 Imprimer la liste (PDF)</button>' : '') + '</div>'
     + parCreneau.map(function (p) {
         return '<section class="evs-cr-bloc"><h4>' + (crs.length > 1 ? 'Créneau ' + (crs.indexOf(p.c) + 1) + ' · ' : '') + _evtEsc(_evtCreneauTxt(p.c))
           + ' <span class="evs-chip ' + (p.c.places != null && p.pers >= p.c.places ? 'ko' : 'ok') + '">' + p.pers + (p.c.places != null ? ' / ' + p.c.places : '') + ' place' + ((p.c.places || p.pers) > 1 ? 's' : '') + '</span></h4>'
@@ -353,28 +353,17 @@ async function _evtRenderInscrits(corps, e) {
   _evtBrancherDocs(zone, e, rows, function () { _evtRenderInscrits(corps, e); });
   _evtBrancherRetrait(zone, recharger);
   var bExp = document.getElementById('evs-export');
-  if (bExp) bExp.addEventListener('click', function () {
-    var cel = function (v) { var t = String(v == null ? '' : v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-    var lignes = ['Créneau;Statut;Rang;Nom;Prénom;Inscrit·e à la Handiplage;Accompagnants;Téléphone;E-mail;Inscrit le' + docs.map(function (d) { return ';' + cel(d.nom); }).join('')];
-    parCreneau.forEach(function (p) {
-      p.ins.concat(p.att).forEach(function (x) {
-        var u = _evtU(x);
-        lignes.push([_evtCreneauTxt(p.c), x.statut === 'inscrit' ? 'Inscrit' : 'Liste d\'attente', x.statut === 'attente' ? p.att.indexOf(x) + 1 : '', u.nom, u.prenom, u.ext ? 'Non' : 'Oui', x.accompagnants, u.telephone, u.mail, new Date(x.created_at).toLocaleDateString('fr-FR')]
-          .concat(docs.map(function (d) { return EvtPieces.LIBELLES[EvtPieces.etat(_evtPieceDe(x, d))]; })).map(cel).join(';'));
-      });
-    });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['﻿' + lignes.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'inscrits-' + e.titre.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + _evtJour(e.debut) + '.csv';
-    document.body.appendChild(a); a.click(); a.remove();
-  });
+  if (bExp) bExp.addEventListener('click', function () { _evtImprimerInscrits(e, parCreneau, docs, crs.length > 1); });
 }
 
 /* ───────── Règlement et liens utiles (responsables) ───────── */
 async function _evtRenderInfos(corps) {
   corps.innerHTML = '<p class="evs-note">Chargement…</p>';
-  var res = await Promise.all([DocumentsPublics.infoReglement(), supabaseClient.from('liens_utiles').select('*').order('ordre').order('created_at')]);
-  var regl = res[0], liensR = res[1];
+  var res = await Promise.all([DocumentsPublics.infoReglement(), supabaseClient.from('liens_utiles').select('*').order('ordre').order('created_at'),
+    supabaseClient.from('documents_utiles').select('*').order('ordre').order('created_at')]);
+  var regl = res[0], liensR = res[1], docsR = res[2];
+  // Documents utiles : disponibles une fois supabase/migration-documents-utiles.sql lancée
+  var docsOk = !docsR.error, docs = (docsR.data || []).map(function (d) { return Object.assign({}, d, { url: supabaseClient.storage.from('documents').getPublicUrl(d.chemin).data.publicUrl }); });
   if (liensR.error) { corps.innerHTML = '<p class="evs-note">Ces réglages apparaîtront une fois la migration « demandes lot 2 » lancée dans Supabase.</p>'; return; }
   var liens = liensR.data || [];
   corps.innerHTML = '<section class="evs-carte"><h3>Règlement de fonctionnement</h3>'
@@ -383,6 +372,7 @@ async function _evtRenderInfos(corps) {
     + '<p class="evs-note">Le PDF est proposé aux usagers dans la case Infos de leur espace et sur la case du règlement des deux formulaires d\'inscription. Chaque année, déposez la nouvelle version : elle remplace l\'ancienne.</p>'
     + '<label class="evs-btn evs-depot">⬆ ' + (regl ? 'Remplacer le règlement' : 'Déposer le règlement') + ' (PDF)<input type="file" accept="application/pdf" id="evs-regl" hidden></label>'
     + '<p class="evs-erreur" id="evs-regl-etat" role="status"></p></section>'
+    + _evtDocsUtilesHtml(docsOk, docs)
     + '<section class="evs-carte"><h3>Liens utiles</h3><p class="evs-note">Affichés dans la case Infos de l\'espace usager, dans cet ordre.</p>'
     + liens.map(function (l, i) {
       return '<div class="evs-lien" data-id="' + l.id + '">'
@@ -415,6 +405,8 @@ async function _evtRenderInfos(corps) {
     _evtRenderInfos(corps);
   });
 
+  if (docsOk) _evtDocsUtilesBrancher(corps, docs);
+
   var etatL = document.getElementById('evs-liens-etat');
   var lire = function (bloc) { return { titre: bloc.querySelector('.li-titre').value.trim(), url: bloc.querySelector('.li-url').value.trim(), description: bloc.querySelector('.li-desc').value.trim() }; };
   var verifier = function (v) {
@@ -422,7 +414,7 @@ async function _evtRenderInfos(corps) {
     if (!/^https?:\/\/\S+$/i.test(v.url)) return 'L\'adresse doit commencer par https:// (ou http://).';
     return '';
   };
-  corps.querySelectorAll('.evs-lien[data-id]').forEach(function (bloc) {
+  corps.querySelectorAll('.evs-lien[data-id]:not(.evs-du)').forEach(function (bloc) {
     var id = bloc.dataset.id, i = liens.findIndex(function (l) { return l.id === id; });
     bloc.querySelector('.li-enreg').addEventListener('click', async function () {
       var v = lire(bloc), m = verifier(v); if (m) { etatL.textContent = m; return; }
@@ -446,11 +438,169 @@ async function _evtRenderInfos(corps) {
     bloc.querySelector('.li-bas').addEventListener('click', function () { deplacer(1); });
   });
   corps.querySelector('.li-ajouter').addEventListener('click', async function () {
-    var v = lire(corps.querySelector('.evs-lien-nouveau')), m = verifier(v); if (m) { etatL.textContent = m; return; }
+    var v = lire(corps.querySelector('.evs-lien-nouveau:not(.evs-du)')), m = verifier(v); if (m) { etatL.textContent = m; return; }
     var max = liens.reduce(function (s, l) { return Math.max(s, l.ordre || 0); }, 0);
     var r = await supabaseClient.from('liens_utiles').insert(Object.assign(v, { ordre: max + 1 }));
     if (r.error) { etatL.textContent = 'Non ajouté : ' + r.error.message; return; }
     _evtRenderInfos(corps);
+  });
+}
+
+/* Liste des inscrits à imprimer (ou « Enregistrer en PDF »), mise en page des autres documents (main courante, gilets) :
+   un tableau par créneau (inscrits puis liste d'attente), téléphone, gilet, documents, case « Présent » à cocher sur la plage. */
+function _evtImprimerInscrits(e, parCreneau, docs, plusieurs) {
+  var esc = _evtEsc;
+  var quand = function (c) { var t = _evtCreneauTxt(c); return t.charAt(0).toUpperCase() + t.slice(1); };
+  var gilet = function (x) { return x.inscription_id && typeof GiletSignature !== 'undefined' && GiletSignature.porteGilet && GiletSignature.porteGilet(x.inscription_id) ? 'Oui' : ''; };
+  var tableau = function (liste, attente) {
+    return '<table class="l"><thead><tr><th class="n">' + (attente ? 'Rang' : 'N°') + '</th><th>Nom</th><th class="c">Accomp.</th><th>Téléphone</th><th class="c">Gilet</th>'
+      + (docs.length ? '<th>Documents</th>' : '') + (attente ? '' : '<th class="c pr">Présent</th>') + '</tr></thead><tbody>'
+      + liste.map(function (x, i) {
+          var u = _evtU(x);
+          return '<tr><td class="n">' + (i + 1) + '</td><td><b>' + esc((u.nom || '').toUpperCase()) + '</b> ' + esc(u.prenom || '') + (u.ext ? ' <span class="ext">non inscrit·e</span>' : '') + '</td>'
+            + '<td class="c">' + (x.accompagnants || 0) + '</td><td class="t">' + esc(u.telephone || '') + '</td><td class="c">' + gilet(x) + '</td>'
+            + (docs.length ? '<td class="d">' + docs.map(function (d) { return esc(d.nom) + ' : ' + esc(EvtPieces.LIBELLES[EvtPieces.etat(_evtPieceDe(x, d))]); }).join('<br>') + '</td>' : '')
+            + (attente ? '' : '<td class="c pr">' + (x.arrivee_at ? '✓' : '<span class="case"></span>') + '</td>') + '</tr>';
+        }).join('') + '</tbody></table>';
+  };
+  var total = parCreneau.reduce(function (s2, p) { return s2 + p.pers; }, 0);
+  var corps = parCreneau.map(function (p, k) {
+    return '<section class="bloc"><h2>' + (plusieurs ? 'Créneau ' + (k + 1) + ' · ' : '') + esc(quand(p.c))
+      + ' <span class="pl">' + p.pers + (p.c.places != null ? ' / ' + p.c.places : '') + ' place' + ((p.c.places || p.pers) > 1 ? 's' : '') + '</span></h2>'
+      + (p.ins.length ? tableau(p.ins, false) : '<p class="vide">Personne d\'inscrit.</p>')
+      + (p.att.length ? '<h3>Liste d\'attente · ' + p.att.length + '</h3>' + tableau(p.att, true) : '') + '</section>';
+  }).join('');
+  var titre = 'Inscrits — ' + e.titre;
+  var html = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>' + esc(titre) + '</title><style>'
+    + '@page{size:A4 portrait;margin:13mm 12mm 14mm}'
+    + '*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Arial,sans-serif;font-size:9.5pt;color:#1f2a3d;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    + 'header{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #05559b;padding-bottom:6px;margin-bottom:10px}'
+    + 'header img{height:28px}header .t{text-align:right}header h1{margin:0;font-size:15pt;color:#05559b}header p{margin:2px 0 0;font-size:9pt;color:#5b6576}'
+    + '.info{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 10px;font-size:9pt}.info b{color:#05559b}'
+    + '.annule{background:#fde8e8;border:1.5px solid #c62828;color:#7f1d1d;border-radius:8px;padding:6px 10px;margin-bottom:9px;font-weight:700}'
+    + '.bloc{border:1px solid #dfe6ee;border-radius:8px;padding:8px 10px;margin-bottom:9px}'
+    + 'h2{font-size:10pt;color:#05559b;margin:0 0 6px;display:flex;align-items:center;gap:8px}h2 .pl{font-size:8.5pt;color:#1f2a3d;background:#eef4fb;border-radius:10px;padding:1px 8px}'
+    + 'h3{font-size:8.5pt;text-transform:uppercase;letter-spacing:.06em;color:#9a3c00;margin:8px 0 4px}'
+    + 'table.l{width:100%;border-collapse:collapse}table.l th{background:#05559b;color:#fff;font-size:8pt;text-align:left;padding:3px 5px}'
+    + 'table.l td{border-bottom:1px solid #e3e9f0;padding:4px 5px;vertical-align:top;font-size:9pt}table.l tr{break-inside:avoid}'
+    + '.n{width:30px}.c{text-align:center !important;width:56px}.t{white-space:nowrap}.d{font-size:8pt;color:#5b6576}.pr{width:54px}'
+    + '.case{display:inline-block;width:11px;height:11px;border:1.3px solid #5b6576;border-radius:2px}'
+    + '.ext{font-size:7.5pt;color:#5b6576;font-style:italic}.vide{color:#8a94a3;font-style:italic;margin:0}'
+    + 'footer{display:flex;justify-content:space-between;margin-top:12px;font-size:8pt;color:#5b6576}'
+    + '</style></head><body>'
+    + '<header><img src="' + new URL('logo-handiplage-mot-bleu.svg', location.href).href + '" alt="Handiplage">'
+    +   '<div class="t"><h1>Liste des inscrits</h1><p>' + esc(e.titre) + ' · Handiplage d\'Antibes · CCAS</p></div></header>'
+    + (e.annule ? '<div class="annule">Événement annulé</div>' : '')
+    + '<p class="info">' + (e.lieu ? '<span><b>Lieu :</b> ' + esc(e.lieu) + '</span>' : '') + '<span><b>Total :</b> ' + total + ' personne' + (total > 1 ? 's' : '') + ' (accompagnants compris)</span></p>'
+    + corps
+    + '<footer><span>Document généré le ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '</span><span>Ne pas laisser sans surveillance : données personnelles</span></footer>'
+    + '</body></html>';
+  var old = document.getElementById('evs-print-frame');
+  if (old) old.remove();
+  var f = document.createElement('iframe');
+  f.id = 'evs-print-frame';
+  f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(f);
+  var doc = f.contentWindow.document;
+  doc.open(); doc.write(html); doc.close();
+  var go = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (x) { alert('Impression impossible : ' + x.message); } };
+  var img = doc.querySelector('header img');
+  if (img && !img.complete) { img.onload = img.onerror = function () { setTimeout(go, 50); }; } else setTimeout(go, 100);
+}
+
+/* Documents utiles (supabase/migration-documents-utiles.sql) : PDF ou images, nom, description, ordre,
+   visibles par les usagers connectés et, si coché, aussi sans compte (page de connexion, formulaire d'inscription). */
+var _EVT_DOC_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+function _evtDocUtileLigne(d, i, n) {
+  var nouveau = !d;
+  d = d || { titre: '', description: '', public: false };
+  var cle = nouveau ? 'nouveau' : d.id;
+  return '<div class="evs-lien evs-du' + (nouveau ? ' evs-lien-nouveau' : '') + '"' + (nouveau ? '' : ' data-id="' + d.id + '"') + '>'
+    + '<div class="evs-l3"><label class="evs-l">Nom<input class="du-titre" maxlength="80" value="' + _evtEsc(d.titre) + '"' + (nouveau ? ' placeholder="ex. Plan d\'accès"' : '') + '></label>'
+    + '<label class="evs-l">Description<input class="du-desc" maxlength="200" value="' + _evtEsc(d.description) + '" placeholder="facultatif"></label>'
+    + '<div class="evs-l">Fichier' + (nouveau
+        ? '<label class="evs-btn evs-depot du-choisir">⬆ Choisir le fichier (PDF, JPEG, PNG)<input type="file" class="du-fichier" accept="application/pdf,image/jpeg,image/png,image/webp" hidden></label><span class="du-nom-fichier evs-note"></span>'
+        : '<span class="du-fichier-actuel"><span class="evs-chip gris">' + DocumentsPublics.typeCourt(d.type_mime) + '</span> <a href="' + _evtEsc(d.url) + '" target="_blank" rel="noopener">' + _evtEsc(d.nom_fichier || 'document') + '</a></span>') + '</div></div>'
+    + '<label class="evs-case du-public-l"><input type="checkbox" class="du-public"' + (d.public ? ' checked' : '') + '> Visible aussi sans compte (page de connexion et formulaire d\'inscription)</label>'
+    + '<div class="evs-acts">' + (nouveau ? '' : '<button type="button" class="evs-btn du-haut"' + (i === 0 ? ' disabled' : '') + ' aria-label="Monter ' + _evtEsc(d.titre) + '">↑</button>'
+        + '<button type="button" class="evs-btn du-bas"' + (i === n - 1 ? ' disabled' : '') + ' aria-label="Descendre ' + _evtEsc(d.titre) + '">↓</button>'
+        + '<label class="evs-btn evs-depot">Remplacer le fichier<input type="file" class="du-remplacer" accept="application/pdf,image/jpeg,image/png,image/webp" hidden></label>')
+    + '<span class="evs-esp"></span>' + (nouveau ? '<button type="button" class="evs-btn-pri du-ajouter">＋ Ajouter ce document</button>'
+        : '<button type="button" class="evs-btn-ko du-suppr">Supprimer</button><button type="button" class="evs-btn-pri du-enreg">Enregistrer</button>') + '</div></div>';
+}
+function _evtDocsUtilesHtml(ok, docs) {
+  if (!ok) return '<section class="evs-carte"><h3>Documents utiles</h3><p class="evs-note">Ce bloc apparaîtra une fois la migration « documents utiles » lancée dans Supabase.</p></section>';
+  return '<section class="evs-carte"><h3>Documents utiles</h3>'
+    + '<p class="evs-note">PDF ou images (JPEG, PNG), 10 Mo au plus. Affichés dans la case Infos de l\'espace usager, dans cet ordre ; ceux cochés « aussi sans compte » apparaissent aussi sur la page de connexion et le formulaire d\'inscription. Les fichiers sont accessibles par leur adresse : n\'y mettez rien de personnel.</p>'
+    + docs.map(function (d, i) { return _evtDocUtileLigne(d, i, docs.length); }).join('')
+    + _evtDocUtileLigne(null)
+    + '<p class="evs-erreur" id="evs-du-etat" role="status"></p></section>';
+}
+// Vérifie le fichier choisi et l'envoie dans l'espace « documents » ; renvoie { chemin, nom_fichier, type_mime } ou un message d'erreur
+async function _evtDocEnvoyer(f) {
+  if (!f) return { erreur: 'Choisissez un fichier.' };
+  if (_EVT_DOC_TYPES.indexOf(f.type) < 0) return { erreur: 'Format accepté : PDF, JPEG ou PNG.' };
+  if (f.size > 10 * 1024 * 1024) return { erreur: 'Fichier trop lourd (10 Mo au plus).' };
+  var ext = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[f.type];
+  var chemin = 'utiles/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+  var up = await supabaseClient.storage.from('documents').upload(chemin, f, { contentType: f.type, upsert: false });
+  if (up.error) return { erreur: 'Envoi impossible : ' + up.error.message };
+  return { chemin: chemin, nom_fichier: f.name, type_mime: f.type };
+}
+function _evtDocsUtilesBrancher(corps, docs) {
+  var etat = document.getElementById('evs-du-etat');
+  var lire = function (bloc) { return { titre: bloc.querySelector('.du-titre').value.trim(), description: bloc.querySelector('.du-desc').value.trim(), public: bloc.querySelector('.du-public').checked }; };
+  var recharger = function () { _evtRenderInfos(corps); };
+  corps.querySelectorAll('.evs-du[data-id]').forEach(function (bloc) {
+    var id = bloc.dataset.id, i = docs.findIndex(function (d) { return d.id === id; }), d = docs[i];
+    bloc.querySelector('.du-enreg').addEventListener('click', async function () {
+      var v = lire(bloc); if (!v.titre) { etat.textContent = 'Indiquez le nom du document.'; return; }
+      var r = await supabaseClient.from('documents_utiles').update(Object.assign(v, { updated_at: new Date().toISOString() })).eq('id', id);
+      etat.textContent = r.error ? 'Non enregistré : ' + r.error.message : '« ' + v.titre + ' » enregistré.';
+    });
+    bloc.querySelector('.du-remplacer').addEventListener('change', async function (ev) {
+      etat.textContent = 'Envoi…';
+      var f = await _evtDocEnvoyer(ev.target.files && ev.target.files[0]);
+      if (f.erreur) { etat.textContent = f.erreur; return; }
+      var r = await supabaseClient.from('documents_utiles').update(Object.assign(f, { updated_at: new Date().toISOString() })).eq('id', id);
+      if (r.error) { supabaseClient.storage.from('documents').remove([f.chemin]); etat.textContent = 'Fichier non enregistré : ' + r.error.message; return; }
+      supabaseClient.storage.from('documents').remove([d.chemin]);
+      recharger();
+    });
+    bloc.querySelector('.du-suppr').addEventListener('click', async function () {
+      if (!confirm('Supprimer le document « ' + d.titre + ' » ? Il ne sera plus proposé aux usagers.')) return;
+      var r = await supabaseClient.from('documents_utiles').delete().eq('id', id);
+      if (r.error) { etat.textContent = 'Non supprimé : ' + r.error.message; return; }
+      supabaseClient.storage.from('documents').remove([d.chemin]);
+      recharger();
+    });
+    var deplacer = async function (sens) {
+      var ordre = docs.map(function (x) { return x.id; }), j = i + sens;
+      if (j < 0 || j >= ordre.length) return;
+      ordre.splice(j, 0, ordre.splice(i, 1)[0]);
+      await Promise.all(ordre.map(function (did, k) { return supabaseClient.from('documents_utiles').update({ ordre: k + 1 }).eq('id', did); }));
+      recharger();
+    };
+    bloc.querySelector('.du-haut').addEventListener('click', function () { deplacer(-1); });
+    bloc.querySelector('.du-bas').addEventListener('click', function () { deplacer(1); });
+  });
+  var nouveau = corps.querySelector('.evs-du.evs-lien-nouveau');
+  var choix = nouveau.querySelector('.du-fichier');
+  choix.addEventListener('change', function () {
+    var f = choix.files && choix.files[0];
+    nouveau.querySelector('.du-nom-fichier').textContent = f ? f.name : '';
+    if (f && !nouveau.querySelector('.du-titre').value.trim()) nouveau.querySelector('.du-titre').value = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 80);
+  });
+  nouveau.querySelector('.du-ajouter').addEventListener('click', async function () {
+    var v = lire(nouveau); if (!v.titre) { etat.textContent = 'Indiquez le nom du document.'; return; }
+    etat.textContent = 'Envoi…';
+    var f = await _evtDocEnvoyer(choix.files && choix.files[0]);
+    if (f.erreur) { etat.textContent = f.erreur; return; }
+    var max = docs.reduce(function (m, x) { return Math.max(m, x.ordre || 0); }, 0);
+    var r = await supabaseClient.from('documents_utiles').insert(Object.assign(v, f, { ordre: max + 1 }));
+    if (r.error) { supabaseClient.storage.from('documents').remove([f.chemin]); etat.textContent = 'Non ajouté : ' + r.error.message; return; }
+    recharger();
   });
 }
 

@@ -183,7 +183,7 @@ function initInscriptionPublique() {
   var submitBtn = document.getElementById('pub-submit');
   if (!form) return;
   if (typeof TelPays !== 'undefined') { TelPays.monter('f-tel'); TelPays.monter('f-urg-tel'); }
-  if (typeof DocumentsPublics !== 'undefined') DocumentsPublics.lierCaseReglement('f-reglement');
+  if (typeof DocumentsPublics !== 'undefined') { DocumentsPublics.lierCaseReglement('f-reglement'); DocumentsPublics.afficherDocuments('docs-publics'); }
 
   // Exclusivité "aucun" accompagnement
   var accompAucun = document.getElementById('accomp-aucun');

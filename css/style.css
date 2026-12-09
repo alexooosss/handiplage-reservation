@@ -5246,3 +5246,12 @@ header#app-header .header-logout-btn svg { display: block; flex-shrink: 0; }
 .evs-cr-bloc .evs-aj-btn:hover { background: var(--accent); border-color: var(--accent); }
 .evs-cr-bloc .evs-aj-btn[aria-expanded="true"] { background: #fff3e0; border-color: #f0b46a; color: #8a4b00; }
 .evs-cr-bloc .evs-aj-zone { grid-column: 1 / -1; }
+
+/* Règlement et liens utiles : documents utiles (fichier, case « aussi sans compte ») */
+.evs-du .du-fichier-actuel { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; font-size: 13.5px; }
+.evs-du .du-nom-fichier { margin-left: 8px; }
+.evs-du .du-public-l { margin: 6px 0 2px; }
+
+/* Inscrits : « Imprimer la liste » à côté du titre (loin du bouton orange « Inscrire quelqu'un », à droite du créneau) */
+.evs-insc-tete { justify-content: flex-start; margin-bottom: 8px; }
+.evs-insc-tete h3 { margin-right: 4px; }

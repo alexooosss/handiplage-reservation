@@ -91,16 +91,20 @@ function renderInfos(container, inscription, showView) {
 
   // Règlement de fonctionnement (PDF déposé par les responsables) et liens utiles (Meduseo…)
   if (typeof DocumentsPublics !== 'undefined') {
-    Promise.all([DocumentsPublics.infoReglement(), DocumentsPublics.liensUtiles()]).then(function(r) {
+    Promise.all([DocumentsPublics.infoReglement(), DocumentsPublics.liensUtiles(), DocumentsPublics.documentsUtiles ? DocumentsPublics.documentsUtiles() : []]).then(function(r) {
       var zone = document.getElementById('infos-docs');
       if (!zone) return;
       var esc = function(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
-      var regl = r[0], liens = r[1];
+      var regl = r[0], liens = r[1], docs = r[2] || [];
       zone.innerHTML = (regl
           ? '<a class="usager-card usager-equip-link usager-doc-link" href="' + esc(regl.url) + '" target="_blank" rel="noopener">'
             + '<span class="usager-equip-link-text"><span class="usager-card-title">Règlement de fonctionnement</span>'
             + '<span class="usager-equip-link-sub">Document PDF · mis à jour le ' + new Date(regl.mis_a_jour).toLocaleDateString('fr-FR') + '<span class="sr-only"> (s\'ouvre dans un nouvel onglet)</span></span></span>'
             + '<span class="usager-doc-pdf" aria-hidden="true">PDF</span></a>'
+          : '')
+        + (docs.length
+          ? '<section class="usager-card" aria-labelledby="infos-docs-titre"><h2 class="usager-card-title" id="infos-docs-titre">Documents utiles</h2>'
+            + DocumentsPublics.listeDocumentsHtml(docs) + '</section>'
           : '')
         + (liens.length
           ? '<section class="usager-card" aria-labelledby="infos-liens-titre"><h2 class="usager-card-title" id="infos-liens-titre">Liens utiles</h2><ul class="usager-liens">'
