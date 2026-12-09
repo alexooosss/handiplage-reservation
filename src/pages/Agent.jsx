@@ -263,13 +263,12 @@ function AppelAbsence() {
   if (num === null) return null;
   const tel = num.replace(/[^+0-9]/g, "");
   return (
-    <div className="abs-appel">
-      {tel ? (
-        <a className="btn btn-ghost btn-sm abs-appel-btn" href={`tel:${tel}`}><Phone size={15} /><span>Absence imprévue ? <b>Appeler le responsable</b> <span className="abs-num">{num}</span></span></a>
-      ) : (
-        <span className="muted small"><Phone size={14} style={{ verticalAlign: -2 }} /> Absence imprévue : appelez votre responsable pour le prévenir.</span>
-      )}
-    </div>
+    <Panel title={<><Phone size={15} style={{ verticalAlign: -2 }} /> Absence imprévue</>}>
+      <div className="abs-appel">
+        <p className="muted small" style={{ margin: 0 }}>Vous ne pourrez pas venir ? Appelez {tel ? "le" : "votre"} responsable, qui note l’absence dans le planning et organise le remplacement.</p>
+        {tel && <a className="btn btn-primary btn-sm abs-appel-btn" href={`tel:${tel}`}><Phone size={15} />Appeler le responsable · <span className="abs-num">{num}</span></a>}
+      </div>
+    </Panel>
   );
 }
 

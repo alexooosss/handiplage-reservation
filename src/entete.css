@@ -102,9 +102,10 @@
 }
 
 /* Absence imprévue (espace agent) : bouton qui appelle le numéro réglé par les responsables */
-.abs-appel, .abs-rapide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.abs-appel-btn { height: auto; padding-block: 6px; text-decoration: none; white-space: normal; text-align: left; line-height: 1.35; }
-.abs-appel-btn b { font-weight: 700; }
+.abs-rapide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.abs-appel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.abs-appel > p { flex: 1 1 260px; }
+.abs-appel-btn { text-decoration: none; }
 .abs-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .abs-chip { display: inline-flex; align-items: center; gap: 4px; }
 .abs-chip button { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
@@ -199,3 +200,9 @@
 .ten-articles tr.inactif td { opacity: .55; }
 @media print { .ten-ajout, .ten-articles, .ten-ajust { display: none; } }
 .ten-tailles { min-width: 220px; }
+
+/* Ordinateur : même espace entre les cartes de la colonne « planning » de l'espace agent */
+@media (min-width: 861px) {
+  .agent-space .agent-grid > .sec-planning { display: flex; flex-direction: column; gap: 18px; }
+  .agent-space .agent-grid > .sec-planning > .panel { margin: 0; }
+}
