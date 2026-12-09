@@ -44,7 +44,7 @@ assert.strictEqual(pageApresConnexion(sess({ role: 'staff', responsable: false }
 assert.strictEqual(pageApresConnexion(sess({ role: 'staff', droits: ['reservations', 'mailing'] })), 'choix.html', 'profil avec le mailing (sans Planning) → écran de choix');
 assert.strictEqual(pageApresConnexion(sess({ role: 'staff', droits: ['reservations', 'evenements'] })), 'index.html', 'profil Réservations seulement → Réservations');
 assert.strictEqual(pageApresConnexion(sess({ role: 'retire' })), null, 'compte retiré → aucune page');
-assert.ok(pageApresConnexion(sess({ role: 'agent', pkey: 'marie|dupont' })).endsWith('/Planning-Handiplage/'), 'handiplagiste → planning');
+assert.ok(pageApresConnexion(sess({ role: 'agent', pkey: 'marie|dupont' })).endsWith('/handiplage-reservation/planning/'), 'handiplagiste → planning');
 assert.strictEqual(pageApresConnexion(sess({ role: 'user' })), 'usager.html', 'usager → espace usager');
 assert.strictEqual(pageApresConnexion(sess({ role: 'recrue', recrue_id: 'x' })), 'recrutement.html', 'recrue → son dossier');
 assert.strictEqual(pageApresConnexion(sess({})), null, 'rôle inconnu → rien');

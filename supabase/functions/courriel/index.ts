@@ -169,8 +169,8 @@ export async function bilan(admin: any) {
 // Adresse du Planning (à côté du site Réservations, même origine)
 // Espace de test : les liens ouvrent le Planning de test, les sujets commencent par « [TEST] »
 const lienPlanning = (espace?: string, params = '') => {
-  let base = 'https://alexooosss.github.io/Planning-Handiplage/'
-  try { base = new URL(Deno.env.get('SITE_URL') ?? '').origin + '/Planning-Handiplage/' } catch { /* adresse par défaut */ }
+  let base = 'https://alexooosss.github.io/handiplage-reservation/planning/'
+  try { base = new URL(Deno.env.get('SITE_URL') ?? '').origin + '/handiplage-reservation/planning/' } catch { /* adresse par défaut */ }
   const q = [espace === 'test' ? 'test=1' : '', params].filter(Boolean).join('&')
   return base + (q ? `?${q}` : '')
 }

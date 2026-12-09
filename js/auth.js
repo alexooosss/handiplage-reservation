@@ -34,13 +34,13 @@ function hpDroit(d) {
   return window.HP_DROITS.indexOf(d) !== -1;
 }
 
-// Adresse du site Planning : même origine (alexooosss.github.io), donc même session Supabase.
+// Adresse du Planning : dossier planning/ de ce site (même dépôt depuis la fusion), donc même session Supabase.
 // window.PLANNING_URL permet de la changer (tests en local).
 function urlPlanning() {
   if (typeof window !== 'undefined' && window.PLANNING_URL) return window.PLANNING_URL;
   // Publié ailleurs que sur GitHub Pages (ex. Vercel) : le Planning reste sur GitHub Pages
-  if (typeof location !== 'undefined' && /\.vercel\.app$/i.test(location.hostname)) return 'https://alexooosss.github.io/Planning-Handiplage/';
-  return (typeof location !== 'undefined' ? location.origin : '') + '/Planning-Handiplage/';
+  if (typeof location !== 'undefined' && /\.vercel\.app$/i.test(location.hostname)) return 'https://alexooosss.github.io/handiplage-reservation/planning/';
+  return (typeof location !== 'undefined' ? location.origin : '') + '/handiplage-reservation/planning/';
 }
 
 // Page d'arrivée après connexion, selon le rôle :

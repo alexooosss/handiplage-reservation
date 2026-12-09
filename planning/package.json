@@ -7,7 +7,6 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && gh-pages -d dist",
     "test": "node tests/data.test.mjs && node tests/conditions.test.mjs && node tests/resistance.test.mjs && node tests/temps.test.mjs && node tests/notifs.test.mjs && node tests/renfort.test.mjs && node tests/simulation.test.mjs && node tests/horaires.test.mjs && node tests/journee.test.mjs"
   },
   "dependencies": {

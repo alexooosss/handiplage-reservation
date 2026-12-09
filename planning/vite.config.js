@@ -3,5 +3,6 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
-  base: "/Planning-Handiplage/",
+  // Publié dans le dossier planning/ du site Réservations (même dépôt, même adresse)
+  base: "/handiplage-reservation/planning/",
 });

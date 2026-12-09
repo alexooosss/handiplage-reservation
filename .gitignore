@@ -4,3 +4,8 @@ js/env.js
 # Vidéo source (216 Mo, au-delà de la limite GitHub de 100 Mo) : le site utilise
 # la version compressée images/handiplage-presentation.mp4
 images/handiplage 2025.MP4
+
+# Planning (dossier planning/) : dépendances et build locaux
+planning/node_modules/
+planning/dist/
+planning/.env.local
