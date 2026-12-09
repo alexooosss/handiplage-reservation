@@ -123,10 +123,10 @@ export default function Planning(p) {
                     <th key={i} className={d.getDay() === 1 && i > 0 ? "wk" : undefined}>
                       {noteEdit === dk ? (
                         <input autoFocus className="note-input" defaultValue={note || ""} aria-label={`Mention du ${d.getDate()}`}
-                          onBlur={(e) => { setDayNotes({ ...dayNotes, [dk]: e.target.value.toUpperCase() }); setNoteEdit(null); }}
+                          onBlur={(e) => { const v = e.target.value.toUpperCase(); if (v !== (note || "")) setDayNotes({ ...(p.notesLibres || dayNotes), [dk]: v }); setNoteEdit(null); }}
                           onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur(); }} />
                       ) : (
-                        <button className={`note-chip${note ? " on" : ""}${ev ? " ev" : ""}`} title={[note, ev && `${ev.time.replace(":", "h")} · ${ev.title}`].filter(Boolean).join(" — ") || "Ajouter une mention"} onClick={() => setNoteEdit(dk)}>
+                        <button className={`note-chip${note ? " on" : ""}${ev ? " ev" : ""}${ev?.statut === "brouillon" ? " brouillon" : ""}`} title={[note, ev && `${ev.statut === "brouillon" ? "Brouillon : " : ""}${ev.time.replace(":", "h")} · ${ev.title}`].filter(Boolean).join(" — ") || "Ajouter une mention"} onClick={() => setNoteEdit(dk)}>
                           {note ? note.slice(0, 6) : ev ? "•" : "+"}
                         </button>
                       )}

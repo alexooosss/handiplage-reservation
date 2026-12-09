@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox, BellRing, Check, LifeBuoy, Phone, X, Contact } from "lucide-react";
+import { ChevronRight, ChevronLeft, Send, Flag, Archive, ArrowLeftRight, CalendarDays, CalendarRange, Inbox, BellRing, Check, LifeBuoy, Phone, X, Contact, MapPin } from "lucide-react";
 import { SHIFTS, shiftDu, heuresCase, otCase, estJournee, OFF, WD, MONTHS_ABBR, keyOf, parseDate, fmtH, shortDay, dayLabel, monthName, totalsFor, pkey, deM, findPerson, since } from "../data.js";
 import { Panel, Shift, RoleDot, Field } from "../ui.jsx";
 import { supabase } from "../supabase.js";
 import AgentSouhaits from "./AgentSouhaits.jsx";
+import { horaireEvt } from "./Evenements.jsx";
 import { MonEquipe } from "./Trombinoscope.jsx";
 
 const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return keyOf(x); };
@@ -13,7 +14,7 @@ const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDa
  * (Planning, Événements, Demandes, Passés) n'affiche qu'une partie à la fois et le mois se choisit
  * dans la section Planning.
  */
-export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, dates, mName, happenings, requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus, souhaits = [], submitSouhait, retirerSouhait, deadlines = {}, notifs = [], marquerVus, signalements = [], signalerAbsence, retirerSignalement, renforts = [], repondreRenfort, say = () => {} }) {
+export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, dates, mName, evenements = [], requests, submit, archives, monthTeams, today: TODAY, months, mk, setMonth, monthStatus, souhaits = [], submitSouhait, retirerSouhait, deadlines = {}, notifs = [], marquerVus, signalements = [], signalerAbsence, retirerSignalement, renforts = [], repondreRenfort, say = () => {} }) {
   const [tab, setTab] = useState("planning");
   const [open, setOpen] = useState(null);
   const [swap, setSwap] = useState({ date: "", to: "", reason: "" });
@@ -25,7 +26,16 @@ export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, date
   const weeks = []; const wm = new Map();
   myDays.forEach((d) => { const k = monday(d); if (!wm.has(k)) { wm.set(k, []); weeks.push(k); } wm.get(k).push(d); });
   const t = myPlan ? totalsFor(me, dates, plan) : { total: 0, ot: 0 };
-  const upcoming = happenings.filter((e) => e.date >= TODAY && e.title).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const upcoming = evenements.filter((e) => e.dk >= TODAY).sort((a, b) => (a.dk + a.debut).localeCompare(b.dk + b.debut));
+  // « Nouveau » / « Modifié » : ce que la personne n'a pas encore vu sur cet appareil (mémorisé au premier affichage)
+  const cleVus = `hp-evt-vus-${myUid || myPkey || ""}`;
+  const tampon = (e) => e.annule_at || e.modifie_at || e.publie_at || "";
+  const [vus] = useState(() => { try { return JSON.parse(localStorage.getItem(cleVus) || "{}"); } catch { return {}; } });
+  useEffect(() => {
+    if (!upcoming.length) return;
+    try { const v = JSON.parse(localStorage.getItem(cleVus) || "{}"); upcoming.forEach((e) => { v[e.id] = tampon(e); }); localStorage.setItem(cleVus, JSON.stringify(v)); } catch { /* stockage indisponible */ }
+  }, [upcoming.map((e) => e.id + tampon(e)).join()]);
+  const etatVu = (e) => (!vus[e.id] ? (e.statut === "annule" ? null : "Nouveau") : vus[e.id] !== tampon(e) && e.statut !== "annule" ? "Modifié" : null);
   const other = (h) => (h === "M" ? "AM" : "M");
   // Échanges et congés : seulement pour aujourd'hui et les jours à venir
   const swapDays = myPlan ? dates.filter((d) => { const c = myPlan[keyOf(d)]; return keyOf(d) >= TODAY && c && (c.type === "M" || c.type === "AM") && !c.tag; }) : [];
@@ -48,7 +58,7 @@ export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, date
 
   const TABS = [
     ["planning", "Planning", CalendarRange, (nonVus.length + renfortsOuverts.filter((r) => r.moi.statut === "prevenu").length) || null],
-    ["events", "Événements", Flag, upcoming.length || null],
+    ["events", "Événements", Flag, upcoming.filter((e) => etatVu(e)).length || upcoming.length || null],
     ["team", "Équipe", Contact, null],
     ["requests", "Demandes", Inbox, pendingMine || null],
     ["past", "Passés", Archive, null],
@@ -74,10 +84,17 @@ export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, date
       <div className={`sec sec-events${upcoming.length ? "" : " mobile-only"}`}>
         <Panel title={<><Flag size={15} style={{ verticalAlign: -2 }} /> Événements à venir</>} flush>
           {upcoming.length === 0 && <p className="panel-body muted">Aucun événement à venir pour l’instant.</p>}
-          {upcoming.map((e) => { const d = parseDate(e.date); return (
-            <div key={e.id} className={`event ro${e.date === TODAY ? " today" : ""}`}>
+          {upcoming.map((e) => { const d = parseDate(e.dk), etat = etatVu(e); return (
+            <div key={e.id} className={`event ro${e.dk === TODAY ? " today" : ""}${e.statut === "annule" ? " annule" : ""}`}>
               <div className="agenda-date"><span>{WD[d.getDay()]}</span><strong>{d.getDate()}</strong><span>{MONTHS_ABBR[d.getMonth()]}</span></div>
-              <div><b>{e.title}</b> <span className="muted small num">{e.time.replace(":", "h")}</span>{e.date === TODAY && <span className="chip brand" style={{ marginLeft: 8 }}>aujourd’hui</span>}{e.instructions && <p className="muted small">{e.instructions}</p>}</div>
+              <div>
+                <b className="evt-titre">{e.titre}</b> <span className="muted small num">{horaireEvt(e)}</span>
+                {e.statut === "annule" && <span className="chip neutral" style={{ marginLeft: 8 }}>Annulé</span>}
+                {etat && <span className="chip magenta nouveau" style={{ marginLeft: 8 }}>{etat}</span>}
+                {e.dk === TODAY && e.statut !== "annule" && <span className="chip brand" style={{ marginLeft: 8 }}>aujourd’hui</span>}
+                {e.lieu && <p className="muted small"><MapPin size={13} style={{ verticalAlign: -2 }} /> {e.lieu}</p>}
+                {e.consignes && e.statut !== "annule" && <p className="muted small">{e.consignes}</p>}
+              </div>
             </div>
           ); })}
         </Panel>

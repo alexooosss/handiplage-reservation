@@ -32,7 +32,7 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
     return { m, team, plan, ouvert, cell, matin, aprem, adm, absents, repos };
   };
   const decaler = (n) => { const d = keyOf(addDays(parseDate(jour), n)); setJour(d < debutSaison ? debutSaison : d > finSaison ? finSaison : d); };
-  const ev = (dk) => happenings.filter((e) => e.date === dk && e.title);
+  const ev = (dk) => happenings.filter((e) => e.date === dk && e.title && e.statut !== "brouillon");
 
   // Tableau de bord : tout ce qui attend le responsable, quel que soit le jour affiché
   const signales = signalements.filter((s) => s.statut === "nouveau");

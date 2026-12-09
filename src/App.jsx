@@ -9,7 +9,7 @@ import {
   monthState, STATE_LABEL, monthEnded, publicFrom, fromPublic, merge3, findPerson, seasonYear,
   resoudreConditions, verifierConditions, conditionDepuisSouhait, conditionsDuMois, fixSeason,
   regles, definirAbsences, cellulesParPersonne, changementsPublies, OT_ADD, simulationTest, suiteAvant,
-  installerGrilles, installerGrillesTest, figerHoraires, horairesDuMois, minDuJour, accord } from "./data.js";
+  installerGrilles, installerGrillesTest, figerHoraires, horairesDuMois, minDuJour, accord, WORK } from "./data.js";
 import { Avatar } from "./ui.jsx";
 import Planning from "./pages/Planning.jsx";
 import Equipe from "./pages/Equipe.jsx";
@@ -284,6 +284,38 @@ export default function App() {
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [session?.uid, mode, fetchSignalements, fetchRenforts]);
+
+  /* ---------- Événements de l'équipe : table planning_evenements (brouillon / publié / annulé) ---------- */
+  const [evenements, setEvenements] = useState([]);
+  const [evtTable, setEvtTable] = useState(null); // null : pas encore lu ; false : migration pas encore exécutée
+  const fetchEvenements = useCallback(() => supabase.from("planning_evenements").select("*").eq("espace", ESPACE).order("dk")
+    .then(({ data, error }) => { if (error) { setEvtTable(false); return; } setEvtTable(true); setEvenements(data || []); }), []);
+  useEffect(() => {
+    if (!session) return;
+    fetchEvenements();
+    const ch = supabase.channel("planning-evenements")
+      .on("postgres_changes", { event: "*", schema: "public", table: "planning_evenements" }, () => fetchEvenements())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [session?.uid, fetchEvenements]);
+  // Reprise des événements saisis avant (bloc JSON du Planning) : publiés tels quels, une seule fois
+  const repriseEvt = useRef(false);
+  useEffect(() => {
+    if (evtTable !== true || repriseEvt.current || !(session?.droits || []).includes("planning_modifier") || !(db?.happenings || []).length) return;
+    repriseEvt.current = true;
+    const anciens = db.happenings.filter((e) => e.date && (e.title || "").trim());
+    (async () => {
+      if (anciens.length) {
+        const maintenant = new Date().toISOString();
+        const { error } = await supabase.from("planning_evenements").insert(anciens.map((e) => ({
+          espace: ESPACE, titre: e.title.trim().slice(0, 120), dk: e.date, debut: /^[0-9]{2}:[0-9]{2}$/.test(e.time || "") ? e.time : "09:00",
+          consignes: (e.instructions || "").slice(0, 2000), concernes: "tous", statut: "publie", publie_at: maintenant, cree_par: "Planning (avant brouillons)" })));
+        if (error) { repriseEvt.current = false; return; }
+      }
+      setHappenings([]);
+      fetchEvenements();
+    })();
+  }, [evtTable, db?.happenings, session?.droits]);
 
   /* ---------- Demandes des agents : table planning_demandes (hors du bloc JSON) ---------- */
   const [requests, setRequestsList] = useState([]);
@@ -791,9 +823,82 @@ export default function App() {
   const mesDroits = session.droits || [];
   const peutModifier = mesDroits.includes("planning_modifier");
   const NAV = NAV_TOUT.map(([g, items]) => [g, items.filter(([id]) => pagePermise(id, mesDroits))]).filter(([, items]) => items.length);
+  // Événements de l'équipe : personnes concernées (fiches reliées à un compte), d'après l'équipe et le planning du mois
+  const planDuMois = (m) => { const arc = db.archives.find((a) => a.mk === m); return arc ? arc.snapshot : db.plans[m] || {}; };
+  const concernesDe = (e) => {
+    const m = e.dk.slice(0, 7), t = db.monthTeams[m] || [];
+    if (e.concernes !== "jour") return t.filter((a) => a.uid);
+    const p = planDuMois(m);
+    return t.filter((a) => a.uid && WORK.includes(p?.[a.id]?.[e.dk]?.type));
+  };
+  const estConcerne = (e) => {
+    if (e.concernes !== "jour") return true;
+    const m = e.dk.slice(0, 7), moiM = findPerson(db.monthTeams[m] || [], session.uid, session.pkey);
+    return !!moiM && WORK.includes(planDuMois(m)?.[moiM.id]?.[e.dk]?.type);
+  };
+  const prevenirEvt = async (e, quoi) => {
+    const uids = concernesDe(e).map((a) => a.uid);
+    if (!uids.length) return 0;
+    const { data, error } = await supabase.functions.invoke("courriel", { body: { action: "planning_evenement", id: e.id, ids: uids, quoi } });
+    return error || data?.error ? null : data?.envoyes ?? 0;
+  };
+  const bilanMails = (n) => (n == null ? " Les e-mails n’ont pas pu partir : vérifiez la connexion internet." : n ? ` ${n} e-mail${n > 1 ? "s" : ""} envoyé${n > 1 ? "s" : ""}.` : " Personne à prévenir (aucun compte concerné).");
+  const majEvt = async (id, patch) => {
+    const { data, error } = await supabase.from("planning_evenements").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id).select().single();
+    if (error) { say("Événement non enregistré : vérifiez la connexion internet."); return null; }
+    fetchEvenements();
+    return data;
+  };
+  const evtActions = {
+    enregistrer: async (orig, f, mode, prevenir) => {
+      const maintenant = new Date().toISOString();
+      let row;
+      if (!orig.id) {
+        const { data, error } = await supabase.from("planning_evenements").insert({ ...f, espace: ESPACE, cree_par: nomAffiche, statut: mode === "publier" ? "publie" : "brouillon", publie_at: mode === "publier" ? maintenant : null }).select().single();
+        if (error) { say("Événement non enregistré : vérifiez la connexion internet."); return false; }
+        row = data; fetchEvenements();
+      } else {
+        const patch = { ...f };
+        if (mode === "publier") Object.assign(patch, { statut: "publie", publie_at: maintenant, modifie_at: null });
+        else if (orig.statut === "publie" && ["titre", "dk", "debut", "fin", "lieu", "consignes"].some((k) => (orig[k] || "") !== (f[k] || ""))) patch.modifie_at = maintenant;
+        row = await majEvt(orig.id, patch);
+        if (!row) return false;
+      }
+      if (mode === "publier") say("Événement publié : visible dans l’espace des personnes concernées." + bilanMails(await prevenirEvt(row, "publie")));
+      else if (mode === "garder" && prevenir) say("Modifications enregistrées." + bilanMails(await prevenirEvt(row, "modifie")));
+      else say(mode === "brouillon" ? "Brouillon enregistré : visible des responsables seulement." : "Modifications enregistrées.");
+      return true;
+    },
+    publier: async (e) => {
+      const row = await majEvt(e.id, { statut: "publie", publie_at: new Date().toISOString(), modifie_at: null });
+      if (row) say("Événement publié : visible dans l’espace des personnes concernées." + bilanMails(await prevenirEvt(row, "publie")));
+    },
+    brouillon: async (e) => { if (await majEvt(e.id, { statut: "brouillon" })) say("Repassé en brouillon : il n’est plus visible des handiplagistes."); },
+    annuler: async (e) => {
+      const row = await majEvt(e.id, { statut: "annule", annule_at: new Date().toISOString() });
+      if (row) say("Événement annulé : il reste affiché comme annulé." + bilanMails(await prevenirEvt(row, "annule")));
+    },
+    supprimer: async (e) => {
+      const { error } = await supabase.from("planning_evenements").delete().eq("id", e.id);
+      if (error) return say("Suppression impossible : vérifiez la connexion internet.");
+      fetchEvenements();
+      const { id, ...copie } = e;
+      say("Événement supprimé.", async () => { await supabase.from("planning_evenements").insert({ ...copie, id }); fetchEvenements(); });
+    },
+  };
+  // Pour la grille, l'affiche, Aujourd'hui et la lecture seule : forme courte (les brouillons d'abord, un publié du même jour l'emporte)
+  const happenings = evtTable === true
+    ? [...evenements].filter((e) => e.statut !== "annule").sort((a, b) => (a.statut === "brouillon" ? 0 : 1) - (b.statut === "brouillon" ? 0 : 1))
+      .map((e) => ({ id: e.id, date: e.dk, time: e.debut, title: e.titre, instructions: e.consignes, statut: e.statut }))
+    : db.happenings;
+  const motsGrille = Object.fromEntries(evenements.filter((e) => e.statut === "publie" && e.mot_grille).map((e) => [e.dk, e.mot_grille]));
+  const notesLibres = db.dayNotes || {};
+  const dayNotesAff = { ...motsGrille, ...Object.fromEntries(Object.entries(notesLibres).filter(([, v]) => v)) };
+  const evtEquipe = evenements.filter((e) => e.statut !== "brouillon" && e.titre && estConcerne(e));
+
   const ctx = {
     team, setTeam, plan, plans: db.plans, dates, mk, mName, months, season, setSeason, sel, setSel, setCell, swapCells,
-    dayNotes: db.dayNotes, setDayNotes, happenings: db.happenings, setHappenings, requests, removeRequest, removeDoneRequests, pending, decide, setPage,
+    dayNotes: dayNotesAff, notesLibres, setDayNotes, happenings, evenements, evtActions, concernesDe, evtTable, setHappenings, requests, removeRequest, removeDoneRequests, pending, decide, setPage,
     generate, generateAll, archived, archives: db.archives, copyPrev,
     state, published, ended, askConfirm: setConfirm, journal: db.journal || [], publishedAll: db.published || {},
     comptes, chargerComptes,
@@ -912,8 +1017,8 @@ export default function App() {
         )}
         <main className="page">
           {isAdmin ? <Page {...ctx} />
-            : mode === "lecture" ? <Lecture {...{ team, plan, dates, mk, mName, season, dayNotes: db.dayNotes, happenings: db.happenings, today: todayKey(), monthStatus: status(mk) }} />
-            : <Agent me={findPerson(team, session.uid, session.pkey)} prenom={moi?.first || (session.name && !session.name.includes("@") ? session.name.split(" ")[0] : "")} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, happenings: db.happenings, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {}, notifs, marquerVus, signalements, signalerAbsence, retirerSignalement, renforts, repondreRenfort, regles: R, say }} />}
+            : mode === "lecture" ? <Lecture {...{ team, plan, dates, mk, mName, season, dayNotes: dayNotesAff, happenings: happenings.filter((e) => e.statut !== "brouillon"), today: todayKey(), monthStatus: status(mk) }} />
+            : <Agent me={findPerson(team, session.uid, session.pkey)} prenom={moi?.first || (session.name && !session.name.includes("@") ? session.name.split(" ")[0] : "")} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, evenements: evtEquipe, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {}, notifs, marquerVus, signalements, signalerAbsence, retirerSignalement, renforts, repondreRenfort, regles: R, say }} />}
         </main>
       </div>
 

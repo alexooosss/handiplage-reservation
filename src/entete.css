@@ -242,3 +242,22 @@
   .trombi-grille, .trombi-agent .trombi-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .trombi-photo, .trombi-agent .trombi-photo { width: 96px; height: 96px; }
 }
+
+/* Événements de l'équipe : brouillon, publié, annulé (page des responsables et espace agent) */
+.pevt { align-items: flex-start; }
+.pevt-corps { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.pevt-titre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.pevt-titre b { font-size: 15px; }
+.pevt-infos { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; }
+.pevt-infos span { display: inline-flex; align-items: center; gap: 5px; }
+.pevt-mot { font-weight: 700; letter-spacing: .04em; color: var(--ink-2, #2f3b52); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; }
+.pevt-consignes { margin: 0; white-space: pre-line; color: var(--ink-2, #2f3b52); }
+.pevt-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pevt.brouillon { background: repeating-linear-gradient(135deg, transparent 0 10px, rgb(0 0 0 / .018) 10px 20px); }
+.pevt.brouillon .agenda-date { background: transparent; border: 2px dashed var(--line); color: var(--ink-3); }
+.event.annule .pevt-titre b, .event.annule .evt-titre { text-decoration: line-through; color: var(--ink-3); }
+.pevt-form { max-width: 520px; width: 100%; overflow-y: auto; }
+.pevt-concernes { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pevt-concernes .check-line, .pevt-form > .panel-body > .check-line { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; line-height: 1.4; }
+.pevt-concernes input, .pevt-form .check-line input { margin-top: 2px; width: 17px; height: 17px; flex: none; accent-color: var(--electric); }
+.note-chip.ev.brouillon { border: 1.5px dashed currentColor; background: transparent; }
