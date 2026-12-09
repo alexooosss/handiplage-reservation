@@ -77,7 +77,9 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
     return (
       <>
         <PageHead title={`Semaine du ${dayLabel(lundi)}`} sub="Effectif du matin et de l’après-midi ; touchez un jour pour le détail." />
-        <div className="auj">{blocATraiter}</div>
+        <div className="auj-page">
+        <div className="auj-haut">{blocATraiter}</div>
+        <div className="auj-principal">
         {nav}
         <div className="auj-semaine">
           {jours.map((dk) => {
@@ -97,6 +99,8 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
             );
           })}
         </div>
+        </div>
+        </div>
       </>
     );
   }
@@ -113,7 +117,9 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
   return (
     <>
       <PageHead title={cap(dayLabel(parseDate(jour)))} sub={jour === today ? "Aujourd’hui" : jour < today ? "Jour passé" : "Jour à venir"} />
-      <div className="auj">{blocATraiter}</div>
+      <div className="auj-page">
+      <div className="auj-haut">{blocATraiter}</div>
+      <div className="auj-principal">
       {nav}
       {!i.plan ? (
         <Panel><p className="muted" style={{ margin: 0 }}>{i.ouvert ? "Pas encore de planning pour ce jour." : "La plage est fermée ce jour-là (hors saison)."}</p></Panel>
@@ -123,12 +129,19 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
             <div key={demi} className="note danger auj-alerte"><AlertTriangle size={18} /><span><b>{cap(l)} : {n} / {minJour}</b> (sous le minimum)</span>
               {ouvrirRenfort && <button className="btn btn-primary btn-sm" onClick={() => ouvrirRenfort({ mk: i.m, dk: jour, demi })}><LifeBuoy size={15} />Appel à renfort</button>}</div>
           ))}
+          <div className="auj-demis">
           <Panel title={<><Sun size={16} style={{ verticalAlign: -3 }} /> Matin · {i.matin.length} <span className="muted small">{shiftDu("M", jour).time}</span></>} flush>
             <ul className="auj-liste">{i.matin.map(ligne)}</ul>
           </Panel>
           <Panel title={<><Sunset size={16} style={{ verticalAlign: -3 }} /> Après-midi · {i.aprem.length} <span className="muted small">{shiftDu("AM", jour).time}</span></>} flush>
             <ul className="auj-liste">{i.aprem.map(ligne)}</ul>
           </Panel>
+          </div>
+        </div>
+      )}
+      </div>
+      {i.plan && (
+        <div className="auj auj-bas">
           {(i.absents.length > 0 || i.adm.length > 0 || i.repos.length > 0) && (
             <Panel flush>
               <div className="panel-body" style={{ gap: 6 }}>
@@ -144,9 +157,10 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
               {ev(jour).map((e) => <p key={e.id} style={{ margin: 0 }}><Flag size={14} style={{ verticalAlign: -2 }} /> {e.time?.replace(":", "h")} · <b>{e.title}</b>{e.instructions && <span className="block muted small">{e.instructions}</span>}</p>)}
             </div></Panel>
           )}
-          {openMonth && <button className="btn btn-quiet btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => openMonth(i.m)}>Voir la grille du mois</button>}
+          {openMonth && <button className="btn btn-quiet btn-sm" style={{ justifySelf: "start" }} onClick={() => openMonth(i.m)}>Voir la grille du mois</button>}
         </div>
       )}
+      </div>
     </>
   );
 }

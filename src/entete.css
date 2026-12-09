@@ -261,3 +261,18 @@
 .pevt-concernes .check-line, .pevt-form > .panel-body > .check-line { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; line-height: 1.4; }
 .pevt-concernes input, .pevt-form .check-line input { margin-top: 2px; width: 17px; height: 17px; flex: none; accent-color: var(--electric); }
 .note-chip.ev.brouillon { border: 1.5px dashed currentColor; background: transparent; }
+
+/* Aujourd'hui sur ordinateur : la journée à gauche (matin et après-midi côte à côte), « À traiter » et les infos à droite */
+.auj-page { display: grid; gap: 12px; grid-template-areas: "haut" "principal" "bas"; }
+.auj-haut { grid-area: haut; max-width: 760px; }
+.auj-principal { grid-area: principal; min-width: 0; }
+.auj-bas { grid-area: bas; }
+.auj-demis { display: grid; gap: 12px; }
+@media (min-width: 1280px) {
+  .auj-page { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); grid-template-areas: "principal haut" "principal bas"; grid-template-rows: auto 1fr; column-gap: 20px; align-items: start; }
+  .auj-haut, .auj-page .auj, .auj-page .auj-nav, .auj-page .auj-semaine { max-width: none; }
+  .auj-demis { grid-template-columns: 1fr 1fr; align-items: start; }
+  .auj-semaine { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .auj-semaine .auj-sjour { grid-template-columns: 1fr; justify-items: start; align-content: start; gap: 8px; min-height: 150px; }
+  .auj-semaine .auj-smarks { justify-content: flex-start; flex-wrap: wrap; }
+}
