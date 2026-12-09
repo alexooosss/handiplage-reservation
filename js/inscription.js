@@ -1003,7 +1003,9 @@ function _showForm(container, insc) {
   }
 
   // ── Pass ──
+  let _passCourant = v;   // dernier état connu du pass (pour « Annuler » la confirmation)
   function _reRenderPassBlock(updatedInsc) {
+    _passCourant = updatedInsc;
     const existing = mainEl.querySelector('.pass-block');
     const newHtml  = _renderPassBlock(updatedInsc);
     if (existing) {
@@ -1031,10 +1033,22 @@ function _showForm(container, insc) {
       });
     }
     if (deactivateBtn) {
-      deactivateBtn.addEventListener('click', async function() {
-        const updated = await updateInscription(v.id, { pass_actif: false });
-        _reRenderPassBlock(updated);
-        await _refreshSidebar(container);
+      // Désactivation en deux temps : confirmation dans le bloc (le pass reste réactivable ensuite)
+      deactivateBtn.addEventListener('click', function() {
+        const zone = document.getElementById('pass-actions');
+        zone.innerHTML = '<div class="pass-confirm" role="group" aria-label="Confirmer la désactivation">'
+          + '<span>Désactiver le pass de ' + _escI(v.prenom || '') + ' ? Vous pourrez le réactiver à tout moment.</span>'
+          + '<button type="button" class="btn-ghost" id="pass-deact-non">Annuler</button>'
+          + '<button type="button" class="btn-primary" id="pass-deact-oui">Oui, désactiver</button></div>';
+        document.getElementById('pass-deact-oui').focus();
+        document.getElementById('pass-deact-non').addEventListener('click', function() { _reRenderPassBlock(_passCourant); document.getElementById('pass-deactivate').focus(); });
+        document.getElementById('pass-deact-oui').addEventListener('click', async function() {
+          this.disabled = true;
+          const updated = await updateInscription(v.id, { pass_actif: false });
+          _reRenderPassBlock(updated);
+          await _refreshSidebar(container);
+          const act = document.getElementById('pass-activate'); if (act) act.focus();
+        });
       });
     }
   }
@@ -1398,18 +1412,18 @@ function _renderPassBlock(insc) {
   const pass     = insc.pass || null;
   const actif    = !!(pass && pass.actif);
 
-  if (!inSeason && !pass) return ''; // hors saison, jamais activé
+  // Le bloc reste toujours visible : un pass désactivé (même hors saison) doit pouvoir être réactivé
 
   let inner = '';
   if (!actif) {
     const badgeCls = inSeason ? 'pass-badge-inactive' : 'pass-badge-season';
-    const badgeLbl = inSeason ? 'Inactif' : 'Hors saison';
+    const badgeLbl = inSeason ? 'Inactif' : 'Inactif · hors saison';
     inner = `
       <div class="pass-block-hd">🎫 Pass Handiplage
         <span class="pass-badge ${badgeCls}">${badgeLbl}</span>
       </div>
       <p class="pass-meta">${inSeason ? 'Ce pass donne accès à 40 réservations par mois (juin–septembre).' : 'Le pass est valide de juin à septembre.'}</p>
-      ${inSeason ? '<div class="pass-actions"><button type="button" class="btn-primary" id="pass-activate">Activer le pass</button></div>' : ''}
+      <div class="pass-actions"><button type="button" class="btn-primary" id="pass-activate">${inSeason ? 'Activer le pass' : 'Activer le pass pour la saison'}</button></div>
     `;
   } else {
     const remaining  = (typeof getPassRemaining === 'function') ? getPassRemaining(insc.id) : 0;
@@ -1433,7 +1447,7 @@ function _renderPassBlock(insc) {
         <div class="pass-bar-fill ${fillCls}" style="width:${pct}%"></div>
       </div>
       <p class="pass-meta">Réinitialisation le ${resetDate}</p>
-      <div class="pass-actions">
+      <div class="pass-actions" id="pass-actions">
         <button type="button" class="btn-ghost" id="pass-deactivate">Désactiver le pass</button>
       </div>
     `;

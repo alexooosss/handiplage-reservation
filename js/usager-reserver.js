@@ -129,12 +129,14 @@ function _renderReserverContent(container, inscription, showView, days, dateKeys
       weekBar += '<div class="usager-month-sep" aria-hidden="true">' + monthsFr[d.getMonth()] + '</div>';
       lastMonth = d.getMonth();
     }
-    var dateLue = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    // Nom lu = texte affiché (« mar. 13 ») complété en texte masqué (« juillet, complet ») :
+    // la commande vocale fonctionne avec ce qui est écrit sur le bouton (RGAA 11.9)
+    var moisLu = d.toLocaleDateString('fr-FR', { month: 'long' });
     weekBar += '<button type="button" class="usager-day-btn ' + cls + '" data-date="' + dateISO + '"'
-      + ' aria-pressed="' + (dateISO === selectedDate) + '"'
-      + ' aria-label="' + dateLue + (hasAvail ? (peu ? ', peu de places' : ', places disponibles') : ', complet') + '">'
-      + '<span class="usager-day-letter" aria-hidden="true">' + dayFr[d.getDay()] + '</span>'
-      + '<span class="usager-day-num" aria-hidden="true">' + d.getDate() + '</span>'
+      + ' aria-pressed="' + (dateISO === selectedDate) + '">'
+      + '<span class="usager-day-letter">' + dayFr[d.getDay()] + '</span>'
+      + '<span class="usager-day-num">' + d.getDate() + '</span>'
+      + '<span class="sr-only"> ' + moisLu + (hasAvail ? (peu ? ', peu de places' : ', places disponibles') : ', complet') + '</span>'
       + (hasAvail ? '<span class="usager-day-dot' + (peu ? ' peu' : '') + '" aria-hidden="true"></span>' : '<span class="usager-day-vide" aria-hidden="true"></span>')
       + '</button>';
   });

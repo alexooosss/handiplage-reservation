@@ -219,7 +219,7 @@ function _annonceBannerHtml(annonce) {
     +         '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>'
     +       '</svg>'
     +     '</span>'
-    +     '<time class="usager-annonce-date" datetime="' + _escA(annonce.createdAt) + '" aria-label="Publiée le ' + dateLongue + '">' + dateCourte + '</time>'
+    +     '<time class="usager-annonce-date" datetime="' + _escA(annonce.createdAt) + '"><span aria-hidden="true">' + dateCourte + '</span><span class="sr-only">Publiée le ' + dateLongue + '</span></time>'
     +   '</div>'
     +   '<div class="usager-annonce-body">'
     +     '<div class="usager-annonce-hd">'
