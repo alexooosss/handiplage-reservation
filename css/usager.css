@@ -1528,3 +1528,17 @@ main[tabindex="-1"]:focus { outline: none; }
   .ur-hero { row-gap: 10px; padding: 18px; }
   .ur-hero .ur-hero-infos > .ur-surtitre, .ur-hero .ur-hero-infos > h3, .ur-hero .ur-hero-infos > .ur-hero-ligne { margin: 0; line-height: 1.2; }
 }
+
+/* Événements : documents à fournir (ambre doux = à faire, vert = validé) */
+.usager-evt-docs { display: grid; gap: 12px; }
+.usager-evt-docs-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.usager-evt-doc { display: grid; gap: 6px; padding: 12px 14px; border: 1.5px solid #dbe4ee; border-radius: 14px; background: #fff; }
+.usager-evt-doc-nom { font-size: 16px; color: #0f1b2e; }
+.usager-evt-doc-consigne { font-size: 14.5px; color: #475569; }
+.usager-evt-doc-etat { margin: 0; padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: 14.5px; }
+.usager-evt-doc-etat.ok { background: #e3f4e8; color: #1b5e20; }
+.usager-evt-doc-etat.att { background: #fff3e0; color: #8a4b00; }
+.usager-evt-doc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.usager-evt-doc-acts .usager-btn { width: auto; flex: 1 1 200px; }
+.usager-evt-doc-msg { margin: 0; font-size: 14px; color: #3b4658; }
+.usager-evt-doc-msg:empty { display: none; }

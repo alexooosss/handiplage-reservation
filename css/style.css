@@ -5193,3 +5193,46 @@ header#app-header .header-logout-btn svg { display: block; flex-shrink: 0; }
 .evp-inscrits > summary:hover { background: #eaf2fb; }
 .evp-inscrits > summary:focus-visible { outline: 3px solid #05559b; outline-offset: 2px; }
 .evp-inscrits[open] > summary { margin-bottom: 6px; }
+
+/* Événements : inscription par l'équipe et documents à fournir (ambre doux = à traiter, vert = fait, jamais de rouge) */
+.evs-chip.att { background: #fff3e0; color: #8a4b00; }
+.evs-annonce { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: #e3f4e8; color: #1b5e20; font-weight: 700; font-size: 14px; }
+.evs-txt-btn { font: inherit; font-size: 13.5px; font-weight: 700; color: #05559b; background: none; border: 0; text-decoration: underline; cursor: pointer; padding: 6px 2px; justify-self: start; }
+.evs-txt-btn:focus-visible, .evs-pcs:focus-visible, .aj-r:focus-visible, .evp-retirer:focus-visible { outline: 3px solid #05559b; outline-offset: 2px; }
+.evs-depot:focus-within { outline: 3px solid #05559b; outline-offset: 2px; }
+.evs-aj { display: grid; gap: 8px; }
+.evs-aj-btn { justify-self: start; }
+.evs-aj-form { display: grid; gap: 10px; padding: 12px; border: 1.5px solid #cfe0f1; border-radius: 12px; background: #f7fbff; }
+.evs-aj-form .aj-res { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.aj-r { width: 100%; text-align: left; font: inherit; font-size: 14px; background: #fff; border: 1.5px solid var(--border); border-radius: 10px; padding: 8px 12px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.aj-r:hover:not(:disabled) { border-color: #05559b; background: #eaf2fb; }
+.aj-r:disabled { opacity: .55; cursor: default; }
+.aj-r small { color: #5b6576; font-size: 12.5px; }
+.aj-choisi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; padding: 8px 12px; background: #fff; border: 1.5px solid #05559b; border-radius: 10px; }
+.aj-acc-l { max-width: 220px; }
+.aj-complet { display: grid; gap: 8px; padding: 10px 12px; background: #fff3e0; color: #8a4b00; border-radius: 10px; }
+.aj-complet p { margin: 0; }
+.evs-pcs { font: inherit; font-size: 12.5px; font-weight: 800; border-radius: 999px; padding: 4px 11px; cursor: pointer; border: 1.5px solid transparent; white-space: nowrap; }
+.evs-pcs.ok { background: #e3f4e8; color: #1b5e20; border-color: #9fd3a5; }
+.evs-pcs.att { background: #fff3e0; color: #8a4b00; border-color: #f0b46a; }
+.evs-doc-ligne td { background: #fafcfe; }
+.evs-doc-pan { display: grid; gap: 10px; padding: 8px 2px; }
+.evs-pc { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.evs-pc-t { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.evs-pc-t small { flex-basis: 100%; color: #5b6576; font-size: 12.5px; }
+.evs-pc-refus { display: grid; gap: 8px; }
+.evs-docs .evs-doc { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.evs-doc-modele { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.evs-doc-suppr { justify-self: start; }
+/* Vue du compte de la plage : documents, retrait, détail sous la personne */
+.evp-pers { grid-template-columns: auto 1fr auto auto auto auto; }
+.evp-pers .evp-docs { display: inline-flex; }
+.evp-retirer { font: inherit; font-size: 13px; color: #5b6576; background: none; border: 0; text-decoration: underline; cursor: pointer; padding: 6px 4px; min-height: 0; }
+.evp-doc-pan { grid-column: 1 / -1; }
+.evp-carte > .evs-aj { margin-top: 4px; }
+@media (max-width: 700px) {
+  .evp-pers { grid-template-columns: auto 1fr; }
+  .evp-pers .evp-docs, .evp-pers .evp-retirer { grid-column: 2; justify-self: start; }
+}
+/* Zones masquées (détail des documents, motif de refus, formulaire d'inscription) : hidden l'emporte sur display */
+.evs-page [hidden] { display: none !important; }

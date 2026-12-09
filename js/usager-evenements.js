@@ -75,12 +75,58 @@ function renderEvenements(container, inscription, showView) {
       .filter(function (e) { return e.creneaux.length; });
     if (!evts.length) { liste.innerHTML = '<p class="usager-evt-vide">Aucun événement à venir pour l\'instant. Revenez bientôt !</p>'; return; }
     var valide = inscription && inscription.statut === 'valide';
+    // Documents à fournir (migration-evenements-documents.sql) : demandés par l'événement, et ceux déjà déposés
+    var docs = [], pieces = [];
+    var ids = evts.map(function (e) { return e.id; });
+    var rd = await supabaseClient.from('evenement_documents').select('*').in('evenement_id', ids).order('ordre');
+    if (!rd.error) {
+      docs = rd.data || [];
+      var rp = docs.length ? await supabaseClient.from('evenement_pieces').select('*').in('evenement_id', ids) : { data: [] };
+      pieces = rp.error ? [] : (rp.data || []);
+    }
+    var docsDe = function (e) { return docs.filter(function (d) { return d.evenement_id === e.id; }); };
+    var pieceDe = function (d) { return pieces.find(function (p) { return p.document_id === d.id && inscription && p.inscription_id === inscription.id; }) || null; };
+    var aFaire = function (e) { return docsDe(e).filter(function (d) { var p = pieceDe(d); return !p || p.statut === 'refuse'; }); };
+    // Bloc « Documents à fournir » : chaque document, son modèle, son état et le bouton pour le déposer
+    function blocDocuments(e, inscrit) {
+      var ds = docsDe(e);
+      if (!ds.length) return '';
+      return '<section class="usager-evt-docs" aria-labelledby="evt-docs-' + e.id + '"><h3 class="usager-evt-crs-titre" id="evt-docs-' + e.id + '">Documents à fournir</h3>'
+        + '<p class="usager-evt-crs-aide">' + (inscrit ? 'Déposez-les ici : une photo prise avec votre téléphone ou un PDF (10 Mo au plus). L\'équipe les vérifie.'
+            : groupe ? 'Chaque participant les fournit lors de son inscription.' : 'Vous pourrez les déposer ici une fois inscrit·e.') + '</p>'
+        + '<ul class="usager-evt-docs-liste">' + ds.map(function (d) {
+          var p = inscrit ? pieceDe(d) : null, et = p ? p.statut : 'manquant';
+          var etat = !inscrit ? ''
+            : et === 'valide' ? '<p class="usager-evt-doc-etat ok">✓ Validé par l\'équipe</p>'
+            : et === 'a_verifier' ? '<p class="usager-evt-doc-etat att">Envoyé le ' + new Date(p.depose_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + ' : en cours de vérification</p>'
+            : et === 'refuse' ? '<p class="usager-evt-doc-etat att"><b>Refusé :</b> ' + esc(p.motif_refus || '') + '. Déposez un nouveau document.</p>'
+            : '<p class="usager-evt-doc-etat att">À fournir</p>';
+          return '<li class="usager-evt-doc">'
+            + '<b class="usager-evt-doc-nom">' + esc(d.nom) + '</b>'
+            + (d.consigne ? '<span class="usager-evt-doc-consigne">' + esc(d.consigne) + '</span>' : '')
+            + etat
+            + '<div class="usager-evt-doc-acts">'
+            +   (d.modele_chemin ? '<button type="button" class="usager-btn usager-evt-doc-btn" data-modele="' + esc(d.modele_chemin) + '">Télécharger le modèle<span class="sr-only"> : ' + esc(d.nom) + '</span></button>' : '')
+            +   (p ? '<button type="button" class="usager-btn usager-evt-doc-btn" data-mon-doc="' + esc(p.chemin) + '">Voir mon document</button>' : '')
+            +   (inscrit && et !== 'valide' ? '<button type="button" class="usager-btn usager-btn-primary usager-evt-doc-btn" data-deposer="' + d.id + '">'
+                  + (p ? 'Envoyer un autre document' : 'Déposer le document') + '<span class="sr-only"> : ' + esc(d.nom) + '</span></button>'
+                  + '<input type="file" class="usager-evt-fichier sr-only" tabindex="-1" aria-hidden="true" accept="' + EvtPieces.ACCEPT + '">' : '')
+            + '</div>'
+            + '<p class="usager-evt-doc-msg" role="status"></p></li>';
+        }).join('') + '</ul>'
+        + (inscrit ? '<p class="usager-evt-crs-aide">Vos documents sont supprimés automatiquement un mois après l\'événement.</p>' : '')
+        + '</section>';
+    }
 
     liste.innerHTML = (message ? '<p class="usager-evt-msg" role="status">' + esc(message) + '</p>' : '') + evts.map(function (e) {
       var d = new Date(e.creneaux[0].debut), plusieurs = e.creneaux.length > 1;
       var ouvert = ouverts[e.id] || evts.length === 1;
       var p0 = pastille(e);
       var monCreneau = e.creneaux.find(function (c) { return c.mon_statut === 'inscrit' || c.mon_statut === 'attente'; });
+      // Inscrit·e avec un document manquant ou refusé : c'est l'information la plus utile
+      if (monCreneau && !e.annule && aFaire(e).length) {
+        p0 = aFaire(e).some(function (d) { return pieceDe(d); }) ? ['att', 'Document refusé : à redéposer'] : ['att', 'Document à fournir'];
+      }
       var bloque = !e.plusieurs_creneaux && monCreneau;   // un seul créneau par personne, déjà pris
       var peutChoisir = valide && !e.annule && !bloque && e.creneaux.some(function (c) { return !creneauClos(e, c) && !c.mon_statut; });
       var premier = jourLong(e.creneaux[0].debut), dernier = jourLong(e.creneaux[e.creneaux.length - 1].debut);
@@ -151,6 +197,7 @@ function renderEvenements(container, inscription, showView) {
         + '<div class="usager-evt-corps" id="evt-corps-' + e.id + '"' + (ouvert ? '' : ' hidden') + '>'
         + infos
         + (e.description ? '<p class="usager-evt-desc">' + esc(e.description).replace(/\n/g, '<br>') + '</p>' : '')
+        + blocDocuments(e, !!monCreneau && !e.annule)
         + qui
         + (plusieurs ? '<h3 class="usager-evt-crs-titre">' + (e.plusieurs_creneaux ? 'Choisissez vos créneaux' : 'Choisissez votre créneau') + '</h3>'
             + '<p class="usager-evt-crs-aide">' + (e.plusieurs_creneaux ? 'Vous pouvez vous inscrire à plusieurs créneaux.' : 'Un seul créneau par personne.') + '</p>'
@@ -158,6 +205,26 @@ function renderEvenements(container, inscription, showView) {
           : creneaux)
         + '</div></article>';
     }).join('');
+
+    // Documents : télécharger le modèle, voir son document, déposer (photo ou PDF)
+    liste.querySelectorAll('[data-modele], [data-mon-doc]').forEach(function (b) {
+      b.addEventListener('click', function () { EvtPieces.ouvrir(b.dataset.modele || b.dataset.monDoc); });
+    });
+    liste.querySelectorAll('[data-deposer]').forEach(function (b) {
+      var entree = b.parentNode.querySelector('.usager-evt-fichier'), etat = b.closest('.usager-evt-doc').querySelector('.usager-evt-doc-msg');
+      b.addEventListener('click', function () { entree.value = ''; entree.click(); });
+      entree.addEventListener('change', async function () {
+        var f = entree.files && entree.files[0], d = docs.find(function (x) { return x.id === b.dataset.deposer; });
+        if (!f || !d) return;
+        var m = EvtPieces.verifier(f);
+        if (m) { etat.textContent = m; return; }
+        b.disabled = true; etat.textContent = 'Envoi de « ' + f.name + ' »…';
+        ouverts[d.evenement_id] = true;
+        try { await EvtPieces.deposer(d, null, inscription.id, f); }
+        catch (x) { b.disabled = false; etat.textContent = 'Envoi impossible : ' + x.message; return; }
+        charger('Document « ' + d.nom + ' » envoyé. L\'équipe va le vérifier.');
+      });
+    });
 
     liste.querySelectorAll('.usager-evt-groupe').forEach(function (b) {
       b.addEventListener('click', function () { showView('reserver', { date: b.dataset.date }); });
@@ -211,8 +278,10 @@ function renderEvenements(container, inscription, showView) {
           ouverts[e.id] = true;
           var r2 = await supabaseClient.rpc('inscrire_evenement', { p_creneau: c.id, p_accompagnants: acc });
           if (r2.error) { charger('Inscription impossible : ' + r2.error.message); return; }
-          charger(r2.data === 'inscrit' ? 'C\'est noté : vous êtes inscrit·e à « ' + e.titre + ' », ' + quandCreneau(c).toLowerCase() + '.'
-            : 'C\'est complet : vous êtes sur la liste d\'attente de « ' + e.titre + ' ». Nous vous préviendrons par e-mail si une place se libère.');
+          var manque = aFaire(e);
+          charger((r2.data === 'inscrit' ? 'C\'est noté : vous êtes inscrit·e à « ' + e.titre + ' », ' + quandCreneau(c).toLowerCase() + '.'
+            : 'C\'est complet : vous êtes sur la liste d\'attente de « ' + e.titre + ' ». Nous vous préviendrons par e-mail si une place se libère.')
+            + (manque.length ? ' Pensez à déposer ' + (manque.length > 1 ? 'les documents demandés' : '« ' + manque[0].nom + ' »') + ' ci-dessous.' : ''));
         });
       });
     });

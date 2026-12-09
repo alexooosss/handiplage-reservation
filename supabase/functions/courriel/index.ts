@@ -10,6 +10,8 @@
 //   « absences » (3e absence sans prévenir du mois : réservations à venir annulées, l'usager peut répondre).
 //   action « absences_levee » (responsable) : l'usager est prévenu qu'il peut de nouveau réserver.
 //   « evenement_place » (automatique) : une place s'est libérée, l'usager en liste d'attente est inscrit.
+//   « evenement_piece_refusee » (automatique) : un document déposé pour un événement est refusé, l'usager doit en redéposer un.
+//   « evenements_pieces_rappels » (tâche de la nuit) : document manquant, rappel dans les 3 jours avant le créneau.
 //   Espace groupe : « groupe_demande », « groupe_statut », « groupe_compte_demande », « groupe_compte_refus », « groupe_fiche » (automatiques,
 //   appelés par la base) ; « groupe_inviter », « groupe_compte_valider », « groupe_retirer » (droit « groupes ») ;
 //   « groupes_rappels » (tâche de la nuit) : rappel de la veille aux groupes, relance des demandes en attente.
@@ -300,6 +302,71 @@ async function prevenirPlaceEvenement(admin: any, ids: string[]) {
     } catch (x) { echecs.push(`${u.prenom} (${(x as Error).message})`) }
   }
   return { success: true, envoyes, echecs }
+}
+
+// Événement : un document déposé par l'usager a été refusé par un responsable (migration-evenements-documents.sql)
+// deno-lint-ignore no-explicit-any
+async function prevenirPieceRefusee(admin: any, id: string) {
+  const { data: p } = await admin.from('evenement_pieces').select('id, statut, motif_refus, inscription_id, evenement_id, document_id').eq('id', id).single()
+  if (!p || p.statut !== 'refuse' || !p.inscription_id) return { success: true, envoyes: 0 }
+  const [{ data: e }, { data: d }, { data: u }] = await Promise.all([
+    admin.from('evenements').select('titre, debut').eq('id', p.evenement_id).single(),
+    admin.from('evenement_documents').select('nom').eq('id', p.document_id).single(),
+    admin.from('inscriptions').select('prenom, nom, mail').eq('id', p.inscription_id).single(),
+  ])
+  if (!e || !d || !u?.mail) return { success: true, envoyes: 0 }
+  const site = (Deno.env.get('SITE_URL') ?? 'https://alexooosss.github.io/handiplage-reservation').replace(/\/$/, '')
+  const quand = new Date(e.debut).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })
+  const paragraphes = [`Bonjour ${u.prenom || ''},`.replace(' ,', ','),
+    `Le document « ${d.nom} » que vous avez déposé pour « ${e.titre} » (${quand}) n’a pas pu être accepté.`,
+    `Motif : ${p.motif_refus || 'non précisé'}.`,
+    'Déposez un nouveau document depuis votre espace, case « Événements ». Votre inscription est conservée.']
+  await envoyer(admin, { email: u.mail, name: `${u.prenom || ''} ${u.nom || ''}`.trim() }, `Handiplage : document à redéposer pour « ${e.titre} »`,
+    paragraphes.join('\n\n'), gabarit('Document à redéposer', paragraphes, { texte: 'Mon espace', url: `${site}/login.html` }))
+  return { success: true, envoyes: 1 }
+}
+
+// Événements : rappel aux inscrits à qui il manque un document, dans les 3 jours avant leur créneau (tâche de la nuit).
+// Un seul rappel par inscription (colonne rappel_pieces_at). Un document refusé compte comme manquant.
+// deno-lint-ignore no-explicit-any
+async function rappelsPiecesEvenements(admin: any) {
+  const maintenant = new Date(), dans3j = new Date(maintenant.getTime() + 3 * 864e5)
+  const { data: crs } = await admin.from('evenement_creneaux').select('id, debut, evenement_id')
+    .gt('debut', maintenant.toISOString()).lte('debut', dans3j.toISOString())
+  if (!crs?.length) return { rappels: 0 }
+  const evtIds = [...new Set(crs.map((c: { evenement_id: string }) => c.evenement_id))]
+  const [{ data: evts }, { data: docs }, { data: ins }, { data: pieces }] = await Promise.all([
+    admin.from('evenements').select('id, titre, publie, annule').in('id', evtIds),
+    admin.from('evenement_documents').select('id, evenement_id, nom').in('evenement_id', evtIds).order('ordre'),
+    admin.from('evenement_inscriptions').select('id, creneau_id, evenement_id, inscription_id, rappel_pieces_at')
+      .in('creneau_id', crs.map((c: { id: string }) => c.id)).eq('statut', 'inscrit').not('inscription_id', 'is', null).is('rappel_pieces_at', null),
+    admin.from('evenement_pieces').select('document_id, inscription_id, statut').in('evenement_id', evtIds).not('inscription_id', 'is', null),
+  ])
+  const site = (Deno.env.get('SITE_URL') ?? 'https://alexooosss.github.io/handiplage-reservation').replace(/\/$/, '')
+  let envoyes = 0
+  const echecs: string[] = []
+  for (const r of ins ?? []) {
+    const e = (evts ?? []).find((x: { id: string }) => x.id === r.evenement_id)
+    if (!e || !e.publie || e.annule) continue
+    const manquants = (docs ?? []).filter((d: { id: string; evenement_id: string }) => d.evenement_id === r.evenement_id
+      && !(pieces ?? []).some((p: { document_id: string; inscription_id: string; statut: string }) => p.document_id === d.id && p.inscription_id === r.inscription_id && p.statut !== 'refuse'))
+    if (!manquants.length) continue
+    const { data: u } = await admin.from('inscriptions').select('prenom, nom, mail').eq('id', r.inscription_id).single()
+    if (!u?.mail) continue
+    const c = crs.find((x: { id: string }) => x.id === r.creneau_id)
+    const quand = new Date(c.debut).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', 'h')
+    const paragraphes = [`Bonjour ${u.prenom || ''},`.replace(' ,', ','),
+      `Vous êtes inscrit·e à « ${e.titre} », le ${quand}. Il manque encore ${manquants.length > 1 ? 'ces documents' : 'ce document'} :`,
+      ...manquants.map((d: { nom: string }) => `• ${d.nom}`),
+      'Déposez-le depuis votre espace, case « Événements » (photo ou PDF). Sans ce document, votre participation pourrait ne pas être possible.']
+    try {
+      await envoyer(admin, { email: u.mail, name: `${u.prenom || ''} ${u.nom || ''}`.trim() }, `Handiplage : document à fournir pour « ${e.titre} »`,
+        paragraphes.join('\n\n'), gabarit('Document à fournir', paragraphes, { texte: 'Mon espace', url: `${site}/login.html` }))
+      await admin.from('evenement_inscriptions').update({ rappel_pieces_at: new Date().toISOString() }).eq('id', r.id)
+      envoyes++
+    } catch (x) { echecs.push(`${u.prenom} (${(x as Error).message})`) }
+  }
+  return { rappels: envoyes, echecs }
 }
 
 // Appel à renfort : prévient les remplaçants qui ne l'ont pas encore été
@@ -792,6 +859,8 @@ Deno.serve(async (req) => {
       if (c.action === 'signalement' && c.id) return json(await prevenirSignalement(admin, c.id))
       if (c.action === 'absences' && c.id) return json(await prevenirAbsences(admin, c.id, c.dates ?? []))
       if (c.action === 'evenement_place') return json(await prevenirPlaceEvenement(admin, c.ids ?? []))
+      if (c.action === 'evenement_piece_refusee' && c.id) return json(await prevenirPieceRefusee(admin, c.id))
+      if (c.action === 'evenements_pieces_rappels') return json({ success: true, ...(await rappelsPiecesEvenements(admin)) })
       if (c.action === 'groupe_demande' && c.id) return json(await groupeDemandeRecue(admin, c.id))
       if (c.action === 'groupe_statut' && c.id) return json(await groupeStatut(admin, c.id))
       if (c.action === 'groupe_compte_demande' && c.id) return json(await groupeCompteDemande(admin, c.id))

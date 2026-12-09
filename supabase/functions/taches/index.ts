@@ -8,6 +8,8 @@
 //      en attente depuis plus de 24 h (fonction « courriel », action « groupes_rappels »)
 //   4. Groupes, durées de conservation (RGPD) : anciennes demandes et structures inactives depuis 2 ans supprimées,
 //      avec leur compte de connexion (fonction SQL purger_donnees_groupes, migration-groupe-fiche.sql)
+//   5. Événements, documents à fournir : rappel 3 jours avant si un document manque ; documents supprimés
+//      un mois après l'événement (migration-evenements-documents.sql)
 // Protégée par un secret propre à la base (table taches_secret) : personne d'autre ne peut la déclencher.
 // Secret Supabase utilisé pour les e-mails : BREVO_API_KEY (sans lui, la tâche tourne quand même, sans rappel).
 import { createClient } from 'npm:@supabase/supabase-js@2.110.2'
@@ -128,6 +130,27 @@ Deno.serve(async (req) => {
     }
     bilan.groupes_comptes_supprimes = supprimes
   } catch (e) { bilan.groupes_conservation = (e as Error).message }
+
+  // ── 5. Événements : documents à fournir (migration-evenements-documents.sql ; une erreur ici n'empêche pas le reste) ──
+  //   Rappel 3 jours avant aux inscrits à qui il manque un document ;
+  //   documents supprimés un mois après l'événement (RGPD), fichiers remplacés ou devenus inutiles supprimés.
+  try {
+    const r = await fetch(url + '/functions/v1/courriel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (Deno.env.get('SUPABASE_ANON_KEY') ?? ''), 'x-taches-secret': String(s.secret) },
+      body: JSON.stringify({ action: 'evenements_pieces_rappels' }),
+    })
+    bilan.evenements_rappels = await r.json().catch(() => r.status)
+  } catch (e) { bilan.evenements_rappels = (e as Error).message }
+  try {
+    const { data: fichiers, error } = await admin.rpc('_evt_fichiers_a_supprimer')
+    if (error) throw error
+    const liste = (fichiers ?? []).map((f: { chemin: string }) => f.chemin)
+    for (let i = 0; i < liste.length; i += 100) await admin.storage.from('evenements').remove(liste.slice(i, i + 100))
+    const { data: n } = await admin.rpc('_evt_purger_pieces')
+    bilan.evenements_fichiers_supprimes = liste.length
+    bilan.evenements_documents_purges = n ?? 0
+  } catch (e) { bilan.evenements_documents = (e as Error).message }
 
   return json({ success: true, ...bilan })
 })
