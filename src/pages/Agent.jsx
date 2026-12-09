@@ -69,7 +69,7 @@ export default function Agent({ me, prenom = "", myUid, myPkey, team, plan, date
     <div className="agent-space" data-tab={tab}>
       <nav className="agent-tabs" aria-label="Sections">
         {TABS.map(([k, label, Icon, n]) => (
-          <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => go(k)}>
+          <button key={k} data-k={k} aria-current={tab === k || (tab === "requests" && k === "planning" && window.matchMedia("(min-width: 861px)").matches) ? "page" : undefined} onClick={() => go(k)}>
             <Icon size={18} /><span>{label}</span>{n ? <i className="badge-n">{n}</i> : null}
           </button>
         ))}

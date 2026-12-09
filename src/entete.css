@@ -331,3 +331,29 @@ table.m-team .compte-select { max-width: 210px; }
   table.m-team .eq-mail, table.m-team .compte-select { max-width: 190px; }
   table.m-team th:nth-child(3), table.m-team td:nth-child(3), table.m-team th:nth-child(5), table.m-team td:nth-child(5), table.m-team td:last-child { width: 1%; white-space: nowrap; }
 }
+/* Espace handiplagiste sur ordinateur : les mêmes onglets que sur téléphone, en barre sous « Bonjour ».
+   Planning et demandes restent côte à côte dans l'onglet Planning (pas d'onglet Demandes séparé). */
+@media (min-width: 861px) {
+  .agent-space .agent-hello { order: -1; }
+  .agent-tabs {
+    display: flex; gap: 4px; align-self: flex-start; position: sticky; top: 84px; z-index: 15;
+    padding: 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+    box-shadow: 0 6px 18px -12px rgb(5 20 51 / 0.35);
+  }
+  .agent-tabs button {
+    position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 16px;
+    border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .agent-tabs button:hover { background: var(--surface-2, #f1f4f8); color: var(--ink); }
+  .agent-tabs button[aria-current="page"] { background: var(--electric); color: #FFFFFF; }
+  .agent-tabs button[data-k="requests"] { display: none; }
+  .agent-tabs .badge-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #fff3e0; color: #8a4b00; font: 700 11.5px/20px var(--font); font-style: normal; text-align: center; }
+  .agent-tabs button[aria-current="page"] .badge-n { background: #FFFFFF; color: var(--electric); }
+  .agent-space .sec, .agent-space .agent-grid { display: none !important; }
+  .agent-space .agent-hello { display: block !important; }
+  .agent-space[data-tab="planning"] .agent-grid, .agent-space[data-tab="requests"] .agent-grid { display: grid !important; }
+  .agent-space[data-tab="planning"] .agent-grid > .sec, .agent-space[data-tab="requests"] .agent-grid > .sec { display: flex !important; flex-direction: column; gap: 18px; }
+  .agent-space[data-tab="events"] .sec-events, .agent-space[data-tab="team"] .sec-team { display: block !important; }
+  .agent-space[data-tab="past"] .sec-past { display: flex !important; flex-direction: column; gap: 18px; }
+  .agent-space .sec > .panel { margin: 0; }
+}
