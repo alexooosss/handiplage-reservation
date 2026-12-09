@@ -34,4 +34,11 @@ t("seulement les heures sup changent : signalé", () => {
   const apres = clone(base); apres.plans["2027-06"].a["2027-06-14"] = { type: "M", ot: 2 };
   assert.equal(changementsPublies(base, apres)[0].apres, "Matin (7h20 – 13h10) + 2h sup");
 });
+t("republication entre deux enregistrements (dépublier, régénérer, publier) : rien de signalé", () => {
+  const avant = clone(base); avant.published["2027-06"].ts = 1;
+  const apres = clone(base); apres.published["2027-06"].ts = 2; apres.plans["2027-06"].a["2027-06-14"] = { type: "AM" };
+  assert.equal(changementsPublies(avant, apres).length, 0);
+  const meme = clone(apres); meme.published["2027-06"].ts = 1;
+  assert.equal(changementsPublies(avant, meme).length, 1);
+});
 console.log(`\n${n} tests réussis (changements signalés)`);

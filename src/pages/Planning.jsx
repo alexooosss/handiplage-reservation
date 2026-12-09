@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { AlertTriangle, ArrowRight, ArrowLeftRight, CalendarDays, CheckCircle2, Inbox, Lock, Plus, Wand2, X, Archive, Flag, Send, Undo2, History } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, ArrowLeftRight, CalendarDays, CheckCircle2, Inbox, Lock, Plus, Wand2, X, Archive, Flag, Send, Undo2, History } from "lucide-react";
 import { SHIFTS, shiftDu, otCase, matinDe, apremDe, minDuJour, horairesDuJour, estJournee, WORK, OFF, OFF_ACTIFS, OT_ADD, ROLES, WD, WD_FULL, keyOf, addDays, fmtH, cap, dayLabel, totalsFor, deM, verifierConditions, conditionsDuMois, resumeCondition, memeContenu, alertesEquipe, accord } from "../data.js";
 import { Shift, Avatar, PersonName, RoleDot, PageHead, Legend, NoPlan, Stepper, Cov } from "../ui.jsx";
 
@@ -21,6 +21,8 @@ export default function Planning(p) {
   const { team, plan, dates, mk, mName, season, sel, setSel, dayNotes, setDayNotes, happenings, pending, setPage, generate, archived, today, state, published, ended, askConfirm } = p;
   const [filter, setFilter] = useState("all");
   const [noteEdit, setNoteEdit] = useState(null);
+  const [todoOuvert, setTodoOuvert] = useState(false);
+  const [legendeOuverte, setLegendeOuverte] = useState(false);   // téléphone seulement : sur ordinateur la légende est toujours visible
   // Échap ferme le panneau de détail
   useEffect(() => {
     if (!p.sel) return;
@@ -47,6 +49,26 @@ export default function Planning(p) {
   const sansChef = team.some((a) => a.role === "chef") ? dates.filter((d) => estJournee(keyOf(d)) && !team.some((a) => a.role === "chef" && plan[a.id]?.[keyOf(d)]?.type === "J")) : [];
   const chefsAlone = counts.filter((c) => { const ch = team.filter((a) => a.role === "chef").map((a) => plan[a.id][keyOf(c.d)]?.type); return ch.length === 2 && ch[0] === ch[1] && (ch[0] === "M" || ch[0] === "AM"); }).length;
 
+  // « À traiter » : chaque bandeau a un libellé court pour la ligne de résumé (bandeaux repliés par défaut)
+  const nbSig = (p.signalements || []).filter((x) => x.statut === "nouveau").length;
+  const todoItems = [
+    lows.length > 0
+      ? { k: "pb", court: accord(lows.length, `${lows.length} demi-journée(s) sous le minimum`), el: <button className="todo-item danger" onClick={() => setSel({ day: keyOf(lows[0].d) })}><AlertTriangle size={16} />Effectif insuffisant : {lows.length} demi-journée{lows.length > 1 ? "s" : ""} sous le minimum ({lows.slice(0, 3).map((l) => `${WD[l.d.getDay()]} ${l.d.getDate()} ${l.half}`).join(", ")}{lows.length > 3 ? "…" : ""})<ArrowRight size={15} className="arrow" /></button> }
+      : { k: "ok", el: <span className="todo-item ok"><CheckCircle2 size={16} />Toutes les demi-journées ont au moins le minimum de personnes</span> },
+    ((p.signalements || []).some((s) => s.statut === "nouveau")) && { k: "pb", court: accord(nbSig, `${nbSig} absence(s) à confirmer`), el: <button className="todo-item danger" onClick={() => setPage("renforts")}><AlertTriangle size={16} />{(() => { const n = (p.signalements || []).filter((s) => s.statut === "nouveau").length; return accord(n, `${n} absence(s) imprévue(s) signalée(s)`); })()} : à confirmer, puis renfort si besoin<ArrowRight size={15} className="arrow" /></button> },
+    (pending.length > 0) && { k: "pb", court: accord(pending.length, `${pending.length} demande(s) d’agents`), el: <button className="todo-item magenta" onClick={() => setPage("demandes")}><Inbox size={16} />{pending.length} demande{pending.length > 1 ? "s" : ""} d’agents en attente<ArrowRight size={15} className="arrow" /></button> },
+    (ecarts.length > 0) && { k: "pb", court: accord(ecarts.length, `${ecarts.length} condition(s) non respectée(s)`), el: <button className={`todo-item ${ecarts.some((v) => v.force === "obligatoire") ? "danger" : "warn"}`} onClick={() => setPage("conditions")}><AlertTriangle size={16} />{ecarts.length} condition{ecarts.length > 1 ? "s" : ""} non respectée{ecarts.length > 1 ? "s" : ""} : {ecarts[0].texte}{ecarts.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button> },
+    (alertes.length > 0) && { k: "pb", court: accord(alertes.length, `${alertes.length} alerte(s) de temps de travail`), el: <button className="todo-item warn" onClick={() => setPage("heures")}><AlertTriangle size={16} />{alertes.length} alerte{alertes.length > 1 ? "s" : ""} de temps de travail : {alertes[0].a.first}, {alertes[0].texte.charAt(0).toLowerCase() + alertes[0].texte.slice(1)}{alertes.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button> },
+    (sansChef.length > 0) && { k: "pb", court: accord(sansChef.length, `${sansChef.length} jour(s) sans chef·fe`), el: <button className="todo-item warn" onClick={() => setSel({ day: keyOf(sansChef[0]) })}><AlertTriangle size={16} />{sansChef.length} jour{sansChef.length > 1 ? "s" : ""} en journée sans chef·fe ({sansChef.slice(0, 3).map((d) => `${WD[d.getDay()]} ${d.getDate()}`).join(", ")}{sansChef.length > 3 ? "…" : ""})<ArrowRight size={15} className="arrow" /></button> },
+    { k: chefsAlone ? "pb" : "ok", court: accord(chefsAlone, `${chefsAlone} jour(s) avec les 2 chef·fes ensemble`), el: <span className={`todo-item ${chefsAlone ? "warn" : "ok"}`}>{chefsAlone ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}{chefsAlone ? `${accord(chefsAlone, `${chefsAlone} jour(s)`)} avec les 2 chef·fes sur la même demi-journée` : "Les 2 chef·fes ne sont jamais seul·es sur la même demi-journée"}</span> },
+    (state === "brouillon" && !ended) && { k: "action", el: <button className="todo-item neutral" onClick={() => askConfirm("publish")}><Send size={16} />Publier {mName.toLowerCase()} pour que l’équipe le voie<ArrowRight size={15} className="arrow" /></button> },
+    (state === "publie" && !ended) && { k: "info", el: <button className="todo-item neutral" onClick={() => setPage("historique")}><History size={16} />Publié : chaque modification est notée au journal (qui, quand)<ArrowRight size={15} className="arrow" /></button> },
+    (state !== "cloture" && ended) && { k: "action", el: <button className="todo-item neutral" onClick={() => askConfirm("close")}><Archive size={16} />{mName} est terminé : clôturez-le pour le figer et l’envoyer à la paie<ArrowRight size={15} className="arrow" /></button> },
+    (state === "cloture") && { k: "info", el: <span className="todo-item ok"><Lock size={16} />Clôturé le {archived.validatedAt} : lecture seule</span> },
+  ].filter(Boolean);
+  const pbs = todoItems.filter((x) => x.k === "pb"), nbOk = todoItems.filter((x) => x.k === "ok").length;
+  const actions = todoItems.filter((x) => x.k === "action");
+
   return (
     <>
       <PageHead title={`Planning ${deM(mName)}`} sub={`${dates[0].getDate()} → ${dates[dates.length - 1].getDate()} ${mName.toLowerCase()} · ${dates.length} jours d’ouverture · ${team.length} ${team.length > 1 ? "personnes" : "personne"} · ${archived ? `clôturé le ${archived.validatedAt}` : state === "publie" ? `publié le ${published.at}` : "brouillon, invisible pour l’équipe"}`}>
@@ -57,25 +79,25 @@ export default function Planning(p) {
         {state === "publie" && <button className="btn btn-ghost btn-sm" onClick={() => askConfirm("unpublish")}><Undo2 size={15} />Repasser en brouillon</button>}
       </PageHead>
 
-      <div className="todo" aria-label="À traiter">
-        {lows.length > 0
-          ? <button className="todo-item danger" onClick={() => setSel({ day: keyOf(lows[0].d) })}><AlertTriangle size={16} />Effectif insuffisant : {lows.length} demi-journée{lows.length > 1 ? "s" : ""} sous le minimum ({lows.slice(0, 3).map((l) => `${WD[l.d.getDay()]} ${l.d.getDate()} ${l.half}`).join(", ")}{lows.length > 3 ? "…" : ""})<ArrowRight size={15} className="arrow" /></button>
-          : <span className="todo-item ok"><CheckCircle2 size={16} />Toutes les demi-journées ont au moins le minimum de personnes</span>}
-        {(p.signalements || []).some((s) => s.statut === "nouveau") && <button className="todo-item danger" onClick={() => setPage("renforts")}><AlertTriangle size={16} />{(() => { const n = (p.signalements || []).filter((s) => s.statut === "nouveau").length; return accord(n, `${n} absence(s) imprévue(s) signalée(s)`); })()} : à confirmer, puis renfort si besoin<ArrowRight size={15} className="arrow" /></button>}
-        {pending.length > 0 && <button className="todo-item magenta" onClick={() => setPage("demandes")}><Inbox size={16} />{pending.length} demande{pending.length > 1 ? "s" : ""} d’agents en attente<ArrowRight size={15} className="arrow" /></button>}
-        {ecarts.length > 0 && <button className={`todo-item ${ecarts.some((v) => v.force === "obligatoire") ? "danger" : "warn"}`} onClick={() => setPage("conditions")}><AlertTriangle size={16} />{ecarts.length} condition{ecarts.length > 1 ? "s" : ""} non respectée{ecarts.length > 1 ? "s" : ""} : {ecarts[0].texte}{ecarts.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
-        {alertes.length > 0 && <button className="todo-item warn" onClick={() => setPage("heures")}><AlertTriangle size={16} />{alertes.length} alerte{alertes.length > 1 ? "s" : ""} de temps de travail : {alertes[0].a.first}, {alertes[0].texte.charAt(0).toLowerCase() + alertes[0].texte.slice(1)}{alertes.length > 1 ? " …" : ""}<ArrowRight size={15} className="arrow" /></button>}
-        {sansChef.length > 0 && <button className="todo-item warn" onClick={() => setSel({ day: keyOf(sansChef[0]) })}><AlertTriangle size={16} />{sansChef.length} jour{sansChef.length > 1 ? "s" : ""} en journée sans chef·fe ({sansChef.slice(0, 3).map((d) => `${WD[d.getDay()]} ${d.getDate()}`).join(", ")}{sansChef.length > 3 ? "…" : ""})<ArrowRight size={15} className="arrow" /></button>}
-        <span className={`todo-item ${chefsAlone ? "warn" : "ok"}`}>{chefsAlone ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}{chefsAlone ? `${accord(chefsAlone, `${chefsAlone} jour(s)`)} avec les 2 chef·fes sur la même demi-journée` : "Les 2 chef·fes ne sont jamais seul·es sur la même demi-journée"}</span>
-        {state === "brouillon" && !ended && <button className="todo-item neutral" onClick={() => askConfirm("publish")}><Send size={16} />Publier {mName.toLowerCase()} pour que l’équipe le voie<ArrowRight size={15} className="arrow" /></button>}
-        {state === "publie" && !ended && <button className="todo-item neutral" onClick={() => setPage("historique")}><History size={16} />Publié : chaque modification est notée au journal (qui, quand)<ArrowRight size={15} className="arrow" /></button>}
-        {state !== "cloture" && ended && <button className="todo-item neutral" onClick={() => askConfirm("close")}><Archive size={16} />{mName} est terminé : clôturez-le pour le figer et l’envoyer à la paie<ArrowRight size={15} className="arrow" /></button>}
-        {state === "cloture" && <span className="todo-item ok"><Lock size={16} />Clôturé le {archived.validatedAt} : lecture seule</span>}
+      <div className={`todo-resume${pbs.length ? " pb" : " ok"}`}>
+        {pbs.length
+          ? <span className="tr-txt"><AlertTriangle size={16} />{pbs.map((x) => x.court).join(" · ")}</span>
+          : <span className="tr-txt"><CheckCircle2 size={16} />Tout est en ordre</span>}
+        {nbOk > 0 && pbs.length > 0 && <span className="tr-ok"><CheckCircle2 size={15} />{accord(nbOk, `${nbOk} vérification(s) OK`)}</span>}
+        <button type="button" className="tr-voir" aria-expanded={todoOuvert} aria-controls="todo-detail" onClick={() => setTodoOuvert(!todoOuvert)}>
+          {todoOuvert ? "Masquer le détail" : "Voir le détail"}<ChevronDown size={15} className={todoOuvert ? "tourne" : ""} />
+        </button>
       </div>
+      {todoOuvert && <div className="todo" id="todo-detail" aria-label="À traiter">
+        {todoItems.filter((x) => x.k !== "action").map((x, n) => <React.Fragment key={n}>{x.el}</React.Fragment>)}
+      </div>}
+      {actions.length > 0 && <div className="todo">{actions.map((x, n) => <React.Fragment key={n}>{x.el}</React.Fragment>)}</div>}
 
       <RecapConditions {...p} ecarts={ecarts} />
-      <ChangementsSignales notifs={(p.notifs || []).filter((n) => n.mk === mk)} mName={mName} />
+      {state === "publie" && <ChangementsSignales notifs={(p.notifs || []).filter((n) => n.mk === mk)} mName={mName} />}
 
+      {/* Légende juste au-dessus de la grille : toujours visible (la grille défile dans son cadre) */}
+      <div className={`legend-grille${legendeOuverte ? " ouverte" : ""}`}><button type="button" className="legend-titre" aria-expanded={legendeOuverte} onClick={() => setLegendeOuverte(!legendeOuverte)}>Légende<ChevronDown size={14} className={legendeOuverte ? "tourne" : ""} /></button><Legend minHalf={season.minHalf} journee={journeeMois} /></div>
       <div className={`plan-wrap${sel ? " open" : ""}`}>
         <div className="grid-scroll" role="region" aria-label="Grille du planning" tabIndex={0}>
           <table className="plan" style={{ "--days": dates.length }}>
@@ -148,7 +170,6 @@ export default function Planning(p) {
         </div>
         {sel && <Inspector {...p} counts={counts} lows={lows} />}
       </div>
-      <Legend minHalf={season.minHalf} journee={journeeMois} />
     </>
   );
 }
@@ -326,7 +347,19 @@ function Inspector({ team, plan, dates, sel, setSel, setCell, swapCells, counts,
           <Avatar a={a} size={40} />
           <div><h3>{a.first} {a.last.toUpperCase()}</h3><p>{ROLES[a.role].label}{a.role === "chef" ? ` · repos le ${WD_FULL[a.restDay]}` : a.role === "adm" ? " · repos mer. et jeu." : " · repos tous les 6 jours"}</p></div>
         </div>
-        {(c.tag || c.comp) && <div className="note"><Lock size={15} /><span>{c.tag === "VR" ? "Veille de repos : matin imposé (coupure de 48 h)." : c.tag === "LR" ? "Lendemain de repos : après-midi imposé (coupure de 48 h)." : `Coupé de compensation : ${c.compHalf === "M" ? "matin" : "après-midi"} ajouté pour tenir le minimum.`}</span></div>}
+        {/* Résumé de la case : poste, horaires, heures sup, veille / lendemain de repos écrits en toutes lettres, totaux */}
+        <div className="insp-resume">
+          <div className="ir-poste"><Shift c={c} /><b>{SHIFTS[c.type]?.label || c.type}</b>{shiftDu(c.type, sel.day)?.time && <span>{shiftDu(c.type, sel.day).time}</span>}</div>
+          {otCase(c, sel.day) > 0 && <p className="ir-ligne"><span className="ir-point hs" aria-hidden="true" />+{fmtH(otCase(c, sel.day))} d’heures sup ce jour</p>}
+          {c.tag === "VR" && <p className="ir-ligne"><span className="ir-point v" aria-hidden="true" />Veille de repos : matin imposé (coupure de 48 h).</p>}
+          {c.tag === "LR" && <p className="ir-ligne"><span className="ir-point l" aria-hidden="true" />Lendemain de repos : après-midi imposé (coupure de 48 h).</p>}
+          {c.comp && <p className="ir-ligne"><Lock size={14} />Coupé de compensation : {c.compHalf === "M" ? "matin" : "après-midi"} ajouté pour tenir le minimum.</p>}
+          {(() => {
+            const lundi = addDays(d, -((d.getDay() + 6) % 7)), dim = addDays(lundi, 7);
+            const sem = totalsFor(a, dates.filter((x) => x >= lundi && x < dim), plan).total, mois = totalsFor(a, dates, plan).total;
+            return <p className="ir-totaux">Semaine : <b>{fmtH(sem)}</b> · Mois : <b>{fmtH(mois)}</b></p>;
+          })()}
+        </div>
 
         <div>
           <span className="field-label">Horaire</span>

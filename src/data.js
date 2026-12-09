@@ -1412,6 +1412,8 @@ export function changementsPublies(avant, apres) {
   const out = [];
   if (!avant || !apres) return out;
   Object.keys(apres.published || {}).forEach((mk) => {
+    // Mois republié entre les deux versions (dépublier → régénérer → publier) : ce n’est pas une modification
+    if ((avant.published?.[mk]?.ts ?? null) !== (apres.published[mk]?.ts ?? null)) return;
     if (!avant.published?.[mk] || !apres.plans?.[mk] || (apres.archives || []).some((a) => a.mk === mk)) return;
     (apres.monthTeams?.[mk] || []).forEach((p) => {
       if (!p.uid) return;

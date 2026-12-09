@@ -1,0 +1,50 @@
+/* ═══ Style commun avec le site Réservations (lot E, décembre 2026) ═══
+   Référence : site Réservations. Fond bleu très clair, bleu #05559b pour l'action et la sélection,
+   orange #ee751d pour l'action principale d'un écran, ambre doux pour « à traiter » et les alertes (jamais de rouge),
+   vert pour « OK ». Les couleurs des postes (M, AM, CP, AD…) ne changent pas : l'équipe les reconnaît.
+   La police Atkinson Hyperlegible (lisibilité) est gardée ; les heures passent en chiffres alignés, sans chasse fixe. */
+:root:not([data-theme="dark"]) {
+  --paper: #eef2f6;
+  --chalk: #eef2f6;
+  --surface: #ffffff;
+  --sunk: #f1f4f8;
+  --mat: #e6ebf1;
+  --line: #e0e6ee;
+  --line-strong: #c9d3df;
+
+  --ink: #0f1b2e;
+  --ink-2: #3b4658;
+  --ink-3: #5b6576;
+
+  --brand: #05559b;
+  --brand-hover: #03437a;
+  --brand-soft: #eaf2fb;
+  --brand-line: #9cc0e4;
+
+  /* « À traiter » : ambre doux (comme « Demandes à valider » côté Réservations) */
+  --sand: #f0b46a;
+  --magenta: #f0b46a;
+  --magenta-soft: #fff3e0;
+  --sand-ink: #8a4b00;
+
+  /* Plus de rouge : les alertes et le sous-effectif passent en ambre doux */
+  --danger: #8a4b00;
+  --danger-soft: #fff3e0;
+  --warn: #8a4b00;
+  --warn-soft: #fff3e0;
+  --ok: #1b5e20;
+  --ok-soft: #e8f5e9;
+
+  --mono: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
+}
+:root:not([data-theme="dark"]) body { background: #eef2f6 linear-gradient(180deg, #e7eef6 0%, #eef2f6 40%, #f3f4f6 100%) fixed; font-variant-numeric: tabular-nums; }
+:root:not([data-theme="dark"]) .topbar { background: rgb(238 242 246 / 0.92); }
+/* Bandeaux d'alerte : icône ⚠ et contour ambre, comme côté Réservations */
+:root:not([data-theme="dark"]) .todo-item.danger, :root:not([data-theme="dark"]) .todo-item.warn { background: #fff3e0; color: #8a4b00; border: 1px solid #f0b46a; }
+:root:not([data-theme="dark"]) .todo-item.magenta { background: #fff3e0; color: #8a4b00; }
+:root:not([data-theme="dark"]) .todo-item.ok { background: #e8f5e9; color: #1b5e20; }
+/* Badges : pastilles arrondies */
+.chip, .nav-count, .badge { border-radius: 999px; }
+/* Bouton principal : orange Handiplage, texte bleu nuit (comme « Nouvelle inscription ») */
+.btn-primary { background: linear-gradient(135deg, #f59343, #ee751d); color: #0f1b2e; border-color: transparent; }
+.btn-primary:hover { background: linear-gradient(135deg, #f59343, #e0691a); color: #0f1b2e; }

@@ -477,7 +477,7 @@ export default function App() {
     say("Les brouillons de la saison ont été générés. Les mois publiés et clôturés ne sont pas touchés.", () => setPlans(before));
   };
   const publish = () => {
-    setDb((d) => ({ ...d, published: { ...(d.published || {}), [mk]: { at: frDate(todayKey()), by: nomAffiche } } }));
+    setDb((d) => ({ ...d, published: { ...(d.published || {}), [mk]: { at: frDate(todayKey()), by: nomAffiche, ts: Date.now() } } }));
     journal(mk, `${mName} publié à l’équipe`);
     setConfirm(null);
     say(`${mName} publié : l’équipe le voit maintenant dans son espace.`);
