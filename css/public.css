@@ -294,7 +294,7 @@ html, body { overflow-x: clip; }
   width: 100%;
   padding: 16px;
   background: #ee751d;
-  color: #0f1b2e;
+  color: #1a2340;
   border: none;
   border-radius: 14px;
   font-family: inherit;
@@ -551,7 +551,7 @@ button.legal-back { border: 0; font-family: inherit; cursor: pointer; }
   background: #05559b; color: #fff; font-weight: 800; text-decoration: none;
 }
 .choix-ouvrir:hover { background: #03437a; }
-.planning .choix-ouvrir { background: #ee751d; color: #0f1b2e; }
+.planning .choix-ouvrir { background: #ee751d; color: #1a2340; }
 .planning .choix-ouvrir:hover { background: #f28a3d; }
 .choix-liens a:focus-visible, .choix-ouvrir:focus-visible { outline: 3px solid #ee751d; outline-offset: 2px; }
 .planning .choix-liens a:focus-visible, .planning .choix-ouvrir:focus-visible { outline-color: #05559b; }

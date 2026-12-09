@@ -106,7 +106,7 @@ header {
 .slot-pill[data-status="upcoming"]:hover { background: #ffffff; color: #05559b; }
 
 /* Créneau en cours : orange */
-.slot-pill[data-status="active"] { background: var(--accent); color: #0f1b2e; }
+.slot-pill[data-status="active"] { background: var(--accent); color: #1a2340; }
 .slot-pill[data-status="active"]:hover { background: var(--accent-light); }
 
 /* Créneaux terminés */
@@ -478,7 +478,7 @@ header#app-header .header-icon-btn.active { background: #05559b; border-color: #
 .checkin-btn {
   margin: 10px 12px 6px;
   background: linear-gradient(135deg, var(--accent-light), var(--accent));
-  color: var(--navy);
+  color: #1a2340;
   border: none; border-radius: 10px;
   padding: 10px 12px;
   font-size: 12px; font-weight: 800;
@@ -531,7 +531,7 @@ header#app-header .header-icon-btn.active { background: #05559b; border-color: #
 /* "✓ Arrivée" — étape 1 */
 .btn-arrive {
   background: var(--accent);
-  color: var(--navy);
+  color: #1a2340;
   border: none; border-radius: 8px;
   padding: 5px 10px;
   font-size: 10px; font-weight: 800;
@@ -583,7 +583,7 @@ header#app-header .header-icon-btn.active { background: #05559b; border-color: #
 
 .btn-assign {
   background: var(--accent);
-  color: var(--navy);
+  color: #1a2340;
   border: none; border-radius: 8px;
   padding: 5px 10px;
   font-size: 10px; font-weight: 800;
@@ -775,7 +775,7 @@ dialog::backdrop { background: rgba(10,22,40,0.88); }
 .btn-primary {
   flex: 1; padding: 11px;
   background: linear-gradient(135deg, var(--accent-light), var(--accent));
-  color: var(--navy); border: none; border-radius: 10px;
+  color: #1a2340; border: none; border-radius: 10px;
   font-size: 13px; font-weight: 800; cursor: pointer;
   transition: all 0.15s;
 }
@@ -840,7 +840,7 @@ dialog::backdrop { background: rgba(10,22,40,0.88); }
 /* ── Mode sélection d'emplacement ── */
 .selection-banner {
   background: linear-gradient(135deg, var(--accent-light), var(--accent));
-  color: var(--navy);
+  color: #1a2340;
   padding: 8px 16px;
   font-size: 12px;
   font-weight: 700;
@@ -1037,7 +1037,7 @@ dialog::backdrop { background: rgba(10,22,40,0.88); }
   border-radius: 8px;
   font-size: 12px;
   font-weight: 800;
-  color: var(--navy);
+  color: #1a2340;
   cursor: pointer;
   white-space: nowrap;
   transition: filter 0.15s;
@@ -1113,7 +1113,7 @@ dialog::backdrop { background: rgba(10,22,40,0.88); }
 }
 .nb-today {
   font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase;
-  background: var(--accent); color: #0f1b2e; border-radius: 999px; padding: 4px 10px; white-space: nowrap;
+  background: var(--accent); color: #1a2340; border-radius: 999px; padding: 4px 10px; white-space: nowrap;
 }
 .nb-back {
   font: inherit; font-size: 13px; font-weight: 700; color: #05559b;
@@ -1329,7 +1329,7 @@ button.mc-cal-d:hover { background: #eaf2fb; }
 .idb-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
 .idb-card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
 .idb-card-t { font-size: 15px; font-weight: 800; color: #05559b; display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.idb-count { background: var(--accent); color: #0f1b2e; font-size: 12px; border-radius: 999px; padding: 1px 9px; }
+.idb-count { background: var(--accent); color: #1a2340; font-size: 12px; border-radius: 999px; padding: 1px 9px; }
 .idb-count.zero { background: #e8f5e9; color: #1b5e20; }
 .idb-grp {
   font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #5b6576;
@@ -1354,7 +1354,7 @@ button.mc-cal-d:hover { background: #eaf2fb; }
   font: inherit; font-size: 12.5px; font-weight: 800; border-radius: 999px; padding: 0 14px; min-height: 36px;
   border: 1.5px solid transparent; cursor: pointer; white-space: nowrap; flex-shrink: 0;
 }
-.idb-act-verif { background: var(--accent); color: #0f1b2e; }
+.idb-act-verif { background: var(--accent); color: #1a2340; }
 .idb-act-verif:hover { background: var(--accent-light); }
 .idb-act-open { background: #fff; color: #05559b; border-color: #05559b; }
 .idb-act-open:hover { background: #05559b; color: #fff; }
@@ -1405,7 +1405,7 @@ button.mc-cal-d:hover { background: #eaf2fb; }
 /* Bouton « Vérifier le justificatif » (tant que non vérifié) */
 .insc-doc-verify {
   align-self: flex-start; font: inherit; font-size: 13px; font-weight: 800;
-  background: var(--accent); color: #0f1b2e; border: none; border-radius: 999px;
+  background: var(--accent); color: #1a2340; border: none; border-radius: 999px;
   padding: 8px 16px; cursor: pointer;
 }
 .insc-doc-verify:hover { background: var(--accent-light); }
@@ -1767,7 +1767,7 @@ button.mc-cal-d:hover { background: #eaf2fb; }
 
 .mc-btn-primary {
   font: inherit; font-size: 14px; font-weight: 800;
-  background: var(--accent); color: #0f1b2e;
+  background: var(--accent); color: #1a2340;
   border: none; border-radius: 999px; padding: 0 22px; min-height: 44px;
   cursor: pointer; transition: background .15s;
 }
@@ -1858,7 +1858,7 @@ button.mc-cal-d:hover { background: #eaf2fb; }
 .mc-mat-slot.on { border-color: var(--slot-c); box-shadow: inset 0 0 0 1px var(--slot-c); background: color-mix(in srgb, var(--slot-c) 9%, #fff); }
 .mc-mat-now {
   font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em;
-  background: var(--accent); color: #0f1b2e; border-radius: 999px; padding: 2px 7px;
+  background: var(--accent); color: #1a2340; border-radius: 999px; padding: 2px 7px;
 }
 
 .mc-mat-list { display: flex; flex-direction: column; max-width: 560px; }
@@ -2185,7 +2185,7 @@ button.mc-cal-d:hover { background: #eaf2fb; }
   display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap;
   background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px;
 }
-.entr-bulk-t { font-size: 13px; font-weight: 800; color: #0f1b2e; background: var(--accent); border-radius: 999px; padding: 3px 11px; }
+.entr-bulk-t { font-size: 13px; font-weight: 800; color: #1a2340; background: var(--accent); border-radius: 999px; padding: 3px 11px; }
 .entr-bulk-init { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #2f3b52; }
 .entr-bulk-init input {
   width: 70px; height: 36px; border: 1.5px solid #cfd8e3; border-radius: 8px; text-align: center;
@@ -2274,7 +2274,7 @@ button.mc-cal-d:hover { background: #eaf2fb; }
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  color: var(--navy);
+  color: #1a2340;
   white-space: nowrap;
   transition: filter 0.15s;
 }
@@ -2327,7 +2327,7 @@ button.mc-cal-d:hover { background: #eaf2fb; }
 .planning-grid-header.today {
   flex-direction: column;
   gap: 2px;
-  color: #0f1b2e;
+  color: #1a2340;
   background: var(--accent);
   border-radius: 12px;
   font-size: 16px;
@@ -2557,7 +2557,7 @@ dialog.plan-dialog {
 .pf-type-header .radio-btn.selected {
   border-color: transparent;
   background: linear-gradient(135deg, var(--accent-light), var(--accent));
-  color: var(--navy);
+  color: #1a2340;
 }
 
 /* Listes côte à côte */
@@ -3291,7 +3291,7 @@ dialog.plan-dialog {
 .gp-btn-pri, .gp-btn-sec {
   font: inherit; font-size: 14px; border-radius: 999px; padding: 0 20px; min-height: 44px; cursor: pointer; white-space: nowrap;
 }
-.gp-btn-pri { font-weight: 800; background: var(--accent); color: #0f1b2e; border: none; }
+.gp-btn-pri { font-weight: 800; background: var(--accent); color: #1a2340; border: none; }
 .gp-btn-pri:hover { background: var(--accent-light); }
 .gp-btn-sec { font-weight: 700; background: #fff; color: #05559b; border: 1.5px solid #05559b; }
 .gp-btn-sec:hover { background: #05559b; color: #fff; }
@@ -3489,7 +3489,7 @@ dialog.plan-dialog {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
 }
 .mx-seg-btn.on { background: #fff; color: #05559b; box-shadow: 0 1px 3px rgba(15,27,46,.15); }
-.mx-seg-c { background: var(--accent); color: #0f1b2e; border-radius: 999px; font-size: 11px; padding: 0 7px; line-height: 18px; margin-left: 0; }
+.mx-seg-c { background: var(--accent); color: #1a2340; border-radius: 999px; font-size: 11px; padding: 0 7px; line-height: 18px; margin-left: 0; }
 .mx-seg-c.zero { background: #dde3ea; color: #4a5568; }
 /* Vue d'ensemble des messages : 3 compteurs, dont certains cliquables */
 .idb-kpis.mx-kpis3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -3551,7 +3551,7 @@ dialog.plan-dialog {
 }
 .mx-acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .mx-btn-pri, .mx-btn-sec { font: inherit; font-size: 14px; border-radius: 999px; padding: 0 18px; min-height: 44px; cursor: pointer; }
-.mx-btn-pri { font-weight: 800; background: var(--accent); color: #0f1b2e; border: none; }
+.mx-btn-pri { font-weight: 800; background: var(--accent); color: #1a2340; border: none; }
 .mx-btn-pri:hover { background: var(--accent-light); }
 .mx-btn-sec { font-weight: 700; background: #fff; color: #05559b; border: 1.5px solid #05559b; }
 .mx-btn-sec:hover { background: #05559b; color: #fff; }
@@ -3803,7 +3803,7 @@ dialog.plan-dialog {
 .usagers-popup-row strong { color: var(--text); font-weight: 600; }
 .usagers-popup-link {
   display: block; width: 100%; margin-top: 10px;
-  background: var(--accent); color: var(--navy); border: none; border-radius: 8px;
+  background: var(--accent); color: #1a2340; border: none; border-radius: 8px;
   padding: 7px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
   transition: background .15s;
 }
@@ -3900,7 +3900,7 @@ dialog.plan-dialog {
   border-radius: 14px;
   padding: 26px 14px 16px;
   text-align: center;
-  color: var(--navy);
+  color: #1a2340;
 }
 .usagers-geo-badge {
   position: absolute;
@@ -4072,7 +4072,7 @@ dialog.plan-dialog {
   line-height: 1;
   transition: background .15s, color .15s;
 }
-.spinner-btn:hover { background: var(--accent); color: var(--navy); }
+.spinner-btn:hover { background: var(--accent); color: #1a2340; }
 .spinner-val {
   font-size: 28px;
   font-weight: 700;
@@ -4627,7 +4627,7 @@ dialog.plan-dialog { width: min(1100px, 96vw); max-height: 92vh; background: #f4
 /* Actions : sans réservation (orange) + ouvrir le planning */
 .vp-actions { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 10px; flex-shrink: 0; }
 .vp-walkin {
-  font: inherit; font-size: 15px; font-weight: 800; color: #0f1b2e; border: none; cursor: pointer; border-radius: 999px; padding: 12px;
+  font: inherit; font-size: 15px; font-weight: 800; color: #1a2340; border: none; cursor: pointer; border-radius: 999px; padding: 12px;
   background: linear-gradient(135deg, #f59343, #ee751d); box-shadow: 0 4px 12px rgba(238,117,29,.3);
 }
 .vp-walkin:hover { filter: brightness(1.05); }
@@ -4671,7 +4671,7 @@ dialog.plan-dialog { width: min(1100px, 96vw); max-height: 92vh; background: #f4
 .vp-placer { font-size: 12.5px; padding: 6px 14px; background: #e8f5e9; color: #2e7d32; border-color: #a5d6a7; flex: none; }
 .vp-placer:hover { background: #2e7d32; color: #fff; }
 .vp-actions-l { display: flex; gap: 6px; margin: 8px 0 0 44px; flex-wrap: wrap; }
-.vp-arrivee { font-size: 12.5px; padding: 6px 14px; background: #ee751d; color: #0f1b2e; }
+.vp-arrivee { font-size: 12.5px; padding: 6px 14px; background: #ee751d; color: #1a2340; }
 .vp-petit { font-size: 12px; padding: 5px 11px; background: #eef2f6; color: #3b4658; }
 .vp-petit.btn-pas-venu:hover { background: #ffebee; color: #c62828; }
 .vp-btn:focus-visible { outline: 2px solid #05559b; outline-offset: 2px; }
@@ -4713,7 +4713,7 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 .fw-pied { display: flex; align-items: center; gap: 10px; }
 .fw-annuler { font: inherit; font-weight: 800; font-size: 15px; color: #5b6576; background: none; border: none; padding: 12px 8px; cursor: pointer; }
 .fw-valider {
-  flex: 1; font: inherit; font-weight: 800; font-size: 15px; color: #0f1b2e; border: none; cursor: pointer; border-radius: 999px; padding: 13px 16px;
+  flex: 1; font: inherit; font-weight: 800; font-size: 15px; color: #1a2340; border: none; cursor: pointer; border-radius: 999px; padding: 13px 16px;
   background: linear-gradient(135deg, #f59343, #ee751d); box-shadow: 0 4px 12px rgba(238,117,29,.3);
 }
 .fw-valider:hover { filter: brightness(1.05); }
@@ -5112,7 +5112,7 @@ header#app-header .header-logout-btn svg { display: block; flex-shrink: 0; }
    Pas sur ordinateur : les 9 onglets y tiennent tout juste sur une ligne. */
 @media (min-width: 641px) and (max-width: 1300px) { header#app-header .staff-tabs { gap: 10px; } }
 /* Événements : « Nouvel événement » est l'action principale de l'écran → orange, comme « Nouvelle inscription » et « Nouveau groupe » */
-#evs-nouveau, #evs-nouveau-vide { background: linear-gradient(135deg, var(--accent-light), var(--accent)); border-color: transparent; color: #0f1b2e; }
+#evs-nouveau, #evs-nouveau-vide { background: linear-gradient(135deg, var(--accent-light), var(--accent)); border-color: transparent; color: #1a2340; }
 #evs-nouveau:hover, #evs-nouveau-vide:hover { filter: brightness(1.05); }
 
 /* ── Lot F : même largeur maximale de contenu sur ordinateur (comme Choix et Mailing) ── */
