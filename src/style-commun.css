@@ -46,5 +46,5 @@
 /* Badges : pastilles arrondies */
 .chip, .nav-count, .badge { border-radius: 999px; }
 /* Bouton principal : orange Handiplage, texte bleu nuit (comme « Nouvelle inscription ») */
-.btn-primary { background: linear-gradient(135deg, #f59343, #ee751d); color: #0f1b2e; border-color: transparent; }
-.btn-primary:hover { background: linear-gradient(135deg, #f59343, #e0691a); color: #0f1b2e; }
+.btn-primary { background: linear-gradient(135deg, #f59343, #ee751d); color: #1a2340; border-color: transparent; }
+.btn-primary:hover { background: linear-gradient(135deg, #f59343, #e0691a); color: #1a2340; }
