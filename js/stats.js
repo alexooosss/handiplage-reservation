@@ -312,7 +312,7 @@ var StatsView = (function () {
     add('Inscrits actifs', L.active);
     add('Dont gilet de sauvetage obligatoire', L.gilet == null ? '' : L.gilet);
     add('');
-    add('Fréquentation (main courante, ' + L.mc.jours + ' jour(s) remplis)');
+    add('Fréquentation (main courante, ' + L.mc.jours + (L.mc.jours > 1 ? ' jours remplis)' : ' jour rempli)'));
     add('Usagers avec réservation', L.mc.resa); add('Usagers sans réservation', L.mc.walkin);
     add('Accompagnants', L.mc.acc_total); add('Personnes en groupe', L.mc.gpe_pers); add('Accompagnants de groupe', L.mc.gpe_acc);
     add('Total personnes accueillies', L.mc.personnes);
@@ -390,7 +390,7 @@ var StatsView = (function () {
       + '</div>'
 
       + '<div class="cols">'
-      +   bloc('Fréquentation <small style="text-transform:none;letter-spacing:0;color:#5b6576;font-weight:400">· main courante, ' + L.mc.jours + ' jour(s)</small>', L.mc.jours
+      +   bloc('Fréquentation <small style="text-transform:none;letter-spacing:0;color:#5b6576;font-weight:400">· main courante, ' + L.mc.jours + (L.mc.jours > 1 ? ' jours' : ' jour') + '</small>', L.mc.jours
             ? '<div class="tot"><b>' + L.mc.personnes + '</b> personnes accueillies</div><table>'
               + '<tr><td>Usagers avec réservation</td><td class="n">' + L.mc.resa + '</td></tr>'
               + '<tr><td>Usagers sans réservation</td><td class="n">' + L.mc.walkin + '</td></tr>'

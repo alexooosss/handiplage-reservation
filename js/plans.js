@@ -196,7 +196,7 @@ async function _actionPlan(container, a, id) {
       var n = _plansEtat.progs.filter(function(g) { return g.plan_id === id; }).length;
       var enService = planPourDate(_plansEtat.plans, _plansEtat.progs, _dateLocaleISO());
       if (enService && enService.id === id) { alert('Ce plan est en service aujourd\'hui : il ne peut pas être supprimé.'); return; }
-      if (!confirm('Supprimer le plan « ' + plan.nom + ' » ?' + (n ? '\n\nSes ' + n + ' programmation(s) seront aussi retirées.' : '') + '\n\nCette action est définitive.')) return;
+      if (!confirm('Supprimer le plan « ' + plan.nom + ' » ?' + (n > 1 ? '\n\nSes ' + n + ' programmations seront aussi retirées.' : n ? '\n\nSa programmation sera aussi retirée.' : '') + '\n\nCette action est définitive.')) return;
       await supprimerPlan(id);
       await _recharger(container);
     } else if (a === 'retirer') {

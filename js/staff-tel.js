@@ -34,7 +34,7 @@ var TEL_ONGLETS = [
   { vue: 'carte',       label: 'Plage',         ico: 'plage' },
   { vue: 'planning',    label: 'Planning',      ico: 'planning' },
   { vue: 'mc',          label: 'Main courante', ico: 'mc' },
-  { vue: 'inscription', label: 'Inscrits',      ico: 'inscrits' },
+  { vue: 'inscription', label: 'Inscription',   ico: 'inscrits' },
   { vue: 'messages',    label: 'Messages',      ico: 'messages' },
 ];
 var TEL_VUES_GRAND_ECRAN = ['groupes', 'stats', 'plans'];
@@ -371,7 +371,7 @@ async function telProfil(container, id) {
   if (ancien) ancien.remove();
   var el = document.createElement('div');
   el.className = 'tel-profil';
-  el.innerHTML = '<div class="tel-profil-hd"><button type="button" class="tel-retour">' + _telSvg(TEL_ICO.retour, 18) + 'Inscrits</button></div>'
+  el.innerHTML = '<div class="tel-profil-hd"><button type="button" class="tel-retour">' + _telSvg(TEL_ICO.retour, 18) + 'Inscription</button></div>'
     + '<div class="tel-profil-corps"><p class="tel-note">Chargement…</p></div>';
   container.appendChild(el);
   el.querySelector('.tel-retour').addEventListener('click', function() { el.remove(); });

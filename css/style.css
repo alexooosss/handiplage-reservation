@@ -4919,8 +4919,8 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 .evs-lien-nouveau { border-style: dashed; }
 :root[data-theme="dark"] .evs-ligne, :root[data-theme="dark"] .evs-detail, :root[data-theme="dark"] .evs-carte { background: #14213a; color: #e7ecf5; border-color: #2c3d5c; }
 
-/* 9 onglets (avec « Événements ») : en-tête sur une ligne jusqu'aux écrans de 1200 px */
-@media (max-width: 1500px) and (min-width: 1201px) {
+/* 9 onglets (avec « Événements ») : onglets resserrés jusqu’à 1700 px (écrans 1920 zoomés à 125 % ≈ 1536 px), pour rester sur une ligne */
+@media (max-width: 1700px) and (min-width: 1201px) {
   header#app-header .staff-tabs { gap: 2px; }
   header#app-header .staff-tabs .planning-tab-btn { padding: 0 10px; font-size: 13px; }
   header#app-header .header-logout-btn { padding: 8px 16px; }
@@ -5007,9 +5007,13 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 .gp-dem-barre[hidden] { display: none; }
 .gp-dem-btn { flex: 1; font: inherit; font-size: 13px; font-weight: 800; color: #8a4b00; background: #fff3e0; border: 1.5px solid #f0b46a;
   border-radius: 10px; padding: 7px 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.gp-dem-btn:hover, .gp-dem-btn.actif { background: #ffe2bd; }
+.gp-dem-btn { box-shadow: 0 1px 2px rgba(15,27,46,.12); transition: background .15s, box-shadow .15s; }
+.gp-dem-btn:hover, .gp-dem-btn.actif { background: #ffe2bd; box-shadow: 0 2px 6px rgba(15,27,46,.16); }
+.gp-dem-fleche { font-size: 17px; line-height: 1; margin-left: 2px; }
+.gp-dem-btn.vide { color: #3b4658; background: #fff; border-color: var(--border, #d6dde8); }
+.gp-dem-btn.vide:hover, .gp-dem-btn.vide.actif { background: #f1f5f9; }
+.gp-dem-btn.vide .gp-dem-nb { background: #e2e8f0; color: #3b4658; }
 .gp-dem-btn:focus-visible, .gp-dash-link:focus-visible, .gpd-bandeau:focus-visible, .gpd-groupe:focus-visible { outline: 3px solid #05559b; outline-offset: 2px; }
-.gp-dem-nb:empty { display: none; }
 .gp-dem-nb { background: #b45309; color: #fff; border-radius: 999px; font-size: 11.5px; min-width: 19px; padding: 1px 6px; }
 .gp-dash-link.actif { background: #05559b; color: #fff; }
 .gpd-bandeau { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; font: inherit; cursor: pointer; margin-bottom: 14px;
@@ -5110,3 +5114,19 @@ header#app-header .header-logout-btn svg { display: block; flex-shrink: 0; }
 /* Événements : « Nouvel événement » est l'action principale de l'écran → orange, comme « Nouvelle inscription » et « Nouveau groupe » */
 #evs-nouveau, #evs-nouveau-vide { background: linear-gradient(135deg, var(--accent-light), var(--accent)); border-color: transparent; color: #0f1b2e; }
 #evs-nouveau:hover, #evs-nouveau-vide:hover { filter: brightness(1.05); }
+
+/* ── Lot F : même largeur maximale de contenu sur ordinateur (comme Choix et Mailing) ── */
+:root { --contenu-max: 1180px; }
+.pl-wrap, .evs-page { max-width: var(--contenu-max); }
+.stats-view > .st-subtabs, .stats-view > #stats-subview { max-width: var(--contenu-max); margin-left: auto; margin-right: auto; }
+.stats-view > .st-subtabs { display: flex; width: fit-content; margin-left: max(0px, calc((100% - var(--contenu-max)) / 2)); }
+/* Mon compte : les deux cartes côte à côte sur grand écran, plutôt qu'une colonne étroite au milieu du vide */
+@media (min-width: 1000px) {
+  .profil-wrap { max-width: 960px; display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+}
+
+/* Écrans de 1301 à 1450 px : « Déconnexion » réduit à son icône (comme sur tablette) pour garder l'en-tête sur une ligne */
+@media (min-width: 1301px) and (max-width: 1450px) {
+  header#app-header .header-logout-txt { display: none; }
+  header#app-header .header-logout-btn { padding: 0; width: 38px; height: 38px; justify-content: center; }
+}

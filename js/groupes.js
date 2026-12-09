@@ -120,7 +120,7 @@ async function renderGroupes(container, selectedId) {
           </div>
           <button id="gp-new-btn" class="btn-primary gp-new-btn">＋ Nouveau groupe</button>
           <div class="gp-dem-barre" id="gp-dem-barre" hidden>
-            <button type="button" class="gp-dem-btn" id="gp-dem-btn">Demandes à valider <span class="gp-dem-nb" id="gp-dem-nb"></span></button>
+            <button type="button" class="gp-dem-btn" id="gp-dem-btn">Demandes à valider <span class="gp-dem-nb" id="gp-dem-nb"></span><span class="gp-dem-fleche" aria-hidden="true">›</span></button>
             <button type="button" class="gp-dash-link" id="gp-reg-btn">Réglages</button>
           </div>
           <input type="search" id="gp-search" class="gp-search-input" placeholder="Nom, commune, type…" aria-label="Rechercher un groupe">
@@ -159,7 +159,7 @@ async function renderGroupes(container, selectedId) {
   // Espace groupe (droit « groupes ») : demandes à valider et réglages
   if (typeof gpdPeut === 'function' && gpdPeut()) {
     document.getElementById('gp-dem-barre').hidden = false;
-    document.getElementById('gp-dem-nb').textContent = gpdNbATraiter() || '';
+    gpdMajBadge();
     document.getElementById('gp-dem-btn').addEventListener('click', function() { _gpOuvrirMode('demandes'); });
     document.getElementById('gp-reg-btn').addEventListener('click', function() { _gpOuvrirMode('reglages'); });
   }

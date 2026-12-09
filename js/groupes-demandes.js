@@ -64,7 +64,10 @@ function gpdMajBadge() {
   var b = document.getElementById('groupes-badge'), n = gpdNbATraiter();
   if (b) { b.textContent = n; b.style.display = n ? 'inline' : 'none'; }
   var s = document.getElementById('gp-dem-nb');
-  if (s) s.textContent = n || '';
+  // Le nombre est toujours affiché ; à 0 le bouton redevient neutre (l'ambre est réservé à ce qui est à traiter)
+  if (s) s.textContent = n;
+  var btn = document.getElementById('gp-dem-btn');
+  if (btn) { btn.classList.toggle('vide', !n); btn.setAttribute('aria-label', 'Demandes à valider : ' + (n ? n + ' en attente' : 'aucune')); }
 }
 
 // Au démarrage de l'application : pastille de l'onglet, et mise à jour à chaque nouvelle demande

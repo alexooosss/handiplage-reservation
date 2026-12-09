@@ -154,7 +154,7 @@ function _conflitsHtml(cf) {
   return '<b>Changement impossible : ' + total + ' réservation' + (total > 1 ? 's' : '') + ' sur des créneaux qui disparaîtraient.</b>'
     + '<ul class="hor-conflits">' + cf.slice(0, 12).map(function(x) {
       return '<li>' + _escP(_dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short' })) + ' · ' + _escP(x.label) + ' : ' + x.nb + ' réservation' + (x.nb > 1 ? 's' : '') + '</li>';
-    }).join('') + (cf.length > 12 ? '<li>… et ' + (cf.length - 12) + ' autre(s) créneau(x)</li>' : '') + '</ul>'
+    }).join('') + (cf.length > 12 ? '<li>… et ' + (cf.length - 12) + (cf.length - 12 > 1 ? ' autres créneaux' : ' autre créneau') + '</li>' : '') + '</ul>'
     + 'Déplacez ou annulez ces réservations, ou choisissez d\'autres dates.';
 }
 
@@ -192,7 +192,7 @@ async function _actionGrille(container, a, id) {
       var apres = { grilles: _horEtat.grilles.filter(function(x) { return x.id !== id; }), progs: _horEtat.progs.filter(function(p) { return p.grille_id !== id; }) };
       if (!(await _verifierChangement(apres))) return;
       var n = _horEtat.progs.filter(function(p) { return p.grille_id === id; }).length;
-      if (!confirm('Supprimer la grille « ' + g.nom + ' » ?' + (n ? '\n\nSes ' + n + ' programmation(s) seront aussi retirées.' : '') + '\n\nLes réservations passées gardent leurs horaires.')) return;
+      if (!confirm('Supprimer la grille « ' + g.nom + ' » ?' + (n > 1 ? '\n\nSes ' + n + ' programmations seront aussi retirées.' : n ? '\n\nSa programmation sera aussi retirée.' : '') + '\n\nLes réservations passées gardent leurs horaires.')) return;
       await supprimerGrille(id);
       await _rechargerHoraires(container);
     } else if (a === 'retirer') {

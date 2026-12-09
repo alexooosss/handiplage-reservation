@@ -92,6 +92,11 @@ async function _evtRenderListe(corps) {
   corps.querySelectorAll('.evs-ligne').forEach(function (b) {
     b.addEventListener('click', function () { _evtOuvert = b.dataset.id; corps.querySelectorAll('.evs-ligne').forEach(function (x) { x.classList.toggle('on', x === b); }); _evtRenderFiche(corps, tous.find(function (e) { return e.id === b.dataset.id; })); });
   });
+  // Sur ordinateur, la fiche est à côté de la liste : on ouvre d'office le prochain événement (ou le plus récent des passés)
+  if (!_evtOuvert && evts.length && window.matchMedia('(min-width: 901px)').matches) {
+    _evtOuvert = evts[0].id;
+    var l0 = corps.querySelector('.evs-ligne[data-id="' + _evtOuvert + '"]'); if (l0) l0.classList.add('on');
+  }
   if (_evtOuvert) { var e0 = tous.find(function (e) { return e.id === _evtOuvert; }); if (e0) _evtRenderFiche(corps, e0); }
   else if (evts.length) document.getElementById('evs-detail').innerHTML = '<p class="evs-note">Choisissez un événement pour voir ses inscrits.</p>';
 }

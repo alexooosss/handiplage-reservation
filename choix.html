@@ -89,7 +89,6 @@
     <span>© 2026 CCAS d'Antibes — Handiplage</span>
     <a href="mentions-legales.html">Mentions légales</a>
     <a href="politique-confidentialite.html">Politique de confidentialité</a>
-    <a href="accessibilite.html">Accessibilité : non conforme</a>
   </div>
 </footer>
 
@@ -138,11 +137,11 @@
 
     // ── Raccourcis (index.html#vue ouvre directement l'onglet ; ?page= pour le Planning)
     var liensResa = [
-      ['Plage', 'index.html#carte'], ['Réservations', 'index.html#planning'], ['Inscriptions', 'index.html#inscription', 'badge-insc'],
+      ['Plage', 'index.html#carte'], ['Réservations', 'index.html#planning'], ['Inscription', 'index.html#inscription', 'badge-insc'],
       ['Groupes', 'index.html#groupes', aDroit(session, 'groupes') ? 'badge-grp' : ''],
     ];
     if (aDroit(session, 'messages')) liensResa.push(['Messages', 'index.html#messages', 'badge-msg']);
-    if (responsable) liensResa.push(['Plans', 'index.html#plans']);
+    if (responsable) liensResa.push(['Plans et horaires', 'index.html#plans']);
     var liensPlanning = responsable
       ? [['Planning du mois', planning + '?page=planning'], ['Demandes', planning + '?page=demandes', 'badge-dem'], ['Équipe', planning + '?page=equipe'], ['Heures', planning + '?page=heures']]
       : [['Aujourd\'hui sur la plage', planning], ['Planning du mois', planning]];
