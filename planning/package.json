@@ -1,0 +1,24 @@
+{
+  "name": "planning-handiplage",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "npm run build && gh-pages -d dist",
+    "test": "node tests/data.test.mjs && node tests/conditions.test.mjs && node tests/resistance.test.mjs && node tests/temps.test.mjs && node tests/notifs.test.mjs && node tests/renfort.test.mjs && node tests/simulation.test.mjs && node tests/horaires.test.mjs && node tests/journee.test.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.110.2",
+    "lucide-react": "^0.469.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "gh-pages": "^6.3.0",
+    "vite": "^6.0.5"
+  }
+}

@@ -1,0 +1,60 @@
+/* ═══ Lot E (UI/UX) : grille du mois plus lisible ═══ */
+
+/* « À traiter » replié en une ligne (ambre doux s'il reste quelque chose, vert sinon) */
+.todo-resume { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; padding: 10px 14px; border-radius: 12px;
+  font-size: 14px; font-weight: 700; border: 1.5px solid transparent; margin-bottom: 8px; }
+.todo-resume.pb { background: #fff3e0; border-color: #f0b46a; color: #8a4b00; }
+.todo-resume.ok { background: #e8f5e9; border-color: #a5d6a7; color: #1b5e20; }
+.todo-resume .tr-txt, .todo-resume .tr-ok { display: inline-flex; align-items: center; gap: 7px; }
+.todo-resume .tr-ok { color: #1b5e20; font-weight: 600; }
+.todo-resume .tr-voir { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent;
+  font: inherit; font-weight: 700; color: #05559b; cursor: pointer; padding: 4px 6px; border-radius: 8px; }
+.todo-resume .tr-voir:hover { background: rgba(5,85,155,.08); }
+.todo-resume .tr-voir:focus-visible { outline: 3px solid #05559b; outline-offset: 2px; }
+.todo-resume .tr-voir .tourne { transform: rotate(180deg); }
+.todo-resume + .todo, .todo + .todo { margin-bottom: 8px; }
+
+/* Légende juste au-dessus de la grille */
+.legend-grille { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 9px 14px; margin: 12px 0 8px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg, 14px); }
+.legend-grille .legend { font-size: 12.5px; gap: 5px 14px; }
+.legend-grille .legend-titre { font-weight: 800; font-size: 13px; color: var(--ink, #0f1b2e); }
+
+/* Repères v / l / HS : de petits points de couleur au coin de la case (la légende et le détail au clic les expliquent) */
+.shift .tag, .shift .ot { font-size: 0 !important; width: 9px; height: 9px; min-width: 0; padding: 0 !important; border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--surface) !important; line-height: 0; }
+.shift .tag { top: -4px; left: -3px; }
+.shift .ot { top: -4px; right: -3px; height: 9px; }
+.shift .tag.VR, .ir-point.v, .mark.v { background: #7c3aed !important; }
+.shift .tag.LR, .ir-point.l, .mark.l { background: #0ea5e9 !important; }
+.shift .ot, .ir-point.hs, .mark.hs { background: #b45309 !important; }
+.mark { font-size: 0 !important; width: 10px; height: 10px; min-width: 0 !important; padding: 0 !important; border-radius: 50%; box-shadow: none !important; }
+
+/* Détail au clic : résumé de la case en haut du panneau */
+.insp-resume { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--sunk); }
+.insp-resume .ir-poste { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 15px; }
+.insp-resume .ir-poste span:not(.shift):not(.tag):not(.ot) { color: var(--ink-2); font-size: 13.5px; }
+.insp-resume p { margin: 0; font-size: 13.5px; display: flex; align-items: center; gap: 8px; }
+.insp-resume .ir-point { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.insp-resume .ir-totaux { color: var(--ink-2); padding-top: 4px; border-top: 1px solid var(--line); }
+.legend-grille { flex-wrap: nowrap; align-items: flex-start; margin: 0; padding: 8px 14px; }
+.legend-grille .legend-titre { padding-top: 2px; flex-shrink: 0; }
+.legend-grille .legend { flex: 1; min-width: 0; font-size: 12px; gap: 4px 14px; }
+.legend-grille .legend .shift { min-width: 26px; height: 19px; font-size: 10.5px; }
+/* La page espace ses blocs de 22 px : pas de marge en plus, et la légende collée à la grille qu'elle décrit */
+.page > .cond-recap { margin-bottom: 0; }
+.page > .legend-grille { margin-bottom: -12px; }
+.page > .todo-resume { margin-bottom: 0; }
+.page > .todo-resume + .todo { margin-top: -12px; }
+/* Bouton « Légende » : simple titre sur ordinateur, bouton qui déplie la légende sur téléphone */
+.legend-grille .legend-titre { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; font: inherit; font-weight: 800;
+  font-size: 13px; color: var(--ink, #0f1b2e); padding: 2px 0 0; cursor: default; }
+.legend-grille .legend-titre svg { display: none; }
+@media (max-width: 720px) {
+  .legend-grille { flex-direction: column; gap: 8px; }
+  .legend-grille .legend-titre { cursor: pointer; padding: 4px 0; min-height: 32px; }
+  .legend-grille .legend-titre svg { display: block; transition: transform .2s; }
+  .legend-grille .legend-titre .tourne { transform: rotate(180deg); }
+  .legend-grille:not(.ouverte) .legend { display: none; }
+  .page > .legend-grille { margin-bottom: -10px; }
+}
