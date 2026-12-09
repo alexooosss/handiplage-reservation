@@ -49,6 +49,9 @@ function _evtCreneauTxt(c) {
 }
 
 async function _evtRenderListe(corps) {
+  // Compte de la plage (sans droit de gestion) : vue du jour, inscrits visibles sans clic
+  if (!_evtResp()) return _evtRenderPlage(corps);
+  if (_evtCible) { _evtOuvert = _evtCible; _evtPasses = false; _evtCible = null; }
   corps.innerHTML = '<p class="evs-note">Chargement…</p>';
   var r = await supabaseClient.from('evenements').select('*, evenement_creneaux(*)').order('debut', { ascending: !_evtPasses });
   if (r.error) { corps.innerHTML = '<p class="evs-note">Les événements apparaîtront une fois les migrations « demandes lot 2 » et « lot 2b » lancées dans Supabase.</p>'; return; }
@@ -292,17 +295,18 @@ async function _evtRenderFiche(corps, e, copie) {
 // Inscrits : un bloc par créneau (inscrits, puis liste d'attente) ; export avec la colonne « Créneau »
 async function _evtRenderInscrits(corps, e) {
   var zone = document.getElementById('evs-inscrits');
-  var r = await supabaseClient.from('evenement_inscriptions').select('id, statut, accompagnants, created_at, creneau_id, inscriptions(nom, prenom, mail, telephone)')
-    .eq('evenement_id', e.id).order('created_at');
-  if (r.error) { zone.innerHTML = '<p class="evs-note">Inscrits indisponibles : ' + _evtEsc(r.error.message) + '</p>'; return; }
-  var rows = r.data || [], resp = _evtResp();
+  var rows;
+  try { rows = await _evtChargerInscrits([e.id]); } catch (err) { zone.innerHTML = '<p class="evs-note">Inscrits indisponibles : ' + _evtEsc(err.message) + '</p>'; return; }
+  var resp = _evtResp(), auj = _evtAujourdhui();
   var crs = e.creneaux || [];
-  var tableau = function (liste, rang) {
-    return '<table class="evs-table"><thead><tr>' + (rang ? '<th>Rang</th>' : '') + '<th>Nom</th><th>Accomp.</th><th>Téléphone</th><th>E-mail</th><th>Le</th>' + (resp ? '<th></th>' : '') + '</tr></thead><tbody>'
+  var tableau = function (liste, rang, jourJ) {
+    var pt = jourJ && !rang && _evtPointageOk;
+    return '<table class="evs-table"><thead><tr>' + (rang ? '<th>Rang</th>' : '') + '<th>Nom</th><th>Accomp.</th><th>Téléphone</th><th>E-mail</th><th>Le</th>' + (pt ? '<th>Arrivée</th>' : '') + (resp ? '<th></th>' : '') + '</tr></thead><tbody>'
       + liste.map(function (x, i) {
         var u = x.inscriptions || {};
-        return '<tr>' + (rang ? '<td>' + (i + 1) + '</td>' : '') + '<td><b>' + _evtEsc((u.nom || '').toUpperCase()) + '</b> ' + _evtEsc(u.prenom || '') + '</td><td>' + x.accompagnants + '</td>'
-          + '<td>' + _evtEsc(u.telephone || '') + '</td><td>' + _evtEsc(u.mail || '') + '</td><td>' + new Date(x.created_at).toLocaleDateString('fr-FR') + '</td>'
+        return '<tr>' + (rang ? '<td>' + (i + 1) + '</td>' : '') + '<td><b>' + _evtEsc((u.nom || '').toUpperCase()) + '</b> ' + _evtEsc(u.prenom || '') + _evtGilet(x) + '</td><td>' + x.accompagnants + '</td>'
+          + '<td>' + _evtTel(u) + '</td><td>' + _evtEsc(u.mail || '') + '</td><td>' + new Date(x.created_at).toLocaleDateString('fr-FR') + '</td>'
+          + (pt ? '<td><span class="evp-pt">' + _evtBoutonPointage(x, true) + '</span></td>' : '')
           + (resp ? '<td><button type="button" class="evs-retirer" data-id="' + x.id + '" aria-label="Retirer ' + _evtEsc(u.prenom || '') + ' ' + _evtEsc(u.nom || '') + '">Retirer</button></td>' : '') + '</tr>';
       }).join('') + '</tbody></table>';
   };
@@ -316,9 +320,10 @@ async function _evtRenderInscrits(corps, e) {
     + parCreneau.map(function (p) {
         return '<section class="evs-cr-bloc"><h4>' + (crs.length > 1 ? 'Créneau ' + (crs.indexOf(p.c) + 1) + ' · ' : '') + _evtEsc(_evtCreneauTxt(p.c))
           + ' <span class="evs-chip ' + (p.c.places != null && p.pers >= p.c.places ? 'ko' : 'ok') + '">' + p.pers + (p.c.places != null ? ' / ' + p.c.places : '') + ' place' + ((p.c.places || p.pers) > 1 ? 's' : '') + '</span></h4>'
-          + (p.ins.length ? tableau(p.ins, false) : '<p class="evs-note">Personne d\'inscrit pour le moment.</p>')
+          + (p.ins.length ? tableau(p.ins, false, _evtJour(p.c.debut) === auj && !e.annule) : '<p class="evs-note">Personne d\'inscrit pour le moment.</p>')
           + (p.att.length ? '<p class="evs-l">Liste d\'attente · ' + p.att.length + '</p>' + tableau(p.att, true) : '') + '</section>';
       }).join('');
+  _evtBrancherPointage(zone, function () { _evtRenderInscrits(corps, e); });
   zone.querySelectorAll('.evs-retirer').forEach(function (b) {
     b.addEventListener('click', async function () {
       if (!confirm('Retirer cette personne ? Si elle était inscrite, la place passe à la liste d\'attente du créneau.')) return;
@@ -430,3 +435,158 @@ async function _evtRenderInfos(corps) {
 }
 
 if (typeof module !== 'undefined') module.exports = { renderEvenementsStaff: renderEvenementsStaff, _evtVersIso: _evtVersIso };
+
+/* ───────── Vue du compte de la plage (sans droit « evenements ») ─────────
+   Les événements à plat, groupés par jour (aujourd'hui en premier), avec les inscrits visibles sans clic,
+   leur téléphone, le gilet, et le pointage « Arrivé·e » le jour J (supabase/migration-evenements-pointage.sql).
+   Ceux qui ne sont pas pointés n'ont aucune conséquence. */
+var _evtPointageOk = true, _evtCible = null;
+function _evtAujourdhui() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); }
+function _evtJourLong(jour) {
+  var t = new Date(jour + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+// Inscriptions aux événements (avec l'heure d'arrivée si la migration du pointage est passée)
+async function _evtChargerInscrits(ids) {
+  var champs = 'id, statut, accompagnants, created_at, creneau_id, evenement_id, inscription_id, inscriptions(nom, prenom, mail, telephone)';
+  var q = function (c) { var r = supabaseClient.from('evenement_inscriptions').select(c).neq('statut', 'annule').order('created_at'); return ids ? r.in('evenement_id', ids) : r; };
+  var r = await q(champs + ', arrivee_at');
+  if (r.error && /arrivee_at/.test(r.error.message || '')) { _evtPointageOk = false; r = await q(champs); }
+  else if (!r.error) _evtPointageOk = true;
+  if (r.error) throw r.error;
+  return r.data || [];
+}
+function _evtGilet(x) {
+  return (x.inscription_id && typeof GiletSignature !== 'undefined' && GiletSignature.badgeHtml) ? GiletSignature.badgeHtml(x.inscription_id) : '';
+}
+function _evtTel(u) {
+  if (!u.telephone) return '';
+  var brut = String(u.telephone).replace(/[^\d+]/g, '');
+  return '<a class="evp-tel" href="tel:' + _evtEsc(brut) + '" aria-label="Appeler ' + _evtEsc((u.prenom || '') + ' ' + (u.nom || '')) + ' au ' + _evtEsc(u.telephone) + '">'
+    + '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>'
+    + _evtEsc(u.telephone) + '</a>';
+}
+// Bouton de pointage (jour J seulement, inscrits seulement)
+function _evtBoutonPointage(x, jourJ) {
+  if (!jourJ || !_evtPointageOk || x.statut !== 'inscrit') return x.arrivee_at ? '<span class="evp-arrive">✓ Arrivé·e</span>' : '';
+  var u = x.inscriptions || {}, qui = _evtEsc((u.prenom || '') + ' ' + (u.nom || ''));
+  return x.arrivee_at
+    ? '<span class="evp-arrive">✓ Arrivé·e à ' + _evtHeure(x.arrivee_at).replace(':', 'h') + '</span><button type="button" class="evp-annuler" data-pointer="' + x.id + '" data-arrive="0" aria-label="Annuler l’arrivée de ' + qui + '">Annuler</button>'
+    : '<button type="button" class="evp-pointer" data-pointer="' + x.id + '" data-arrive="1" aria-label="' + qui + ' est arrivé·e">✓ Arrivé·e</button>';
+}
+function _evtLigne(x, jourJ, rang) {
+  var u = x.inscriptions || {};
+  return '<li class="evp-pers' + (x.arrivee_at ? ' la' : '') + '">'
+    + (rang ? '<span class="evp-rang">' + rang + '</span>' : '')
+    + '<span class="evp-nom"><b>' + _evtEsc((u.nom || '').toUpperCase()) + '</b> ' + _evtEsc(u.prenom || '') + _evtGilet(x)
+    + (x.accompagnants ? '<small>+ ' + x.accompagnants + ' accompagnant' + (x.accompagnants > 1 ? 's' : '') + '</small>' : '<small>seul·e</small>') + '</span>'
+    + _evtTel(u)
+    + '<span class="evp-pt">' + _evtBoutonPointage(x, jourJ) + '</span></li>';
+}
+
+async function _evtRenderPlage(corps) {
+  corps.innerHTML = '<p class="evs-note">Chargement…</p>';
+  var r = await supabaseClient.from('evenements').select('*, evenement_creneaux(*)');
+  if (r.error) { corps.innerHTML = '<p class="evs-note">Événements indisponibles : ' + _evtEsc(r.error.message) + '</p>'; return; }
+  var rows;
+  try { rows = await _evtChargerInscrits(null); } catch (e) { corps.innerHTML = '<p class="evs-note">Inscrits indisponibles : ' + _evtEsc(e.message) + '</p>'; return; }
+  var auj = _evtAujourdhui(), maintenant = new Date();
+  // Une entrée par créneau d'événement publié (ou annulé, pour le signaler)
+  var occ = [];
+  (r.data || []).forEach(function (e) {
+    if (!e.publie && !e.annule) return;
+    (e.evenement_creneaux || []).forEach(function (c) {
+      var fin = new Date(c.fin || c.debut), passe = fin < maintenant && _evtJour(c.debut) !== auj;
+      if (passe !== _evtPasses) return;
+      occ.push({ e: e, c: c, jour: _evtJour(c.debut), nbCr: (e.evenement_creneaux || []).length });
+    });
+  });
+  occ.sort(function (a, b) { return _evtPasses ? (a.c.debut < b.c.debut ? 1 : -1) : (a.c.debut < b.c.debut ? -1 : 1); });
+  var jours = [];
+  occ.forEach(function (o) { var g = jours[jours.length - 1]; if (!g || g.jour !== o.jour) jours.push(g = { jour: o.jour, occ: [] }); g.occ.push(o); });
+
+  var carte = function (o) {
+    var e = o.e, c = o.c, jourJ = o.jour === auj && !e.annule;
+    var lr = rows.filter(function (x) { return x.creneau_id === c.id; });
+    var ins = lr.filter(function (x) { return x.statut === 'inscrit'; }), att = lr.filter(function (x) { return x.statut === 'attente'; });
+    var pers = ins.reduce(function (s, x) { return s + 1 + x.accompagnants; }, 0);
+    var arrives = ins.filter(function (x) { return x.arrivee_at; });
+    var persArr = arrives.reduce(function (s, x) { return s + 1 + x.accompagnants; }, 0);
+    var pct = c.places ? Math.min(100, Math.round(pers / c.places * 100)) : 0;
+    return '<article class="evp-carte' + (jourJ ? ' auj' : '') + (e.annule ? ' annule' : '') + '" id="evp-' + e.id + '">'
+      + '<div class="evp-tete"><div class="evp-heure">' + _evtHeure(c.debut).replace(':', 'h') + (c.fin ? '<small>– ' + _evtHeure(c.fin).replace(':', 'h') + '</small>' : '') + '</div>'
+      + '<div class="evp-titre"><h3>' + _evtEsc(e.titre) + (o.nbCr > 1 ? ' <span class="evp-cr">créneau ' + ((e.evenement_creneaux || []).slice().sort(function (a, b) { return a.debut < b.debut ? -1 : 1; }).findIndex(function (x) { return x.id === c.id; }) + 1) + ' / ' + o.nbCr + '</span>' : '') + '</h3>'
+      +   (e.lieu ? '<p>' + _evtEsc(e.lieu) + '</p>' : '') + (e.annule ? '<span class="evs-chip ko">Annulé</span>' : '') + '</div>'
+      + '<div class="evp-chiffres"><b>' + pers + (c.places != null ? '<small> / ' + c.places + '</small>' : '') + '</b><span>personne' + (pers > 1 ? 's' : '') + ' attendue' + (pers > 1 ? 's' : '') + '</span>'
+      +   (c.places != null ? '<span class="evp-jauge" role="img" aria-label="' + pers + ' places prises sur ' + c.places + '"><i style="width:' + pct + '%"></i></span>' : '')
+      +   (jourJ && _evtPointageOk && ins.length ? '<span class="evp-arr">' + persArr + ' / ' + pers + ' arrivé' + (persArr > 1 ? 's' : '') + '</span>' : '') + '</div></div>'
+      + (e.description ? '<p class="evp-desc">' + _evtEsc(e.description) + '</p>' : '')
+      // Inscrits repliés, sauf le jour même (ouverts d'office pour pointer)
+      + (ins.length || att.length
+        ? '<details class="evp-inscrits"' + (jourJ ? ' open' : '') + '><summary>Inscrits · ' + ins.length + (pers > ins.length ? ' (' + pers + ' personnes)' : '') + (att.length ? ' · ' + att.length + ' en attente' : '') + '</summary>'
+          + (ins.length ? '<ul class="evp-liste">' + ins.map(function (x) { return _evtLigne(x, jourJ); }).join('') + '</ul>' : '<p class="evs-note">Personne d’inscrit pour le moment.</p>')
+          + (att.length ? '<details class="evp-attente"><summary>Liste d’attente · ' + att.length + '</summary><ul class="evp-liste">' + att.map(function (x, i) { return _evtLigne(x, false, i + 1); }).join('') + '</ul></details>' : '')
+          + '</details>'
+        : '<p class="evs-note">Personne d’inscrit pour le moment.</p>')
+      + '</article>';
+  };
+  corps.innerHTML = '<div class="evs-barre"><div class="evs-filtre"><button type="button" data-p="0" aria-pressed="' + !_evtPasses + '">À venir</button><button type="button" data-p="1" aria-pressed="' + _evtPasses + '">Passés</button></div></div>'
+    + (!_evtPointageOk ? '<p class="evs-note">Le pointage des arrivées sera disponible une fois la migration « événements pointage » lancée dans Supabase.</p>' : '')
+    + (jours.length ? jours.map(function (g) {
+        return '<section class="evp-jour"><h3 class="evp-jour-t">' + (g.jour === auj ? '<span class="evp-auj">Aujourd\'hui</span>' : '') + _evtJourLong(g.jour) + '</h3>' + g.occ.map(carte).join('') + '</section>';
+      }).join('')
+      : '<div class="evs-vide"><b>' + (_evtPasses ? 'Aucun événement passé' : 'Aucun événement à venir') + '</b><span class="evs-note">Les responsables créent les événements ; ils apparaissent ici avec leurs inscrits.</span></div>');
+  corps.querySelectorAll('.evs-filtre button').forEach(function (b) { b.addEventListener('click', function () { _evtPasses = b.dataset.p === '1'; _evtRenderPlage(corps); }); });
+  _evtBrancherPointage(corps, function () { _evtRenderPlage(corps); });
+  if (_evtCible) { var cible = document.getElementById('evp-' + _evtCible); _evtCible = null; if (cible) cible.scrollIntoView({ block: 'start' }); }
+}
+
+// Boutons « Arrivé·e » / « Annuler » (vue de la plage et fiche du responsable)
+function _evtBrancherPointage(zone, apres) {
+  zone.querySelectorAll('[data-pointer]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      b.disabled = true;
+      var r = await supabaseClient.rpc('evt_pointer', { p_id: b.dataset.pointer, p_arrive: b.dataset.arrive === '1' });
+      if (r.error) { b.disabled = false; alert('Pointage impossible : ' + (typeof messageErreur === 'function' ? messageErreur(r.error) : r.error.message)); return; }
+      apres();
+    });
+  });
+}
+
+/* ───────── Bandeau « Aujourd'hui » sur la Plage ───────── */
+var _evtBandeauCache = { jour: null, t: 0, p: null };
+async function _evtDuJour() {
+  var auj = _evtAujourdhui();
+  if (_evtBandeauCache.jour === auj && Date.now() - _evtBandeauCache.t < 120000) return _evtBandeauCache.p;
+  _evtBandeauCache = { jour: auj, t: Date.now(), p: (async function () {
+    var debut = new Date(auj + 'T00:00:00'), fin = new Date(debut.getTime() + 86400000);
+    var r = await supabaseClient.from('evenement_creneaux').select('id, debut, fin, evenement_id, evenements(titre, publie, annule)')
+      .gte('debut', debut.toISOString()).lt('debut', fin.toISOString()).order('debut');
+    if (r.error) return [];
+    var crs = (r.data || []).filter(function (c) { return c.evenements && c.evenements.publie && !c.evenements.annule; });
+    if (!crs.length) return [];
+    var ins = await supabaseClient.from('evenement_inscriptions').select('creneau_id, accompagnants').eq('statut', 'inscrit').in('creneau_id', crs.map(function (c) { return c.id; }));
+    // Une ligne par événement (ses créneaux du jour regroupés : première heure → dernière heure)
+    var parEvt = [];
+    crs.forEach(function (c) {
+      var l = (ins.data || []).filter(function (x) { return x.creneau_id === c.id; });
+      var g = parEvt.find(function (x) { return x.id === c.evenement_id; });
+      if (!g) parEvt.push(g = { id: c.evenement_id, titre: c.evenements.titre, debut: c.debut, fin: c.fin, nb: 0, pers: 0 });
+      if ((c.fin || c.debut) > (g.fin || g.debut)) g.fin = c.fin || c.debut;
+      g.nb += l.length; g.pers += l.reduce(function (s, x) { return s + 1 + x.accompagnants; }, 0);
+    });
+    return parEvt;
+  })() };
+  return _evtBandeauCache.p;
+}
+async function evtBandeauPlage(panelEl, ouvrir) {
+  var liste = await _evtDuJour().catch(function () { return []; });
+  var actions = panelEl.querySelector('.vp-actions');
+  if (!actions || !liste.length || panelEl.querySelector('.vp-evt')) return;
+  actions.insertAdjacentHTML('afterend', '<div class="vp-evt">' + liste.map(function (x) {
+    return '<button type="button" class="vp-evt-l" data-evt="' + x.id + '"><span class="vp-evt-t">Aujourd\'hui</span>'
+      + '<span class="vp-evt-c"><b>' + _evtEsc(x.titre) + '</b> · ' + _evtHeure(x.debut).replace(':', 'h') + (x.fin ? ' – ' + _evtHeure(x.fin).replace(':', 'h') : '')
+      + ' · ' + x.nb + ' inscrit' + (x.nb > 1 ? 's' : '') + (x.pers > x.nb ? ' (' + x.pers + ' pers.)' : '') + '</span><span aria-hidden="true">›</span></button>';
+  }).join('') + '</div>');
+  panelEl.querySelectorAll('.vp-evt-l').forEach(function (b) { b.addEventListener('click', function () { _evtCible = b.dataset.evt; ouvrir(b.dataset.evt); }); });
+}

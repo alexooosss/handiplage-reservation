@@ -531,6 +531,8 @@ const App = (() => {
         () => { _selectionMode = null; refresh(); });
     }
 
+    // Après le volet : bandeau « Aujourd'hui : événement… » (js/evenements-staff.js), ajouté une fois le volet dessiné
+    setTimeout(() => { if (typeof evtBandeauPlage === 'function') evtBandeauPlage(panelEl, () => showView('evenements')).catch(console.error); }, 0);
     renderPanel(panelEl, slot, reservations, waitingList, {
       onAddReservation: () => _openAddReservation(),
       onOpenPlanning:   () => _ouvrirCreneauDansPlanning(_selectedSlotId),
