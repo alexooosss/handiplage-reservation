@@ -11,6 +11,7 @@
 //   action « absences_levee » (responsable) : l'usager est prévenu qu'il peut de nouveau réserver.
 //   « evenement_place » (automatique) : une place s'est libérée, l'usager en liste d'attente est inscrit.
 //   « evenement_piece_refusee » (automatique) : un document déposé pour un événement est refusé, l'usager doit en redéposer un.
+//   « planning_evenement » (droit « planning_modifier ») : événement de l'équipe publié, modifié ou annulé, e-mail aux personnes concernées.
 //   « trombi_photo_retiree » (automatique) : un responsable a retiré la photo du trombinoscope, la personne peut en déposer une autre.
 //   « evenements_pieces_rappels » (tâche de la nuit) : document manquant, rappel dans les 3 jours avant le créneau.
 //   Espace groupe : « groupe_demande », « groupe_statut », « groupe_compte_demande », « groupe_compte_refus », « groupe_fiche » (automatiques,
@@ -407,6 +408,37 @@ async function prevenirRenfort(admin: any, id: string) {
       await admin.from('planning_renfort_reponses').update({ email_at: new Date().toISOString() }).eq('id', p.id)
       envoyes++
     } catch (e) { echecs.push(`${prenom} (${(e as Error).message})`) }
+  }
+  return { success: true, envoyes, echecs }
+}
+
+// Événement de l'équipe (migration-planning-evenements.sql) : publié, modifié ou annulé.
+// Les destinataires (comptes des personnes concernées) sont calculés par le Planning, qui connaît l'équipe et le planning du jour.
+// deno-lint-ignore no-explicit-any
+async function prevenirEvenementPlanning(admin: any, id: string, uids: string[], quoi: string) {
+  const { data: e } = await admin.from('planning_evenements').select('*').eq('id', id).single()
+  if (!e || e.statut === 'brouillon') return { error: 'Événement introuvable ou non publié' }
+  if (quoi === 'annule' && e.statut !== 'annule') return { error: 'Événement non annulé' }
+  const lien = lienPlanning(e.espace)
+  const heure = (h: string) => h.replace(':', 'h')
+  const quand = `${jourFr(e.dk)}, ${e.fin ? `de ${heure(e.debut)} à ${heure(e.fin)}` : `à ${heure(e.debut)}`}`
+  const titre = quoi === 'annule' ? 'Événement annulé' : quoi === 'modifie' ? 'Événement modifié' : 'Nouvel événement'
+  const sujet = quoi === 'annule' ? `Handiplage : « ${e.titre} » est annulé` : quoi === 'modifie' ? `Handiplage : « ${e.titre} » a changé` : `Handiplage : ${e.titre} le ${jourFr(e.dk)}`
+  let envoyes = 0
+  const echecs: string[] = []
+  for (const uid of [...new Set(uids)].slice(0, 200)) {
+    const { data: u } = await admin.auth.admin.getUserById(uid)
+    const email = u?.user?.email, role = u?.user?.app_metadata?.role
+    if (!email || (role !== 'agent' && role !== 'staff')) continue
+    const prenom = String(u.user.user_metadata?.prenom ?? '').trim()
+    const paragraphes = [prenom ? `Bonjour ${prenom},` : 'Bonjour,',
+      quoi === 'annule' ? `L’événement « ${e.titre} » prévu le ${quand} est annulé.`
+        : quoi === 'modifie' ? `L’événement « ${e.titre} » a été modifié. Voici les informations à jour :` : `Un événement vous concerne : « ${e.titre} ».`,
+      ...(quoi === 'annule' ? [] : [`Quand : ${quand}`, ...(e.lieu ? [`Où : ${e.lieu}`] : []), ...(e.consignes ? [e.consignes] : [])])]
+    try {
+      await envoyer(admin, { email, name: prenom || email }, sujetDe(e.espace, sujet), [...paragraphes, lien].join('\n\n'), gabarit(titre, paragraphes, { texte: 'Mon espace', url: lien }))
+      envoyes++
+    } catch (x) { echecs.push(`${prenom || email} (${(x as Error).message})`) }
   }
   return { success: true, envoyes, echecs }
 }
@@ -902,7 +934,7 @@ Deno.serve(async (req) => {
   const refus = json({ error: 'Votre profil ne donne pas accès à cette action' }, 403)
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
 
-  let corps: { action?: string; ids?: string[]; saison?: number; id?: string; base?: string; personnes?: { prenom: string; nom: string; pkey: string }[]; comptes?: boolean; email?: string; prenom?: string; nom?: string; profil?: string; droits?: string[] }
+  let corps: { action?: string; quoi?: string; ids?: string[]; saison?: number; id?: string; base?: string; personnes?: { prenom: string; nom: string; pkey: string }[]; comptes?: boolean; email?: string; prenom?: string; nom?: string; profil?: string; droits?: string[] }
   try { corps = await req.json() } catch { return json({ error: 'Requête invalide' }, 400) }
 
   try {
@@ -916,6 +948,7 @@ Deno.serve(async (req) => {
     if (corps.action === 'bilan') return json(await bilan(admin))
     if (corps.action === 'renfort' && corps.id) return json(await prevenirRenfort(admin, corps.id))
     if (corps.action === 'absences_levee' && corps.id) return peut('levee_suspension') ? json(await prevenirLevee(admin, corps.id)) : refus
+    if (corps.action === 'planning_evenement' && corps.id) return peut('planning_modifier') ? json(await prevenirEvenementPlanning(admin, corps.id, corps.ids ?? [], corps.quoi ?? 'publie')) : refus
     if (corps.action === 'renfort_clos' && corps.id) return json(await cloreRenfort(admin, corps.id))
     if (corps.action === 'comptes_test') return json(await creerComptesTest(admin, corps.base ?? '', corps.personnes ?? []))
     if (corps.action === 'nettoyer_test') return json(await nettoyerTest(admin, !!corps.comptes))
