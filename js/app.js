@@ -641,7 +641,11 @@ const App = (() => {
     const isLate   = minutesSince > 45;
     const nextSlot = isLate ? slotSuivant(_selectedSlotId) : null;
     openWalkinEntryModal(async data => {
-      await addWalkinToList(_date, _selectedSlotId, data);
+      try {
+        await addWalkinToList(_date, _selectedSlotId, data);
+      } catch (e) {
+        alert(e.message || "Impossible d'enregistrer l'arrivée.");
+      }
       await refresh();
     }, { isLate, nextSlot });
   }

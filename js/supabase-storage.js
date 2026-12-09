@@ -168,7 +168,33 @@ async function clearSlot(date, slotId) {
   if (result.error) throw result.error;
 }
 
+// Une même personne ne peut pas être deux fois sur un créneau (réservation + arrivée sans réservation,
+// ou deux réservations) : on cherche une ligne active (en attente ou arrivée) au même nom ou à la même inscription.
+function _cleNom(nom, prenom) {
+  return ((nom || '') + ' ' + (prenom || '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+}
+async function _verifierDoublonCreneau(date, slotId, data) {
+  if (data.resaType === 'groupe') return;   // un groupe porte le nom de la structure
+  var r = await supabaseClient.from('reservations').select('nom, prenom, inscription_id, type, statut, spot_id')
+    .eq('date', date).eq('creneau_id', slotId).in('statut', ['attente', 'present']);
+  if (r.error) throw r.error;
+  var cle = _cleNom(data.nom, data.prenom);
+  var deja = (r.data || []).find(function(x) {
+    return (data.inscriptionId && x.inscription_id === data.inscriptionId) || (cle && _cleNom(x.nom, x.prenom) === cle);
+  });
+  if (!deja) return;
+  var qui = ((deja.prenom || '') + ' ' + (deja.nom || '').toUpperCase()).trim();
+  var etat = deja.statut === 'present'
+    ? (deja.type === 'walkin' ? 'est déjà arrivé·e sans réservation' : 'est déjà arrivé·e (avec sa réservation)')
+    : 'a déjà une réservation en attente d’arrivée';
+  var conseil = deja.statut === 'attente' && data.type === 'walkin'
+    ? ' Utilisez le bouton « Arrivée » sur sa réservation, dans « En attente d’arrivée ».'
+    : ' Une même personne ne peut pas être enregistrée deux fois sur un créneau.';
+  throw new Error(qui + ' ' + etat + ' sur ce créneau.' + conseil);
+}
+
 async function addReservation(date, slotId, data) {
+  await _verifierDoublonCreneau(date, slotId, data);
   if (data.inscriptionId) {
     // Limite journalière : 2 réservations par jour
     var dayRes = await supabaseClient.from('reservations')
@@ -311,6 +337,7 @@ async function markArrivalFromList(id) {
 }
 
 async function addWalkinToList(date, slotId, data) {
+  await _verifierDoublonCreneau(date, slotId, Object.assign({ type: 'walkin' }, data));
   var row = {
     date:          date,
     creneau_id:    slotId,
