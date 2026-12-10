@@ -153,7 +153,13 @@
       for (var k = 0; k < 63; k++) {
         var j = jourLocal(d); if (j > fin) break;
         if ((!cfg.saison_debut || j >= cfg.saison_debut) && (!cfg.saison_fin || j <= cfg.saison_fin)) {
-          T('creneaux').slice().sort(function (x, y) { return x.heure_debut < y.heure_debut ? -1 : 1; }).forEach(function (c) {
+          // Créneaux de la grille horaire du jour, comme grille_du_jour() en base (sinon tout le catalogue)
+          var progs = T('grilles_programmation').filter(function (p) { return j >= p.date_debut && j <= p.date_fin; })
+            .sort(function (x, y) { return (new D(x.date_fin) - new D(x.date_debut)) - (new D(y.date_fin) - new D(y.date_debut)); });
+          var gr = (progs[0] && T('grilles').find(function (x) { return x.id === progs[0].grille_id; })) || T('grilles').find(function (x) { return x.par_defaut; });
+          var ids = gr && gr.creneaux && gr.creneaux.length ? gr.creneaux.map(function (e) { return Number(e.creneau_id); }) : null;
+          T('creneaux').filter(function (c) { return !ids || ids.indexOf(Number(c.id)) !== -1; })
+            .sort(function (x, y) { return x.heure_debut < y.heure_debut ? -1 : 1; }).forEach(function (c) {
             var mes = T('demandes_groupe').filter(function (x) { return x.groupe_id === g && x.date === j && (x.statut === 'en_attente' || x.statut === 'validee'); });
             var raison = debutCreneau(j, c.id) - F.now() < r.delai_heures * 36e5 ? 'Trop tard : les demandes se font au moins ' + r.delai_heures + ' h à l’avance.' : null;
             if (!raison && mes.length >= r.max_par_jour) raison = 'Vous avez déjà ' + r.max_par_jour + ' créneau(x) demandé(s) ce jour-là.';

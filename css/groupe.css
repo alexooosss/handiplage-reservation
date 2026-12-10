@@ -1,7 +1,7 @@
 /* css/groupe.css — Espace groupe (complète css/usager.css) */
 /* Le cadre (largeur, marges, colonne de gauche) vient de usager.css (#usager-content, .usager-shell) */
 #usager-content.grp:focus { outline: none; }
-@media (min-width: 1200px) { #usager-content.grp > * { max-width: 860px; } }
+/* Pas de largeur propre aux groupes : mêmes limites que l'espace usager */
 
 .grp-hello-sous { color: var(--text-muted); font-weight: 600; margin: -6px 0 14px; }
 .grp-lien:focus-visible { outline: 3px solid #ee751d; outline-offset: 3px; }

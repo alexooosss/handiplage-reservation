@@ -71,13 +71,19 @@ var GroupeApp = (function () {
   function remplirBandeau() {
     var adr = document.getElementById('grp-sidebar-adresse');
     if (adr && reglages.adresse) adr.textContent = reglages.adresse;
-    var liste = Object.keys(creneaux).map(function (k) { return creneaux[k]; });
     var hor = document.getElementById('grp-sidebar-horaires');
-    if (hor && liste.length) {
+    var ecrire = function (liste) {
+      if (!hor || !liste.length) return;
       var deb = liste.map(function (c) { return c.heure_debut; }).sort()[0];
       var fin = liste.map(function (c) { return c.heure_fin; }).sort().pop();
       hor.textContent = heure(deb) + ' – ' + heure(fin) + ' · ' + liste.length + ' créneau' + (liste.length > 1 ? 'x' : '');
-    }
+    };
+    // Horaires du jour selon la grille horaire, comme l'espace usager (pas tout le catalogue des créneaux)
+    if (typeof slotsDuJour === 'function') {
+      (horairesCharges().charge ? Promise.resolve() : chargerHoraires()).then(function () {
+        ecrire(slotsDuJour().map(function (s) { return { heure_debut: s.start, heure_fin: s.end }; }));
+      }).catch(function () {});
+    } else ecrire(Object.keys(creneaux).map(function (k) { return creneaux[k]; }));
     var sai = document.getElementById('grp-sidebar-saison');
     if (sai && saison.saison_debut && saison.saison_fin) {
       sai.textContent = new Date(saison.saison_debut + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
