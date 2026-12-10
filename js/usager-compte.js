@@ -13,28 +13,36 @@ function renderCompte(container, inscription, showView) {
       + '</div>'
     : '<div class="usager-card">'
       +   '<div class="usager-card-title">Sécurité</div>'
-      +   '<button class="usager-btn usager-btn-ghost" id="btn-change-pwd">Changer mon mot de passe</button>'
+      +   '<div class="compte-ligne"><span class="compte-ico">' + _icoCompte('cadenas') + '</span><span class="compte-ligne-txt">Mot de passe</span>'
+      +     '<button type="button" class="usager-btn usager-btn-ghost compte-btn" id="btn-change-pwd" aria-expanded="false" aria-controls="pwd-form">Changer</button></div>'
       +   '<div id="pwd-form" style="display:none;margin-top:16px">'
       +     '<div style="margin-bottom:10px"><input type="password" id="new-pwd" placeholder="Nouveau mot de passe (8 car. min.)" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:8px;font-size:1rem"></div>'
       +     '<div style="margin-bottom:10px"><input type="password" id="new-pwd2" placeholder="Confirmer le mot de passe" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:8px;font-size:1rem"></div>'
       +     '<div id="pwd-msg" style="font-size:.875rem;margin-bottom:8px"></div>'
-      +     '<button class="usager-btn usager-btn-primary" id="btn-save-pwd">Enregistrer</button>'
+      +     '<button class="usager-btn usager-btn-primary compte-btn" id="btn-save-pwd">Enregistrer</button>'
       +   '</div>'
       + '</div>';
 
+  // Fiche : initiales et nom en tête, puis les informations en grille (libellé au-dessus de la valeur)
+  var initiales = ((inscription.prenom || '').charAt(0) + (inscription.nom || '').charAt(0)).toUpperCase();
+  var ville = inscription.ville ? (inscription.codePostal ? inscription.codePostal + ' ' : '') + inscription.ville : '';
   container.innerHTML = '<button class="usager-back" id="back-compte">← Accueil</button>'
-    + '<div class="usager-card">'
-    +   '<div class="usager-card-title">Mes informations</div>'
-    +   _infoRow('Nom',       inscription.nom)
-    +   _infoRow('Prénom',    inscription.prenom)
-    +   _infoRow('Email',     inscription.mail)
-    +   _infoRow('Téléphone', inscription.telephone)
-    +   _infoRow('Ville',     inscription.ville ? (inscription.codePostal ? inscription.codePostal + ' ' : '') + inscription.ville : '—')
+    + '<section class="usager-card compte-fiche" aria-labelledby="compte-nom">'
+    +   '<div class="compte-tete">'
+    +     '<span class="compte-avatar" aria-hidden="true">' + _escC(initiales || '?') + '</span>'
+    +     '<div><h2 class="compte-nom" id="compte-nom">' + _escC(inscription.prenom || '') + ' <span>' + _escC((inscription.nom || '').toUpperCase()) + '</span></h2>'
+    +     '<p class="compte-statut ' + (inscription.passActif ? 'ok' : 'off') + '">' + (inscription.passActif ? 'Pass activé' : 'Pass non activé') + '</p></div>'
+    +   '</div>'
+    +   '<dl class="compte-infos">'
+    +     _infoCompte('courriel', 'E-mail', inscription.mail)
+    +     _infoCompte('telephone', 'Téléphone', inscription.telephone)
+    +     _infoCompte('lieu', 'Ville', ville)
+    +   '</dl>'
     +   '<div class="usager-compte-modif">'
     +     '<p>Une information a changé ou est inexacte ? L’équipe la corrige pour vous.</p>'
-    +     '<button type="button" class="usager-btn usager-btn-ghost" id="btn-compte-modif">Demander une correction</button>'
+    +     '<button type="button" class="usager-btn usager-btn-ghost compte-btn" id="btn-compte-modif">Demander une correction</button>'
     +   '</div>'
-    + '</div>'
+    + '</section>'
     + securiteHtml;
 
   container.querySelector('#back-compte').addEventListener('click', function() { showView('accueil'); });
@@ -48,7 +56,9 @@ function renderCompte(container, inscription, showView) {
   var btnChangePwd = container.querySelector('#btn-change-pwd');
   var pwdForm      = container.querySelector('#pwd-form');
   btnChangePwd.addEventListener('click', function() {
-    pwdForm.style.display = pwdForm.style.display === 'none' ? 'block' : 'none';
+    var ouvrir = pwdForm.style.display === 'none';
+    pwdForm.style.display = ouvrir ? 'block' : 'none';
+    btnChangePwd.setAttribute('aria-expanded', String(ouvrir));
   });
 
   container.querySelector('#btn-save-pwd').addEventListener('click', async function() {
@@ -79,6 +89,17 @@ function renderCompte(container, inscription, showView) {
   });
 }
 
-function _infoRow(label, value) {
-  return '<div class="usager-info-row"><span class="usager-info-key">' + label + '</span><span class="usager-info-val">' + _escC(value || '—') + '</span></div>';
+var COMPTE_ICONES = {
+  courriel:  '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  telephone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  lieu:      '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  cadenas:   '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
+};
+function _icoCompte(nom) {
+  return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + COMPTE_ICONES[nom] + '</svg>';
+}
+// Une information de la fiche : icône, libellé au-dessus, valeur (« large » : toute la ligne)
+function _infoCompte(icone, libelle, valeur, large) {
+  return '<div class="compte-info' + (large ? ' large' : '') + '"><span class="compte-ico">' + _icoCompte(icone) + '</span>'
+    + '<div><dt>' + libelle + '</dt><dd>' + _escC(valeur || '—') + '</dd></div></div>';
 }

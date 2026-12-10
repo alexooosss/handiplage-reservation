@@ -1587,3 +1587,29 @@ main[tabindex="-1"]:focus { outline: none; }
 .docs-utiles-titre { margin: 0 0 10px; font-size: 1rem; color: #0f1b2e; }
 .docs-utiles-bloc { margin: 0 0 18px; }
 .docs-utiles-bloc[hidden] { display: none; }
+
+/* ── Mon compte : fiche en grille ───────────────────────────────── */
+.compte-tete { display: flex; align-items: center; gap: 14px; padding-bottom: 16px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.compte-avatar { width: 56px; height: 56px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #e8f1fb; color: #05559b; font-size: 1.25rem; font-weight: 800; }
+.compte-nom { margin: 0; font-size: 1.35rem; font-weight: 800; color: var(--text); line-height: 1.2; }
+.compte-nom span { letter-spacing: .01em; }
+.compte-statut { display: inline-block; margin: 6px 0 0; padding: 2px 10px; border-radius: 999px; font-size: .8125rem; font-weight: 700; }
+.compte-statut.ok { background: #e8f5e9; color: #1b5e20; }
+.compte-statut.off { background: #fff3e0; color: #8a4b00; }
+.compte-infos { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 24px; margin: 0; }
+.compte-info { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; min-width: 0; }
+.compte-info.large { grid-column: 1 / -1; }
+.compte-info > div { min-width: 0; }
+.compte-info dt { font-size: .8125rem; color: var(--text-muted); margin: 0 0 2px; }
+.compte-info dd { margin: 0; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.compte-ico { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(7,114,184,.08); color: #05559b; }
+.usager-compte-modif { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.usager-compte-modif p { margin: 0; flex: 1 1 260px; }
+/* Boutons à la taille de leur texte (plein largeur sur téléphone) */
+.usager-btn.compte-btn { width: auto; padding: 11px 20px; font-size: .9375rem; }
+.compte-ligne { display: flex; align-items: center; gap: 12px; }
+.compte-ligne-txt { flex: 1; font-weight: 600; color: var(--text); }
+@media (max-width: 480px) {
+  .usager-compte-modif .compte-btn { width: 100%; }
+}
+#pwd-form { max-width: 440px; }
