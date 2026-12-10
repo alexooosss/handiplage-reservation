@@ -1648,6 +1648,9 @@ main[tabindex="-1"]:focus { outline: none; }
 .billet-annul-zone { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-end; }
 .usager-btn.billet-btn-annuler { background: none; color: #8a4b00; text-decoration: underline; padding: 8px 4px; }
 .usager-btn.billet-btn-annuler:hover { color: #5c3200; }
+/* Gestion d'une réservation : l'annulation est la seule action, donc un vrai bouton ambre */
+.usager-btn.billet-btn-annuler.billet-btn-annuler-plein { background: #fff3e0; border: 2px solid #f0b46a; text-decoration: none; padding: 11px 20px; font-weight: 700; }
+.usager-btn.billet-btn-annuler.billet-btn-annuler-plein:hover { background: #ffe6c2; border-color: #e09a40; color: #5c3200; }
 .billet-annul { flex-basis: 100%; background: #fff3e0; border: 1px solid #f0b46a; border-radius: 12px; padding: 12px 14px; }
 .billet-annul[hidden] { display: none; }
 .billet-annul p { margin: 0 0 10px; color: #8a4b00; font-weight: 600; }

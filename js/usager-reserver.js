@@ -446,7 +446,7 @@ function _renderResaManage(container, inscription, showView, params) {
   var aVenir = params.resaStatut === 'attente';
   container.innerHTML = '<button class="usager-back" id="back-reserver">← Retour</button>'
     + _billetHtml(params.dateISO, params.label, etats[params.resaStatut] || { ton: 'gris', texte: 'Annulation non disponible' },
-        aVenir ? BILLET_RAPPEL : '', aVenir ? BILLET_ANNULER : '');
+        aVenir ? BILLET_RAPPEL : '', aVenir ? BILLET_ANNULER.replace('billet-btn-annuler"', 'billet-btn-annuler billet-btn-annuler-plein"').replace('>Annuler cette réservation</button>', '><span aria-hidden="true">✕</span> Annuler cette réservation</button>') : '');
   container.querySelector('#back-reserver').addEventListener('click', function () { renderReserver(container, inscription, showView); });
   _brancherAnnulation(container, inscription, showView, params, params.resaId);
 }
