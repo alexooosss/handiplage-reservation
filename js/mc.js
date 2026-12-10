@@ -137,6 +137,8 @@ async function renderMc(container, date) {
     + (st.fermee ? '' : '<button type="button" id="mc-fermer" class="mc-btn-fermer">Déclarer la plage fermée</button>')
     + '<button type="button" id="mc-nav-pdf" class="nb-sec" aria-haspopup="dialog">Exporter en PDF</button>'
     + '<button type="button" id="mc-nav-entretien" class="nb-sec">Fiches d\'entretien</button>'
+    // Fiches papier en cas de panne du site (js/fiches-papier.js) : responsables seulement
+    + (window.HP_RESPONSABLE && typeof fpOuvrir === 'function' ? '<button type="button" id="mc-nav-papier" class="nb-sec" aria-haspopup="dialog">Fiches papier</button>' : '')
     + '<button type="button" id="mc-nav-list" class="nb-sec" aria-haspopup="dialog" aria-expanded="false">Historique <span aria-hidden="true">▾</span></button>'
     + '</div>';
 
@@ -537,6 +539,9 @@ async function renderMc(container, date) {
   if (nextBtn) nextBtn.addEventListener('click', () => { _mcEditOuv = false; if (container._onMcNext) container._onMcNext(); });
   const todayBtn = document.getElementById('mc-nav-today');
   if (todayBtn) todayBtn.addEventListener('click', () => { _mcEditOuv = false; if (container._onMcToday) container._onMcToday(); });
+
+  const papierBtn = document.getElementById('mc-nav-papier');
+  if (papierBtn) papierBtn.addEventListener('click', () => fpOuvrir(date));
 
   const entretienBtn = document.getElementById('mc-nav-entretien');
   if (entretienBtn) {
