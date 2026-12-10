@@ -4900,9 +4900,14 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 .evs-page { max-width: 1280px; margin: 0 auto; display: grid; gap: 14px; }
 .evs-tete { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .evs-tete h2 { margin: 0; font-size: 22px; }
-.evs-seg, .evs-filtre { display: inline-flex; background: #eef2f6; border-radius: 10px; padding: 3px; }
-.evs-seg button, .evs-filtre button { border: 0; background: none; padding: 8px 14px; border-radius: 8px; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
-.evs-seg button[aria-selected="true"], .evs-filtre button[aria-pressed="true"] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.evs-filtre { display: inline-flex; background: #eef2f6; border-radius: 10px; padding: 3px; }
+.evs-filtre button { border: 0; background: none; padding: 8px 14px; border-radius: 8px; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+.evs-filtre button[aria-pressed="true"] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+/* Parties d'un onglet (Événements, Plans et horaires) : même sélecteur que Stats (.st-subtabs) */
+.evs-seg, .pl-onglets { display: inline-flex; gap: 2px; background: #e3e9f0; border-radius: 999px; padding: 4px; }
+.evs-seg button, .pl-onglets button { font: inherit; font-size: 14px; font-weight: 700; color: #2f3b52; background: transparent; border: none; border-radius: 999px; padding: 8px 18px; cursor: pointer; }
+.evs-seg button[aria-selected="true"], .pl-onglets button.on { background: #fff; color: #05559b; box-shadow: 0 1px 3px rgba(15,27,46,.15); }
+.evs-seg button:focus-visible, .pl-onglets button:focus-visible { outline: 2px solid #05559b; outline-offset: 2px; }
 .evs-barre { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .evs-mise { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 16px; align-items: start; }
 @media (max-width: 900px) { .evs-mise { grid-template-columns: 1fr; } }
@@ -4991,10 +4996,7 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 #lien-choix[hidden] { display: none !important; }
 
 /* ── Plans et horaires : onglets et grilles horaires ── */
-.pl-onglets { display: inline-flex; gap: 4px; background: #eef2f7; border-radius: 12px; padding: 4px; margin: 8px 0 14px; }
-.pl-onglets button { border: 0; background: transparent; font: inherit; font-weight: 700; font-size: 14px; color: #44506a; padding: 8px 16px; border-radius: 9px; cursor: pointer; }
-.pl-onglets button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(15,27,46,.12); }
-.pl-onglets button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pl-onglets { margin: 8px 0 14px; }   /* aspect : voir .evs-seg, .pl-onglets */
 .hor-now-res { font-weight: 600; color: #44506a; }
 .hor-card .pl-bd h2 { display: flex; align-items: center; }
 .hor-cr { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 4px; }
