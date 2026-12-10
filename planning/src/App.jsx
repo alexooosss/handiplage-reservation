@@ -60,6 +60,21 @@ const EspaceBtn = () => (
   </a>
 );
 
+// Demandes › Avant le planning : les demandes préalables de l'équipe (page Conditions en mode « souhaits »)
+const SouhaitsPage = (props) => <Conditions {...props} vue="souhaits" />;
+// Onglets d'une entrée du menu regroupée (Demandes, Équipe, Planning)
+function SousOnglets({ onglets, page, aller }) {
+  return (
+    <nav className="sous-onglets" aria-label="Sections de la page">
+      {onglets.map(([id, label, n]) => (
+        <button key={id} type="button" aria-current={page === id ? "page" : undefined} onClick={() => aller(id)}>
+          {label}{n ? <span className="nav-count">{n}</span> : null}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 export default function App() {
   /* ---------- Connexion : session Supabase partagée avec le site Réservation ---------- */
   // undefined = vérification en cours ; ensuite { id, uid, email, name, mode, pkey }
@@ -352,7 +367,7 @@ export default function App() {
   // Raccourci depuis l'écran de choix du site Réservation : ?page=demandes ouvre directement la page
   const [page, setPage] = useState(() => {
     const demandee = new URLSearchParams(window.location.search).get("page");
-    const pages = ["aujourdhui", "recrutement", "equipe", "trombinoscope", "conditions", "planning", "renforts", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique", "reglages"];
+    const pages = ["aujourdhui", "recrutement", "equipe", "trombinoscope", "conditions", "souhaits", "planning", "renforts", "couverture", "heures", "demandes", "evenements", "export", "badges", "historique", "reglages"];
     if (demandee) window.history.replaceState(null, "", window.location.pathname);
     // Les responsables arrivent sur « Aujourd'hui » : ce qu'il reste à faire, puis la journée (comme l'accueil des Réservations)
     return pages.includes(demandee) ? demandee : "aujourdhui";
@@ -813,10 +828,21 @@ export default function App() {
   // Renforts : absences signalées à traiter + personnes disponibles à choisir
   const aTraiterRenforts = signalements.filter((s) => s.statut === "nouveau").length
     + renforts.filter((r) => r.statut === "ouvert" && r.reponses.some((x) => x.statut === "dispo")).length;
+  // Pages regroupées sous une entrée du menu, avec des onglets (la page affichée garde son identifiant : ?page=renforts,
+  // setPage("badges")… mènent directement au bon onglet)
+  const GROUPES = {
+    demandes: [["souhaits", "Avant le planning", souhaitsAttente], ["demandes", "Échanges et congés", pending.length], ["renforts", "Absences et renforts", aTraiterRenforts]],
+    equipe: [["equipe", "Équipe du mois", 0], ["trombinoscope", "Trombinoscope", 0], ["badges", "Badges", badgeTodo]],
+    planning: [["planning", "Grille", 0], ["couverture", "Couverture", 0], ["export", "Imprimer", 0]],
+  };
+  const groupeDe = (id) => Object.keys(GROUPES).find((g) => GROUPES[g].some(([x]) => x === id)) || id;
+  // Entrée du menu : le premier onglet qui attend quelque chose (demandes), sinon le premier
+  const entree = (id) => (id === "demandes" ? (GROUPES.demandes.find(([, , n]) => n) || GROUPES.demandes[0])[0] : id);
+  const nbDemandes = souhaitsAttente + pending.length + aTraiterRenforts;
   const NAV_TOUT = [
-    ["Préparer", [["recrutement", "Recrutement", UserPlus], ["equipe", "Équipe", Users, team.length], ["trombinoscope", "Trombinoscope", Contact], ["conditions", "Conditions", ListChecks, souhaitsAttente ? { count: souhaitsAttente } : null], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
-    ["Contrôler", [["aujourdhui", "Aujourd’hui", Sun], ["renforts", "Renforts", LifeBuoy, aTraiterRenforts ? { count: aTraiterRenforts } : null], ["couverture", "Couverture", Activity], ["heures", "Heures", Clock]]],
-    ["Communiquer", [["demandes", "Demandes", Inbox, pending.length ? { count: pending.length } : null], ["evenements", "Événements", CalendarDays], ["export", "Export", FileDown], ["badges", "Badges", IdCard, badgeTodo ? `${badgeTodo} à faire` : null]]],
+    ["Préparer", [["recrutement", "Recrutement", UserPlus], ["equipe", "Équipe", Users, team.length], ["conditions", "Conditions", ListChecks], ["planning", "Planning", LayoutGrid, lowCount ? { warn: `${lowCount} alerte${lowCount > 1 ? "s" : ""}` } : null]]],
+    ["Contrôler", [["aujourdhui", "Aujourd’hui", Sun], ["heures", "Heures", Clock]]],
+    ["Communiquer", [["demandes", "Demandes", Inbox, nbDemandes ? { count: nbDemandes } : null], ["evenements", "Événements", CalendarDays]]],
     ["Gérer", [["historique", "Historique", Archive], ["reglages", "Réglages", Settings]]],
   ];
   // Navigation selon les droits du profil
@@ -911,9 +937,9 @@ export default function App() {
     ouvrirRenfort: (c) => { setRenfortAOuvrir(c); setPage("renforts"); setSel(null); }, renfortAOuvrir, setRenfortAOuvrir,
     signalements, renforts, confirmerSignalement, refuserSignalement, lancerRenfort, ajouterRemplacants, choisirRenfort, annulerRenfort, nouvelleCaseRenfort, placerDirect,
     droits: mesDroits,
-    covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
+    changerMois: setMonth, covDay, setCovDay, exportJSON, importJSON, say, today: todayKey(), openMonth: (m) => { setMonth(m); setPage("planning"); },
   };
-  const Page = { equipe: Equipe, trombinoscope: Trombinoscope, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions, renforts: Renforts, aujourdhui: Aujourdhui }[page];
+  const Page = { souhaits: SouhaitsPage, equipe: Equipe, trombinoscope: Trombinoscope, planning: Planning, couverture: Couverture, heures: Heures, demandes: Demandes, evenements: Evenements, export: Export, badges: Badges, historique: Historique, recrutement: Recrutement, reglages: Reglages, conditions: Conditions, renforts: Renforts, aujourdhui: Aujourdhui }[page];
   const moi = mode === "agent" ? findPerson(team, session.uid, session.pkey) || findPerson(Object.values(db.monthTeams).flat(), session.uid, session.pkey) : null;
   const nomAffiche = moi ? `${moi.first} ${(moi.last || "").toUpperCase()}`.trim() : session.name;
   const me = { id: session.id, name: nomAffiche, first: nomAffiche.split(" ")[0], last: nomAffiche.split(" ").slice(1).join(" ") };
@@ -990,7 +1016,7 @@ export default function App() {
               <div className="nav-group" key={g}>
                 <p>{g}</p>
                 {items.map(([id, label, Icon, extra]) => (
-                  <button key={id} className="nav-item" aria-current={page === id ? "page" : undefined} onClick={() => { setPage(id); setSel(null); }}>
+                  <button key={id} className="nav-item" aria-current={groupeDe(page) === id ? "page" : undefined} onClick={() => { setPage(entree(id)); setSel(null); }}>
                     <Icon size={18} strokeWidth={1.9} />{label}
                     {extra != null && (typeof extra === "object" ? (extra.count ? <span className="nav-count">{extra.count}</span> : <span className="nav-hint warn">{extra.warn}</span>) : <span className="nav-hint">{extra}</span>)}
                   </button>
@@ -1016,7 +1042,7 @@ export default function App() {
           </div>
         )}
         <main className="page">
-          {isAdmin ? <Page {...ctx} />
+          {isAdmin ? <>{GROUPES[groupeDe(page)] && <SousOnglets onglets={GROUPES[groupeDe(page)]} page={page} aller={(id) => { setPage(id); setSel(null); }} />}<Page {...ctx} /></>
             : mode === "lecture" ? <Lecture {...{ team, plan, dates, mk, mName, season, dayNotes: dayNotesAff, happenings: happenings.filter((e) => e.statut !== "brouillon"), today: todayKey(), monthStatus: status(mk) }} />
             : <Agent me={findPerson(team, session.uid, session.pkey)} prenom={moi?.first || (session.name && !session.name.includes("@") ? session.name.split(" ")[0] : "")} myUid={session.uid} myPkey={session.pkey} {...{ team, plan, dates, mName, evenements: evtEquipe, requests, submit, archives: db.archives, monthTeams: db.monthTeams, today: todayKey(), months, mk, setMonth, monthStatus: (m) => TEAM_LABEL[status(m)], souhaits, submitSouhait, retirerSouhait, deadlines: db.deadlines || {}, notifs, marquerVus, signalements, signalerAbsence, retirerSignalement, renforts, repondreRenfort, regles: R, say }} />}
         </main>
@@ -1026,10 +1052,10 @@ export default function App() {
         // Téléphone : les 4 écrans du quotidien à portée du pouce (Aujourd’hui d’abord), le reste dans « Plus »
         const all = NAV.flatMap(([, items]) => items), byId = Object.fromEntries(all.map((x) => [x[0], x]));
         // Onglets du téléphone : ceux du profil (ex. recrutement seul), complétés jusqu'à 4 par d'autres pages permises
-        const MAIN_DEFAUT = ["aujourdhui", "planning", "renforts", "demandes"];
+        const MAIN_DEFAUT = ["aujourdhui", "planning", "demandes", "equipe"];
         const MAIN = [...MAIN_DEFAUT.filter((id) => byId[id]), ...all.map((x) => x[0]).filter((id) => !MAIN_DEFAUT.includes(id))].slice(0, 4);
-        const go = (id) => { setPage(id); setSel(null); setMoreOpen(false); window.scrollTo(0, 0); };
-        const inMore = !MAIN.includes(page);
+        const go = (id) => { setPage(entree(id)); setSel(null); setMoreOpen(false); window.scrollTo(0, 0); };
+        const inMore = !MAIN.includes(groupeDe(page));
         return (
           <>
             <nav className="tabbar" aria-label="Navigation principale">
@@ -1037,14 +1063,14 @@ export default function App() {
                 const [, label, Icon, extra] = byId[id];
                 const dot = extra && typeof extra === "object" ? (extra.count || (extra.warn ? "!" : null)) : null;
                 return (
-                  <button key={id} aria-current={page === id && !moreOpen ? "page" : undefined} onClick={() => go(id)}>
+                  <button key={id} aria-current={groupeDe(page) === id && !moreOpen ? "page" : undefined} onClick={() => go(id)}>
                     <Icon size={21} strokeWidth={1.9} />{label}
                     {dot != null && <i className={`tab-dot${extra.warn ? " warn" : ""}`}>{dot}</i>}
                   </button>
                 );
               })}
               <button aria-current={inMore || moreOpen ? "page" : undefined} aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
-                <Menu size={21} strokeWidth={1.9} />{inMore && !moreOpen ? ({ trombinoscope: "Trombi" }[page] || byId[page]?.[1] || "Plus") : "Plus"}
+                <Menu size={21} strokeWidth={1.9} />{inMore && !moreOpen ? (byId[groupeDe(page)]?.[1] || "Plus") : "Plus"}
               </button>
             </nav>
             {moreOpen && (
@@ -1053,7 +1079,7 @@ export default function App() {
                   <div className="more-grip" aria-hidden="true" />
                   <div className="more-grid">
                     {all.filter(([id]) => !MAIN.includes(id)).map(([id, label, Icon, extra]) => (
-                      <button key={id} className="more-tile" aria-current={page === id ? "page" : undefined} onClick={() => go(id)}>
+                      <button key={id} className="more-tile" aria-current={groupeDe(page) === id ? "page" : undefined} onClick={() => go(id)}>
                         <Icon size={22} strokeWidth={1.8} /><b>{label}</b>
                         {extra != null && typeof extra !== "object" && <span>{extra}</span>}
                       </button>

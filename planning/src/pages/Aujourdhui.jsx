@@ -47,7 +47,7 @@ export default function Aujourdhui({ monthTeams, plans, archives, season, today,
     signales.length > 0 && lien("sig", UserX, `${pl(signales.length, "absence signalée", "absences signalées")} à confirmer`, () => setPage("renforts")),
     ...ouverts.map((r) => { const dispo = r.reponses.filter((x) => x.statut === "dispo").length; return lien(r.id, LifeBuoy, `Renfort ${dayLabel(parseDate(r.dk))}, ${r.demi === "M" ? "matin" : "après-midi"} : ${pl(dispo, "disponible", "disponibles")}`, () => setPage("renforts")); }),
     pending.length > 0 && lien("dem", Inbox, `${pl(pending.length, "demande d’agent", "demandes d’agents")} en attente`, () => setPage("demandes")),
-    souhaitsAtt > 0 && lien("sou", ListChecks, `${pl(souhaitsAtt, "souhait", "souhaits")} de disponibilité à valider`, () => setPage("conditions")),
+    souhaitsAtt > 0 && lien("sou", ListChecks, `${pl(souhaitsAtt, "souhait", "souhaits")} de disponibilité à valider`, () => setPage("souhaits")),
     ...aPublier.map((m) => lien("pub" + m, Send, `Planning ${deM(monthName(m))} en brouillon : à publier`, () => openMonth && openMonth(m))),
     ...aCloturer.map((m) => lien("clo" + m, Lock, `Planning ${deM(monthName(m))} terminé : à clôturer`, () => openMonth && openMonth(m))),
   ].filter(Boolean);

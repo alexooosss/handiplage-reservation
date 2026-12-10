@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Plus, Check, X, Pencil, Trash2, AlertTriangle, CheckCircle2, CalendarClock, Inbox, StickyNote } from "lucide-react";
-import { CONDITIONS, conditionsDuMois, resumeCondition, verifierConditions, conditionDepuisSouhait, findPerson, pkey, deM, frDate, uid, todayKey, since } from "../data.js";
+import { CONDITIONS, conditionsDuMois, resumeCondition, verifierConditions, conditionDepuisSouhait, findPerson, pkey, deM, frDate, uid, todayKey, since, monthName } from "../data.js";
 import { PageHead, Panel, Field } from "../ui.jsx";
 
 const JOURS = [[1, "lun"], [2, "mar"], [3, "mer"], [4, "jeu"], [5, "ven"], [6, "sam"], [0, "dim"]];
@@ -8,9 +8,9 @@ const nomDe = (a) => `${a.first} ${(a.last || "").toUpperCase()}`.trim();
 const ref = (a) => (a ? { uid: a.uid || null, key: pkey(a), name: nomDe(a) } : null);
 const vide = (type = "absence") => ({ type, force: CONDITIONS[type]?.toujoursSouhaitee ? "souhaitee" : "obligatoire", who: null, portee: "mois", du: "", au: "", half: "M", jours: [], mode: "absent", min: "", max: "", tag: "", n: "", autre: null, note: "" });
 
-/* Conditions de génération d'un mois : demandes préalables de l'équipe, conditions saisies par les responsables,
-   et état de chacune sur le planning actuel (respectée ou non). */
-export default function Conditions({ team, mk, mName, dates, plan, season, conditions, setConditions, deadlines, setDeadlines, souhaits, decideSouhait, state, generate, say, condAOuvrir, setCondAOuvrir }) {
+/* Conditions de génération d'un mois : conditions saisies par les responsables et état de chacune sur le planning actuel.
+   vue="souhaits" : demandes préalables de l'équipe seulement (onglet Demandes › Avant le planning), même formulaire. */
+export default function Conditions({ changerMois, team, mk, mName, dates, plan, season, conditions, setConditions, deadlines, setDeadlines, souhaits, decideSouhait, state, generate, say, condAOuvrir, setCondAOuvrir, vue = "regles" }) {
   const [form, setForm] = useState(null);         // condition en cours de saisie (null = fermé)
   const [souhaitEnCours, setSouhaitEnCours] = useState(null); // demande préalable acceptée en la modifiant
   const [reponses, setReponses] = useState({});
@@ -19,6 +19,7 @@ export default function Conditions({ team, mk, mName, dates, plan, season, condi
   const enEcart = (c) => ecarts.filter((v) => v.id === c.id);
   const demandes = souhaits.filter((s) => s.mois === mk);
   const attente = demandes.filter((s) => s.statut === "pending");
+  const autresMois = Object.entries(souhaits.filter((s) => s.statut === "pending" && s.mois !== mk).reduce((a, s) => ({ ...a, [s.mois]: (a[s.mois] || 0) + 1 }), {})).sort();
   const tags = [...new Set(team.flatMap((a) => a.tags || []))];
   const dl = deadlines[mk] || "";
   const ouvert = dl && todayKey() <= dl;
@@ -72,18 +73,16 @@ export default function Conditions({ team, mk, mName, dates, plan, season, condi
 
   return (
     <>
-      <PageHead title={`Conditions ${deM(mName)}`} sub="Ce que la génération doit respecter : absences, disponibilités, binômes, règles d’équipe… Les conditions obligatoires sont toujours tenues quand c’est possible ; les souhaitées, quand l’effectif le permet. Ce qui ne peut pas être tenu est signalé.">
-        <button className="btn btn-primary btn-sm" onClick={() => ouvrir(null)}><Plus size={15} />Ajouter une condition</button>
-        {(state === "vide" || state === "brouillon") && <button className="btn btn-ghost btn-sm" onClick={generate}>{plan ? "Régénérer" : "Générer"} {mName.toLowerCase()}</button>}
-      </PageHead>
+      {vue === "souhaits" ? <>
+      <PageHead title={`Demandes avant le planning ${deM(mName)}`} sub="Indisponibilités et souhaits envoyés par les handiplagistes avant la génération. Une demande acceptée devient une condition de génération." />
 
-      <div className="cond-grid">
-        <div className="stack">
+      <div className="stack cond-souhaits">
           <Panel title={<><CalendarClock size={16} style={{ verticalAlign: -3 }} /> Demandes préalables de l’équipe</>}>
             <Field label={`Date limite des demandes pour ${mName.toLowerCase()}`} hint={dl ? (ouvert ? `Ouvertes jusqu’au ${frDate(dl)} inclus : les handiplagistes peuvent envoyer leurs indisponibilités et souhaits depuis leur espace.` : `Fermées depuis le ${frDate(dl)}. Après cette date, les handiplagistes passent par une demande de congé classique.`) : "Aucune date fixée : les demandes ne sont pas encore ouvertes."}>
               <input className="input" type="date" value={dl} onChange={(e) => setDeadlines((d) => ({ ...(d || {}), [mk]: e.target.value }))} style={{ maxWidth: 200 }} />
             </Field>
             {demandes.length === 0 && <p className="muted small">Aucune demande pour ce mois.</p>}
+            {autresMois.length > 0 && <p className="small cond-autres-mois">En attente sur un autre mois :{autresMois.map(([m, n]) => <button key={m} type="button" className="btn btn-ghost btn-sm" onClick={() => changerMois?.(m)}>{monthName(m)} ({n})</button>)}</p>}
             <div className="cond-list">
               {attente.map((s) => {
                 const p = findPerson(team, s.de_uid, s.de_pkey);
@@ -114,8 +113,14 @@ export default function Conditions({ team, mk, mName, dates, plan, season, condi
               )}
             </div>
           </Panel>
-        </div>
+      </div>
+      </> : <>
+      <PageHead title={`Conditions ${deM(mName)}`} sub="Ce que la génération doit respecter : absences, disponibilités, binômes, règles d’équipe… Les conditions obligatoires sont toujours tenues quand c’est possible ; les souhaitées, quand l’effectif le permet. Ce qui ne peut pas être tenu est signalé.">
+        <button className="btn btn-primary btn-sm" onClick={() => ouvrir(null)}><Plus size={15} />Ajouter une condition</button>
+        {(state === "vide" || state === "brouillon") && <button className="btn btn-ghost btn-sm" onClick={generate}>{plan ? "Régénérer" : "Générer"} {mName.toLowerCase()}</button>}
+      </PageHead>
 
+      <div className="stack">
         <Panel title={`${duMois.length} condition${duMois.length > 1 ? "s" : ""} pour ${mName.toLowerCase()}`} right={plan ? <span className={`chip ${ecarts.some((v) => v.force === "obligatoire") ? "danger" : ecarts.length ? "warn" : "ok"}`}>{ecarts.length ? `${ecarts.length} non respectée(s) sur le planning actuel` : "toutes respectées"}</span> : <span className="muted small">pas encore de planning</span>} flush>
           {duMois.length === 0 && <div className="panel-body"><p className="muted">Aucune condition. Ajoutez-en, ou acceptez les demandes préalables de l’équipe : la génération en tiendra compte.</p></div>}
           <div className="cond-list">
@@ -145,6 +150,7 @@ export default function Conditions({ team, mk, mName, dates, plan, season, condi
           </div>
         </Panel>
       </div>
+      </>}
 
       {form && <Formulaire {...{ form, setForm, team, tags, enregistrer, souhaitEnCours, mName }} fermer={() => { setForm(null); setSouhaitEnCours(null); }} />}
     </>
