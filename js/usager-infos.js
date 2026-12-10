@@ -29,7 +29,8 @@ function renderInfos(container, inscription, showView) {
   var page = function (tuiles, regles, detail) {
     return '<section class="usager-card" aria-labelledby="infos-bref-titre">'
       +   '<h2 class="usager-card-title" id="infos-bref-titre">En bref</h2>'
-      +   '<p class="usager-infos-horaire">' + icone('horloge') + '<span>Tous les jours · <strong>8&nbsp;h&nbsp;30 – 18&nbsp;h&nbsp;15</strong></span></p>'
+      // Horaires d'ouverture : calculés d'après les grilles horaires (onglet Plans et horaires), voir _remplirHorairesInfos
+      +   '<div class="usager-infos-horaire" id="infos-horaires">' + icone('horloge') + '<span class="infos-horaires-txt">Horaires…</span></div>'
       +   '<ul class="infos-tuiles">' + tuiles.join('') + '</ul>'
       + '</section>'
       + '<section class="usager-card" aria-labelledby="infos-regles-titre">'
@@ -100,6 +101,8 @@ function renderInfos(container, inscription, showView) {
     +   '<p class="usager-video-meta">Vidéo sous-titrée · 2 min · Ville d\'Antibes Juan-les-Pins</p>'
     + '</section>';
 
+  _remplirHorairesInfos();
+
   // Règlement de fonctionnement (PDF déposé par les responsables) et liens utiles (Meduseo…)
   if (typeof DocumentsPublics !== 'undefined') {
     Promise.all([DocumentsPublics.infoReglement(), DocumentsPublics.liensUtiles(), DocumentsPublics.documentsUtiles ? DocumentsPublics.documentsUtiles() : []]).then(function(r) {
@@ -134,4 +137,93 @@ function renderInfos(container, inscription, showView) {
   document.getElementById('infos-back').addEventListener('click', function() {
     showView('accueil');
   });
+}
+
+// ── Horaires d'ouverture (page Infos) ─────────────────────────────
+// Calculés d'après les grilles horaires saisies dans l'onglet « Plans et horaires » :
+// la saison est découpée en périodes aux horaires identiques (ex. été, septembre).
+
+// « 8 h 30 », « 18 h » (espaces insécables : l'heure ne se coupe pas en fin de ligne)
+function _hInfos(t) {
+  var p = String(t).slice(0, 5).split(':');
+  return Number(p[0]) + '&nbsp;h' + (p[1] && p[1] !== '00' ? '&nbsp;' + p[1] : '');
+}
+function _minInfos(t) { var p = String(t).split(':').map(Number); return p[0] * 60 + (p[1] || 0); }
+
+// Créneaux d'une journée → plages d'ouverture : des créneaux séparés de 30 min au plus
+// (le temps de changer de créneau) forment une seule plage ; au-delà, c'est une pause.
+function plagesOuverture(slots) {
+  var tri = (slots || []).slice().sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
+  var plages = [];
+  tri.forEach(function (s) {
+    var der = plages[plages.length - 1];
+    if (der && _minInfos(s.start) - _minInfos(der.fin) <= 30) { if (s.end > der.fin) der.fin = s.end; }
+    else plages.push({ debut: s.start, fin: s.end });
+  });
+  return plages;
+}
+// « 8 h 30 – 18 h 15 » ou « 9 h – 12 h et 14 h – 17 h »
+function texteOuverture(plages) {
+  var t = plages.map(function (p) { return _hInfos(p.debut) + ' – ' + _hInfos(p.fin); });
+  return t.length > 1 ? t.slice(0, -1).join(', ') + ' et ' + t[t.length - 1] : (t[0] || '');
+}
+
+function _isoPlus(iso, n) {
+  var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+// Périodes consécutives aux mêmes horaires entre deux dates : [{ debut, fin, horaires }]
+// slotsPourDate(iso) → créneaux du jour (par défaut slotsDuJour de js/slots.js)
+function periodesHoraires(debutISO, finISO, slotsPourDate) {
+  slotsPourDate = slotsPourDate || slotsDuJour;
+  var periodes = [];
+  for (var iso = debutISO, n = 0; iso <= finISO && n < 400; iso = _isoPlus(iso, 1), n++) {
+    var h = texteOuverture(plagesOuverture(slotsPourDate(iso)));
+    var der = periodes[periodes.length - 1];
+    if (der && der.horaires === h) der.fin = iso;
+    else periodes.push({ debut: iso, fin: iso, horaires: h });
+  }
+  return periodes.filter(function (p) { return p.horaires; });
+}
+
+// « Du 14 juin au 31 août », « Du 1er au 12 septembre », « Le 14 juillet »
+function libellePeriode(p) {
+  var mois = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  var jour = function (iso) { var j = Number(iso.slice(8, 10)); return j === 1 ? '1er' : String(j); };
+  var m1 = mois[Number(p.debut.slice(5, 7)) - 1], m2 = mois[Number(p.fin.slice(5, 7)) - 1];
+  if (p.debut === p.fin) return 'Le ' + jour(p.debut) + '&nbsp;' + m1;
+  return 'Du ' + jour(p.debut) + (m1 === m2 ? '' : '&nbsp;' + m1) + ' au ' + jour(p.fin) + '&nbsp;' + m2;
+}
+
+async function _remplirHorairesInfos() {
+  var el = document.getElementById('infos-horaires');
+  if (!el) return;
+  var txt = el.querySelector('.infos-horaires-txt');
+  var d = new Date(), aujourdhui = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  var debut = aujourdhui, fin = _isoPlus(aujourdhui, 90);
+  try {
+    if (typeof horairesCharges === 'function' && !horairesCharges().charge) await chargerHoraires();
+    var cfg = await supabaseClient.from('app_config').select('saison_debut, saison_fin').single();
+    var s = cfg && !cfg.error && cfg.data;
+    if (s && s.saison_debut && s.saison_fin) {
+      // En saison : à partir d'aujourd'hui ; avant ou après : toute la saison
+      debut = aujourdhui >= s.saison_debut && aujourdhui <= s.saison_fin ? aujourdhui : s.saison_debut;
+      fin = s.saison_fin;
+    }
+  } catch (e) { /* hors ligne : grilles « Été » par défaut */ }
+  if (!document.body.contains(el)) return;   // on a quitté la page entre-temps
+  var periodes = typeof slotsDuJour === 'function' ? periodesHoraires(debut, fin) : [];
+  if (!periodes.length) { txt.innerHTML = 'Tous les jours · <strong>8&nbsp;h&nbsp;30 – 18&nbsp;h&nbsp;15</strong>'; return; }
+  if (periodes.length === 1) { txt.innerHTML = 'Tous les jours · <strong>' + periodes[0].horaires + '</strong>'; return; }
+  el.classList.add('usager-infos-horaire-periodes');
+  txt.innerHTML = '<span class="sr-only">Horaires d\'ouverture, tous les jours :</span><ul class="infos-periodes">'
+    + periodes.map(function (p) {
+        var actuelle = aujourdhui >= p.debut && aujourdhui <= p.fin;
+        return '<li' + (actuelle ? ' class="infos-periode-actuelle"' : '') + '><span class="infos-periode-dates">'
+          // Période en cours : elle part d'aujourd'hui, seule la date de fin compte
+          + (actuelle && p.debut === aujourdhui && p.fin !== p.debut ? 'Jusqu\'au ' + libellePeriode({ debut: p.fin, fin: p.fin }).slice(3) : libellePeriode(p))
+          + (actuelle ? ' <span class="infos-periode-badge">en ce moment</span>' : '') + '</span>'
+          + '<strong>' + p.horaires + '</strong></li>';
+      }).join('') + '</ul>';
 }

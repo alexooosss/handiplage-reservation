@@ -588,6 +588,17 @@ body > header + * { flex: 1 0 auto; width: 100%; }
 h2.usager-card-title { margin-top: 0; }
 .usager-infos-horaire { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: rgba(7,114,184,.06); font-size: 1rem; color: var(--text); }
 .usager-infos-horaire svg { color: var(--blue); flex-shrink: 0; }
+/* Plusieurs périodes (ex. été puis septembre) : une ligne par période, la période en cours marquée */
+.usager-infos-horaire-periodes { align-items: flex-start; }
+.usager-infos-horaire-periodes svg { margin-top: 2px; }
+.usager-infos-horaire-periodes .infos-horaires-txt { flex: 1; }
+.infos-periodes { list-style: none; margin: 0; padding: 0; }
+.infos-periodes li { display: flex; flex-direction: column; padding: 4px 0; color: var(--text-muted); }
+.infos-periodes li + li { border-top: 1px solid rgba(7,114,184,.15); padding-top: 6px; margin-top: 2px; }
+.infos-periodes strong { color: var(--text); }
+.infos-periode-dates { font-size: .875rem; }
+.infos-periode-actuelle .infos-periode-dates { color: var(--text); }
+.infos-periode-badge { display: inline-block; margin-left: 4px; padding: 0 8px; border-radius: 999px; background: var(--blue); color: #fff; font-size: .75rem; font-weight: 700; vertical-align: 1px; }
 .infos-tuiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .infos-tuile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 12px 6px; border-radius: 12px; background: #f4f7fb; border: 1px solid #e3e7ef; }
 .infos-tuile-val { font-size: 1.6rem; font-weight: 800; line-height: 1.1; color: var(--blue); white-space: nowrap; }
