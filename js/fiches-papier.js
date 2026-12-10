@@ -2,7 +2,7 @@
 // (onglet Main courante, responsables). Même contenu que « Handiplage - Fiches papier de la journee » :
 //   • main courante recto (équipe, ouverture, fermeture, fréquentation et matériel par créneau, relève) ;
 //   • main courante verso (journal du jour) ;
-//   • une feuille par créneau (réservations, sans réservation, groupes), en paysage.
+//   • une feuille par créneau (réservations, sans réservation, groupes), en paysage (contenu tourné sur une page portrait).
 // Les créneaux viennent de la grille horaire de chaque date (slotsDuJour, js/slots.js).
 // On choisit une journée ou une période, les fiches à imprimer, et si les feuilles de créneau
 // sont pré-remplies avec les réservations connues.
@@ -149,7 +149,7 @@ function _fpCreneau(iso, s, rang, total, connues) {
   var gr = '';
   for (var i = 0; i < nbG / 2; i++) gr += '<tr>' + groupe(connues.groupes[i * 2]) + groupe(connues.groupes[i * 2 + 1]) + '</tr>';
   var entete = '<th class="nom">Groupe</th><th class="acc">Pers.</th><th class="acc">Acc.</th><th class="acc">Empl.</th><th>Remarques</th>';
-  return '<section class="page paysage">'
+  return '<section class="page paysage"><div class="rot">'
     + _fpEnTete(_fpEsc(_fpHeures(s)) + ' <small>Créneau ' + rang + ' sur ' + total + '</small>', iso, '<span class="hp">Handiplagiste : <span class="tiret"></span></span>')
     + '<div class="cols">'
     +   '<div><h2>Réservations <span>' + (Number(s.usagers) || 25) + ' places</span></h2>' + table(connues.resa, places) + '</div>'
@@ -158,13 +158,16 @@ function _fpCreneau(iso, s, rang, total, connues) {
     + '<h2>Groupes <span>' + empl + ' emplacements par créneau</span></h2>'
     + '<table class="grille groupes"><thead><tr>' + entete + entete + '</tr></thead><tbody>' + gr + '</tbody></table>'
     + '<footer><span>Remarques : pas venu·e, arrivé·e à …h…, parti·e à …h…, annulé·e</span><span>Contient des données personnelles : à détruire une fois ressaisi.</span></footer>'
-    + '</section>';
+    + '</div></section>';
 }
 
 var FP_STYLE = ''
-  + '@page{size:A4 portrait;margin:10mm}@page paysage{size:A4 landscape;margin:8mm 10mm}'
+  + '@page{size:A4 portrait;margin:10mm}'
+  // Feuilles de créneau « en paysage » : la page reste en portrait (une seule orientation pour toute
+  // l'impression, quel que soit le navigateur) et le contenu est tourné d'un quart de tour.
+  + '.paysage{position:relative;height:277mm;overflow:hidden}.paysage .rot{position:absolute;top:0;left:0;width:277mm;height:190mm;transform-origin:top left;transform:translateY(277mm) rotate(-90deg)}'
   + '*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Arial,sans-serif;font-size:9pt;color:#1f2a3d;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-  + '.page{break-after:page}.page:last-child{break-after:auto}.paysage{page:paysage}'
+  + '.page{break-after:page}.page:last-child{break-after:auto}'
   + 'header{display:flex;align-items:center;gap:12px;border-bottom:2px solid #05559b;padding-bottom:5px;margin-bottom:8px}'
   + 'header img{height:24px}header .t{flex:1}header h1{margin:0;font-size:14pt;color:#05559b}header h1 small{font-size:9.5pt;color:#5b6576;font-weight:600;margin-left:6px}'
   + 'header .d{text-align:right;display:flex;flex-direction:column;gap:2px;font-size:9.5pt}header .date{font-weight:700}header .date::first-letter{text-transform:uppercase}'
