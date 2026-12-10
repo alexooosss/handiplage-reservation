@@ -4996,7 +4996,9 @@ dialog.fw-dialog { width: min(480px, 94vw); background: #f4f7fb; border-radius: 
 #lien-choix[hidden] { display: none !important; }
 
 /* ── Plans et horaires : onglets et grilles horaires ── */
-.pl-onglets { margin: 8px 0 14px; }   /* aspect : voir .evs-seg, .pl-onglets */
+/* Titre + choix de la partie sur une ligne (aspect du choix : voir .evs-seg, .pl-onglets) */
+.pl-tete { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.pl-tete .pl-h1 { margin: 0; }
 .hor-now-res { font-weight: 600; color: #44506a; }
 .hor-card .pl-bd h2 { display: flex; align-items: center; }
 .hor-cr { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 4px; }

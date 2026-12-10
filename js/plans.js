@@ -60,11 +60,12 @@ function _prochainChangement(plans, progs, auj) {
 // Onglet « Plans et horaires » : deux parties, Plans de la plage et Horaires
 var _plansOnglet = 'plans';
 function _ongletsPlansHtml(actif) {
-  return '<h1 class="pl-h1">Plans et horaires <span class="pl-lock">Responsable</span></h1>'
+  // Titre et choix de la partie sur une ligne, comme Événements et Stats
+  return '<div class="pl-tete"><h1 class="pl-h1">Plans et horaires <span class="pl-lock">Responsable</span></h1>'
     + '<div class="pl-onglets" role="tablist" aria-label="Plans et horaires">'
     + '<button type="button" role="tab" data-onglet="plans" aria-selected="' + (actif === 'plans') + '"' + (actif === 'plans' ? ' class="on"' : '') + '>Plans de la plage</button>'
     + '<button type="button" role="tab" data-onglet="horaires" aria-selected="' + (actif === 'horaires') + '"' + (actif === 'horaires' ? ' class="on"' : '') + '>Horaires</button>'
-    + '</div>';
+    + '</div></div>';
 }
 function _brancherOngletsPlans(container) {
   container.querySelectorAll('[data-onglet]').forEach(function(b) {
