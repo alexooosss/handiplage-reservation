@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Espace de test (démo) – Handiplage Antibes</title>
+  <script>try { sessionStorage.setItem('hp_demo', '1'); } catch (e) {}</script>
+  <script src="demo.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1a2340; background: #eef1f6; display: flex; justify-content: center; padding: 32px 16px; }
+    main { width: min(760px, 100%); }
+    .logo { width: 240px; max-width: 70%; display: block; margin: 0 0 20px; }
+    .alerte { padding: 12px 16px; border-radius: 12px; background: #fff3e0; border: 2px solid #f0b46a; color: #8a4b00; font-weight: 600; margin: 0 0 20px; }
+    h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+    .intro { margin: 0 0 24px; color: #3b4560; }
+    .roles { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .roles button { width: 100%; height: 100%; text-align: left; padding: 16px; border-radius: 14px; border: 1px solid #d5dbe7; background: #fff; color: inherit; font: inherit; cursor: pointer; box-shadow: 0 2px 8px rgba(26, 35, 64, .06); }
+    .roles button:hover { border-color: #1a2340; }
+    .roles button:focus-visible, .actions button:focus-visible, a:focus-visible { outline: 3px solid #1a2340; outline-offset: 2px; }
+    .roles strong { display: block; font-size: 18px; margin-bottom: 4px; }
+    .roles span { color: #3b4560; font-size: 14px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .actions button { min-height: 40px; padding: 8px 14px; border-radius: 10px; border: 1px solid #f0b46a; background: #fff; color: #1a2340; font: inherit; font-weight: 600; cursor: pointer; }
+    .note { font-size: 14px; color: #3b4560; margin-top: 24px; }
+    #etat { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="../logo-handiplage-reservation.svg" alt="Handiplage Réservation — Antibes" class="logo">
+    <p class="alerte">Espace de test : toutes les personnes et réservations sont fictives. Rien n’est enregistré sur le vrai site et aucun e-mail n’est envoyé.</p>
+    <h1>Choisir un rôle</h1>
+    <p class="intro">La démo se passe le mardi 13 juillet 2027, en pleine saison. Vous pourrez changer de rôle à tout moment avec le bandeau « Mode démo » en bas de l’écran.</p>
+    <ul class="roles">
+      <li><button type="button" data-role="usager"><strong>Usager·e</strong><span>Réserver un créneau, voir ses réservations, s’inscrire à un événement.</span></button></li>
+      <li><button type="button" data-role="groupe"><strong>Groupe</strong><span>Une structure (IME) qui demande des créneaux pour son groupe.</span></button></li>
+      <li><button type="button" data-role="equipe"><strong>Équipe de la plage</strong><span>Le compte commun : plan de la plage, arrivées, main courante.</span></button></li>
+      <li><button type="button" data-role="handiplagiste"><strong>Handiplagiste</strong><span>Son planning, ses demandes d’échange et de congé.</span></button></li>
+      <li><button type="button" data-role="responsable"><strong>Responsable</strong><span>Tous les droits : inscriptions, groupes, événements, mailing, Planning.</span></button></li>
+    </ul>
+    <div class="actions">
+      <button type="button" id="zero">Remettre la démo à zéro</button>
+      <span id="etat" role="status"></span>
+    </div>
+    <p class="note">Les modifications faites dans la démo restent dans ce navigateur jusqu’à la remise à zéro. Pour revenir au vrai site, utilisez « Quitter » dans le bandeau, ou fermez cet onglet.</p>
+  </main>
+  <script>
+    document.querySelectorAll('[data-role]').forEach(function (b) {
+      b.addEventListener('click', function () { window.HandiplageDemo.changerRole(b.dataset.role); });
+    });
+    document.getElementById('zero').addEventListener('click', function () {
+      if (!confirm('Remettre la démo à zéro ? Toutes les modifications faites dans la démo seront effacées.')) return;
+      window.HandiplageDemo.remettreAZero();
+      document.getElementById('etat').textContent = 'Démo remise à zéro.';
+    });
+  </script>
+</body>
+</html>

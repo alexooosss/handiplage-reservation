@@ -30,6 +30,11 @@ async function renderStaffProfil(container) {
     +     '<button class="profil-btn profil-btn-primary" id="btn-save-pwd">Enregistrer</button>'
     +   '</div>'
     + '</div>'
+    + (window.HandiplageDemo ? '' : '<div class="profil-card">'
+    +   '<div class="profil-card-title">Espace de test</div>'
+    +   '<p class="profil-demo-txt">Essayer le site ou former quelqu’un avec des données fictives : rien n’est enregistré et aucun e-mail n’est envoyé. S’ouvre dans un nouvel onglet.</p>'
+    +   '<a class="profil-btn profil-btn-ghost" href="demo/" target="_blank" rel="noopener">Ouvrir l’espace de test<span class="sr-only"> (nouvel onglet)</span></a>'
+    + '</div>')
     + '</div>';
 
   container.querySelector('#btn-toggle-pwd').addEventListener('click', function() {

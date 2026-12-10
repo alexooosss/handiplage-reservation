@@ -716,3 +716,7 @@ body.rec-page { background: #f6f8fb; }
 .docs-utiles-titre { margin: 0 0 10px; font-size: 1rem; color: #0f1b2e; }
 .docs-utiles-bloc { margin: 0 0 18px; }
 .docs-utiles-bloc[hidden] { display: none; }
+
+/* Écran de choix : lien vers l'espace de test (mode démo) */
+.choix-demo { max-width: 1000px; margin: 24px auto 0; padding: 12px 16px; border-radius: 12px; background: #fff3e0; border: 1px solid #f0b46a; color: #8a4b00; font-size: 14px; line-height: 1.5; }
+.choix-demo a { color: #1a2340; font-weight: 700; }

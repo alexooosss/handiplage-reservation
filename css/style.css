@@ -5255,3 +5255,7 @@ header#app-header .header-logout-btn svg { display: block; flex-shrink: 0; }
 /* Inscrits : « Imprimer la liste » à côté du titre (loin du bouton orange « Inscrire quelqu'un », à droite du créneau) */
 .evs-insc-tete { justify-content: flex-start; margin-bottom: 8px; }
 .evs-insc-tete h3 { margin-right: 4px; }
+
+/* Espace de test (mode démo) : lien dans « Mon profil » */
+.profil-demo-txt { margin: 0 0 12px; font-size: 14px; line-height: 1.5; }
+a.profil-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
