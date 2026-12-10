@@ -350,8 +350,6 @@ async function renderPlanningTel(container, onCellClick, anim) {
 }
 
 // ── Inscrits : profil d'une personne ───────────────────────────────────────
-var TEL_ACCOMP = { aucun: 'Aucune', transfert: 'Transfert', entree_sortie: 'Entrée et sortie de l\'eau', baignade: 'Baignade (30 min max)' };
-var TEL_AIDES  = { tiralo: 'Tiralo', hippocampe: 'Hippocampe', audioplage: 'Audioplage' };
 
 function _telAge(dn) {
   if (!dn || !dn.annee) return null;
@@ -405,15 +403,9 @@ async function telProfil(container, id) {
   var dn = insc.dateNaissance;
   var age = _telAge(dn);
   var naissance = dn && dn.annee ? String(dn.jour).padStart(2, '0') + '/' + String(dn.mois).padStart(2, '0') + '/' + dn.annee : '';
-  var accomp = (Array.isArray(insc.accompagnement) ? insc.accompagnement : (insc.accompagnement ? [insc.accompagnement] : []))
-    .map(function(a) { return TEL_ACCOMP[a] || a; });
-  var aides = (Array.isArray(insc.aidesTechniques) ? insc.aidesTechniques : [])
-    .filter(function(a) { return a && a !== 'aucun'; }).map(function(a) { return TEL_AIDES[a] || a; });
   var kv = [];
   if (naissance) kv.push(['Naissance', _telEsc(naissance) + (age != null ? ' <em>' + age + ' ans</em>' : '')]);
   if (insc.ville) kv.push(['Ville', _telEsc(insc.ville)]);
-  kv.push(['Aide', _telEsc(accomp.length ? accomp.join(', ') : 'Non précisée')]);
-  kv.push(['Matériel', _telEsc(aides.length ? aides.join(', ') : 'Aucun')]);
   // Gilet : statut, et changement d'avis à l'arrivée (signature au doigt pour un refus)
   if (typeof GiletSignature !== 'undefined') kv.push(['Gilet', GiletSignature.statutHtml(insc) + '<div class="gilet-chg">' + GiletSignature.boutonHtml(insc) + '</div>']);
   else if (insc.gilet) kv.push(['Gilet', insc.gilet === 'non' ? '<strong class="rouge">Refusé</strong>' : 'Accepté']);

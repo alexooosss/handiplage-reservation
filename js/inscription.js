@@ -613,7 +613,6 @@ function _showForm(container, insc) {
   const isNew = !insc;
   const v     = insc || {};
   const dob   = v.dateNaissance || {};
-  const aides = v.aidesTechniques || [];
   const mainEl = document.getElementById('insc-main');
   if (!mainEl) return;
   // Une fiche est ouverte : proposer le retour à la vue d'ensemble
@@ -632,11 +631,8 @@ function _showForm(container, insc) {
   // Pour les <option> : l'attribut est « selected » (« checked » est ignoré et la liste
   // affichait toujours sa 1re option, « En attente », même pour un dossier validé/refusé)
   const sel  = function(val, opt) { return val === opt ? ' selected' : ''; };
-  const chkA = function(opt) { return aides.includes(opt) ? ' checked' : ''; };
   const chkB = function(b) { return b ? ' checked' : ''; };
-  const noneAide   = aides.length === 0 || aides.includes('aucun');
   const contactPref = Array.isArray(v.contactPreference) ? v.contactPreference : (v.contactPreference ? [v.contactPreference] : []);
-  const accompPref  = Array.isArray(v.accompagnement)    ? v.accompagnement    : (v.accompagnement    ? [v.accompagnement]    : ['aucun']);
 
   mainEl.innerHTML = '<div class="insc-form-wrap">'
     + '<div class="insc-form-header">'
@@ -697,24 +693,6 @@ function _showForm(container, insc) {
     +   '</div>'
     + '</div>'
 
-    // BESOINS
-    + '<div class="insc-section">'
-    +   '<div class="insc-section-title">Besoins d\'accompagnement par notre équipe d\'handiplagistes <span class="req">*</span></div>'
-    +   '<div class="insc-check-group">'
-    +     '<label class="insc-check"><input type="checkbox" name="accomp" value="aucun" id="accomp-aucun"' + (accompPref.includes('aucun') ? ' checked' : '') + '> Aucun besoin</label>'
-    +     '<label class="insc-check"><input type="checkbox" name="accomp" value="transfert"' + (accompPref.includes('transfert') ? ' checked' : '') + '> Aide au transfert</label>'
-    +     '<label class="insc-check"><input type="checkbox" name="accomp" value="entree_sortie"' + (accompPref.includes('entree_sortie') ? ' checked' : '') + '> Aide à l\'entrée et à la sortie de l\'eau</label>'
-    +     '<label class="insc-check"><input type="checkbox" name="accomp" value="baignade"' + (accompPref.includes('baignade') ? ' checked' : '') + '> Aide à la baignade, maximum 30 minutes</label>'
-    +   '</div>'
-    +   '<div class="insc-section-title" style="margin-top:18px">Besoins d\'aides techniques <span class="req">*</span></div>'
-    +   '<div class="insc-check-group">'
-    +     '<label class="insc-check"><input type="checkbox" name="at" value="aucun" id="at-aucun"' + (noneAide ? ' checked' : '') + '> Aucun besoin</label>'
-    +     '<label class="insc-check"><input type="checkbox" name="at" value="tiralo" id="at-tiralo"' + chkA('tiralo') + '> Tiralo <span class="insc-hint">(fauteuil amphibie équipé de flotteurs)</span></label>'
-    +     '<label class="insc-check"><input type="checkbox" name="at" value="hippocampe" id="at-hippocampe"' + chkA('hippocampe') + '> Hippocampe <span class="insc-hint">(fauteuil tout terrain pour aller au bord de l\'eau)</span></label>'
-    +     '<label class="insc-check"><input type="checkbox" name="at" value="audioplage" id="at-audioplage"' + chkA('audioplage') + '> Audioplage <span class="insc-hint">(balisage sonore en mer pour personnes déficientes visuelles)</span></label>'
-    +   '</div>'
-    + '</div>'
-
     // ENGAGEMENTS
     + '<div class="insc-section">'
     +   '<div class="insc-section-title">Engagements</div>'
@@ -735,7 +713,7 @@ function _showForm(container, insc) {
     +   '</div>'
     +   '<div class="insc-engage-block">'
     +     '<div class="insc-engage-label">Données de santé <span class="req">*</span></div>'
-    +     '<label class="insc-check"><input type="checkbox" id="f-sante"' + chkB(v.sante) + '> Je consens expressément au traitement des données de santé (besoins d\'accompagnement et aides techniques — Art. 9 RGPD)</label>'
+    +     '<label class="insc-check"><input type="checkbox" id="f-sante"' + chkB(v.sante) + '> Je consens expressément au traitement de mon justificatif de handicap (donnée de santé — Art. 9 RGPD), uniquement pour vérifier mon inscription</label>'
     +   '</div>'
     +   '<div class="insc-engage-block">'
     +     '<div class="insc-engage-label">Communications du CCAS <span class="req">*</span></div>'
@@ -791,31 +769,6 @@ function _showForm(container, insc) {
   if (typeof DocumentsPublics !== 'undefined') DocumentsPublics.lierCaseReglement('f-reglement');
   // Gilet : changement d'avis enregistré tout de suite, puis la fiche est rouverte à jour
   if (!isNew && typeof GiletSignature !== 'undefined') GiletSignature.brancher(mainEl, v, function(maj) { _showForm(container, maj); });
-
-  // Exclusivité "aucun besoin" aides techniques
-  const atAucun = document.getElementById('at-aucun');
-  const atOthers = ['at-tiralo','at-hippocampe','at-audioplage'];
-  if (atAucun) {
-    atAucun.addEventListener('change', function() {
-      if (atAucun.checked) atOthers.forEach(function(id) { const el=document.getElementById(id); if(el) el.checked=false; });
-    });
-    atOthers.forEach(function(id) {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener('change', function() { if(el.checked) atAucun.checked=false; });
-    });
-  }
-
-  // Exclusivité "aucun besoin" accompagnement
-  const accompAucun = document.getElementById('accomp-aucun');
-  if (accompAucun) {
-    const accompOthers = document.querySelectorAll('input[name="accomp"]:not([value="aucun"])');
-    accompAucun.addEventListener('change', function() {
-      if (accompAucun.checked) accompOthers.forEach(function(el) { el.checked = false; });
-    });
-    accompOthers.forEach(function(el) {
-      el.addEventListener('change', function() { if (el.checked) accompAucun.checked = false; });
-    });
-  }
 
   // Statut
   if (!isNew) {
@@ -1136,7 +1089,6 @@ function _handleSubmit(container, existingId, existingData) {
   const pays    = gv('f-pays');
   const urgNom  = gv('f-urg-nom');
   const urgTel  = typeof TelPays !== 'undefined' ? TelPays.valeur('f-urg-tel') : gv('f-urg-tel');
-  const accomp  = ga('accomp');
   const gilet   = gr('gilet');
   const ccas    = gr('ccas');
   const rgpd    = g('f-rgpd') && g('f-rgpd').checked;
@@ -1158,10 +1110,9 @@ function _handleSubmit(container, existingId, existingData) {
   if (!pays)              errors.push('Pays requis');
   if (!urgNom)            errors.push('Nom du contact d\'urgence requis');
   if (!urgTel)            errors.push('Téléphone du contact d\'urgence requis');
-  if (accomp.length === 0)  errors.push('Besoin d\'accompagnement requis');
   if (!gilet)             errors.push('Réponse sur le gilet de sauvetage requise');
   if (!rgpd)              errors.push('Veuillez attester avoir pris connaissance du traitement des données');
-  if (!sante)             errors.push('Consentement aux données de santé requis (Art. 9 RGPD)');
+  if (!sante)             errors.push('Consentement au traitement du justificatif de handicap requis (Art. 9 RGPD)');
   if (!ccas)              errors.push('Réponse communications CCAS requise');
   if (!regl)              errors.push('Veuillez accepter le règlement de fonctionnement');
   if (!sig)               errors.push('Signature requise');
@@ -1173,7 +1124,6 @@ function _handleSubmit(container, existingId, existingData) {
   }
   errEl.innerHTML = '';
 
-  const atChecked = Array.from(document.querySelectorAll('input[name="at"]:checked')).map(function(el) { return el.value; });
 
   const inscData = {
     statut:            existingData ? existingData.statut : 'en_attente',
@@ -1186,8 +1136,6 @@ function _handleSubmit(container, existingId, existingData) {
     codePostal: cp, ville, pays,
     urgenceNom:        urgNom,
     urgenceTel:        urgTel,
-    accompagnement:    accomp,
-    aidesTechniques:   atChecked,
     gilet,
     rgpd,
     sante,

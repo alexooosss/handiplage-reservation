@@ -14,8 +14,6 @@ const valid = {
   contact: ['mail'],
   adresse: '12 rue de la Plage', cp: '06600', ville: 'Antibes', pays: 'France',
   urgNom: 'Pierre Dupont', urgTel: '06 11 22 33 44',
-  accomp: ['aucun'],
-  at: ['aucun'],
   gilet: 'oui',
   rgpd: true, sante: true, ccas: 'accepte', reglement: true,
   signature: 'Marie DUPONT',
@@ -42,26 +40,22 @@ console.log('✓ Mails différents → erreur détectée');
 assert.deepStrictEqual(champs({ ...valid, dobM: '' }), ['dob']);
 console.log('✓ Date incomplète → erreur détectée');
 
-// Test 5 : accompagnement vide
-assert.deepStrictEqual(champs({ ...valid, accomp: [] }), ['accomp']);
-console.log('✓ Accompagnement vide → erreur détectée');
-
-// Test 5b : aides techniques vides (obligatoire : « Aucun besoin » suffit)
-assert.deepStrictEqual(champs({ ...valid, at: [] }), ['at']);
-assert.strictEqual(champs({ ...valid, at: ['aucun'] }).length, 0);
-console.log('✓ Aides techniques vides → erreur ; « Aucun besoin » accepté');
+// Test 5 : les besoins d'accompagnement et d'aides techniques ne sont plus demandés
+const sansBesoins = { ...valid }; delete sansBesoins.accomp; delete sansBesoins.at;
+assert.strictEqual(champs(sansBesoins).length, 0);
+console.log('✓ Besoins d’accompagnement et aides techniques : plus demandés');
 
 // Test 6 : RGPD non coché
 assert.deepStrictEqual(champs({ ...valid, rgpd: false }), ['rgpd']);
 console.log('✓ RGPD non coché → erreur détectée');
 
-// Test 7 : données de santé non acceptées
+// Test 7 : consentement au traitement du justificatif (donnée de santé) non accepté
 assert.deepStrictEqual(champs({ ...valid, sante: false }), ['sante']);
 console.log('✓ Données de santé non acceptées → erreur détectée');
 
 // Test 8 : chaque message est une phrase qui dit quoi faire (majuscule au début, point à la fin)
 const tout = validerChampsInscription({});
-assert.ok(tout.length >= 19, 'Formulaire vide : toutes les erreurs attendues');
+assert.ok(tout.length >= 17, 'Formulaire vide : toutes les erreurs attendues (sans les besoins, retirés)');
 tout.forEach(e => assert.ok(/^[A-ZÉÈÀ«]/.test(e.msg) && /[.]$/.test(e.msg), 'Message mal formé : ' + e.msg));
 console.log('✓ Messages d\'erreur rédigés en phrases complètes');
 

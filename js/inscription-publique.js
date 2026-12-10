@@ -32,11 +32,9 @@ function validerChampsInscription(data) {
   if (!data.urgNom)             err('urgNom', 'Indiquez le nom et le prénom de la personne à contacter en cas d\'urgence.');
   if (!data.urgTel)             err('urgTel', 'Indiquez le téléphone de la personne à contacter en cas d\'urgence.');
   else if (!_telPlausible(data.urgTel)) err('urgTel', 'Le téléphone du contact d\'urgence semble incomplet : vérifiez-le, ainsi que le pays choisi.');
-  if (!data.accomp || data.accomp.length === 0) err('accomp', 'Cochez au moins une case pour l\'accompagnement, ou « Aucun besoin ».');
-  if (!data.at || data.at.length === 0) err('at', 'Cochez au moins une case pour les aides techniques, ou « Aucun besoin ».');
   if (!data.gilet)              err('gilet', 'Choisissez une réponse pour le gilet de sauvetage.');
   if (!data.rgpd)               err('rgpd', 'Cochez la case pour confirmer que vous avez lu l\'information sur vos données personnelles (RGPD).');
-  if (!data.sante)              err('sante', 'Cochez la case pour accepter l\'utilisation de vos données de santé.');
+  if (!data.sante)              err('sante', 'Cochez la case pour accepter l\'utilisation de votre justificatif de handicap.');
   if (!data.ccas)               err('ccas', 'Choisissez si vous acceptez ou non de recevoir des informations du CCAS.');
   if (!data.reglement)          err('reglement', 'Cochez la case pour accepter le règlement de fonctionnement.');
   if (!data.signature)          err('signature', 'Écrivez votre prénom et votre nom pour signer.');
@@ -52,7 +50,7 @@ function validatePublicForm(data) {
 var _CHAMPS_INSCRIPTION = {
   nom: 'f-nom', prenom: 'f-prenom', dob: 'grp-dob', telephone: 'f-tel', mail: 'f-mail', mail2: 'f-mail2',
   contact: 'grp-contact', cp: 'f-cp', ville: 'f-ville', pays: 'f-pays',
-  urgNom: 'f-urg-nom', urgTel: 'f-urg-tel', accomp: 'grp-accomp', at: 'grp-at', gilet: 'grp-gilet',
+  urgNom: 'f-urg-nom', urgTel: 'f-urg-tel', gilet: 'grp-gilet',
   rgpd: 'f-rgpd', sante: 'f-sante', ccas: 'grp-ccas', reglement: 'f-reglement',
   signature: 'f-signature', doc1: 'f-doc1',
 };
@@ -150,8 +148,6 @@ function _collectFormData() {
     pays:       gv('f-pays'),
     urgNom:     gv('f-urg-nom'),
     urgTel:     _tel('f-urg-tel'),
-    accomp:     ga('accomp'),
-    at:         ga('at'),
     gilet:      gr('gilet'),
     rgpd:       !!(g('f-rgpd') && g('f-rgpd').checked),
     sante:      !!(g('f-sante') && g('f-sante').checked),
@@ -184,30 +180,6 @@ function initInscriptionPublique() {
   if (!form) return;
   if (typeof TelPays !== 'undefined') { TelPays.monter('f-tel'); TelPays.monter('f-urg-tel'); }
   if (typeof DocumentsPublics !== 'undefined') { DocumentsPublics.lierCaseReglement('f-reglement'); DocumentsPublics.afficherDocuments('docs-publics'); }
-
-  // Exclusivité "aucun" accompagnement
-  var accompAucun = document.getElementById('accomp-aucun');
-  if (accompAucun) {
-    var accompOthers = document.querySelectorAll('input[name="accomp"]:not([value="aucun"])');
-    accompAucun.addEventListener('change', function() {
-      if (accompAucun.checked) accompOthers.forEach(function(el) { el.checked = false; });
-    });
-    accompOthers.forEach(function(el) {
-      el.addEventListener('change', function() { if (el.checked) accompAucun.checked = false; });
-    });
-  }
-
-  // Exclusivité "aucun" aides techniques
-  var atAucun = document.getElementById('at-aucun');
-  if (atAucun) {
-    var atOthers = document.querySelectorAll('input[name="at"]:not([value="aucun"])');
-    atAucun.addEventListener('change', function() {
-      if (atAucun.checked) atOthers.forEach(function(el) { el.checked = false; });
-    });
-    atOthers.forEach(function(el) {
-      el.addEventListener('change', function() { if (el.checked) atAucun.checked = false; });
-    });
-  }
 
   function _toutesLesErreurs() {
     var errors = validerChampsInscription(_collectFormData());
@@ -268,8 +240,6 @@ function initInscriptionPublique() {
             pays:              data.pays,
             urgenceNom:        data.urgNom,
             urgenceTel:        data.urgTel,
-            accompagnement:    data.accomp,
-            aidesTechniques:   data.at,
             gilet:             data.gilet,
             rgpd:              data.rgpd,
             ccasCommunications: data.ccas,
