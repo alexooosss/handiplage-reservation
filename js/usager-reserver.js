@@ -361,195 +361,148 @@ function _renderSlots(slots, dateISO) {
   }).join('');
 }
 
-function _renderResaManage(container, inscription, showView, params) {
-  var dateLabel = params.dateLabel.charAt(0).toUpperCase() + params.dateLabel.slice(1);
-  container.innerHTML =
-    '<button class="usager-back" id="back-reserver">← Retour</button>'
-    + '<div class="usager-card">'
-    +   '<div class="usager-recap-icon"><img src="icone%20votre%20r%C3%A9servation.svg" alt=""></div>'
-    +   '<div class="usager-recap-title">Votre réservation</div>'
-    +   '<div class="usager-recap-row"><span class="usager-recap-key">Date</span><span class="usager-recap-val">' + dateLabel + '</span></div>'
-    +   '<div class="usager-recap-row"><span class="usager-recap-key">Créneau</span><span class="usager-recap-val">' + _escR(params.label) + '</span></div>'
-    + '</div>'
-    + (params.resaStatut === 'attente'
-      ? '<button class="usager-btn usager-btn-danger" id="btn-annuler-manage">Annuler cette réservation</button>'
-        + '<div id="cancel-confirm-manage" style="display:none" class="usager-cancel-confirm">'
-      : '<div class="usager-info-block" style="text-align:center;color:var(--text-muted);font-size:14px;margin-top:16px">'
-        + (params.resaStatut === 'present' ? '✓ Présence enregistrée par le staff'
-          : params.resaStatut === 'parti'  ? '✓ Présence enregistrée par le staff'
-          : params.resaStatut === 'absent' ? '⚠️ Absence enregistrée — contactez le staff si besoin'
-          : 'Annulation non disponible')
-        + '</div>'
-        + '<div id="cancel-confirm-manage" style="display:none" class="usager-cancel-confirm">'
-    )
-    +   '<div class="usager-cancel-confirm-text">Confirmer l\'annulation ?</div>'
-    +   '<div class="usager-cancel-confirm-row">'
-    +     '<button class="usager-btn usager-btn-danger" id="btn-cancel-yes-manage">Oui, annuler</button>'
-    +     '<button class="usager-btn usager-btn-ghost" id="btn-cancel-no-manage">Non, garder</button>'
-    +   '</div>'
-    +   '<div id="cancel-err-manage" class="usager-error" style="display:none;margin-top:8px"></div>'
-    + '</div>';
+// ── Billet de réservation ─────────────────────────────────────────
+// Une seule carte pour valider un créneau, voir la réservation confirmée ou gérer une réservation :
+// calendrier (jour, date, mois), horaire en gros, date en toutes lettres, puis le détail et les boutons.
+var BILLET_JOURS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
+var BILLET_MOIS  = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc'];
+var BILLET_MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
-  container.querySelector('#back-reserver').addEventListener('click', function() {
-    renderReserver(container, inscription, showView);
-  });
-  var annulerBtn   = container.querySelector('#btn-annuler-manage');
-  var confirmBlock = container.querySelector('#cancel-confirm-manage');
-  if (annulerBtn) {
-    annulerBtn.addEventListener('click', function() {
-      annulerBtn.style.display = 'none';
-      confirmBlock.style.display = 'block';
-    });
-  }
-  var cancelNoBtn = container.querySelector('#btn-cancel-no-manage');
-  if (cancelNoBtn) {
-    cancelNoBtn.addEventListener('click', function() {
-      confirmBlock.style.display = 'none';
-      if (annulerBtn) annulerBtn.style.display = '';
-    });
-  }
-  var cancelYesBtn = container.querySelector('#btn-cancel-yes-manage');
-  if (!cancelYesBtn) return;
-  cancelYesBtn.addEventListener('click', async function() {
-    var btn   = cancelYesBtn;
-    var errEl = container.querySelector('#cancel-err-manage');
-    btn.disabled = true; btn.textContent = 'Annulation…';
-    errEl.style.display = 'none';
+function _billetDateLongue(iso) {
+  var d = new Date(iso + 'T12:00:00');
+  return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+// etat : { ton: 'ok' | 'info' | 'ambre' | 'gris', texte } (bandeau en haut du billet, facultatif)
+function _billetHtml(dateISO, label, etat, corps, actions) {
+  var d = new Date(dateISO + 'T12:00:00');
+  return '<section class="usager-card billet" aria-labelledby="billet-heure">'
+    + (etat ? '<p class="billet-etat ' + etat.ton + '" role="status">' + etat.texte + '</p>' : '')
+    + '<div class="billet-tete">'
+    +   '<div class="usager-evt-cal billet-cal" aria-hidden="true"><span>' + BILLET_JOURS[d.getDay()] + '</span><b>' + d.getDate() + '</b><span>' + BILLET_MOIS[d.getMonth()] + '</span></div>'
+    +   '<div class="billet-quand"><h2 class="billet-heure" id="billet-heure">' + _escR(String(label).replace(/^0/, '').replace(/–\s*0/, '– ')) + '</h2>'
+    +     '<p class="billet-date">' + _billetDateLongue(dateISO) + '</p>'
+    +     '<p class="billet-lieu">Handiplage d’Antibes · Bd James Wyllie</p></div>'
+    + '</div>'
+    + (corps ? '<div class="billet-corps">' + corps + '</div>' : '')
+    + (actions ? '<div class="billet-actions">' + actions + '</div>' : '')
+    + '</section>';
+}
+// Jauge du pass : « 15 → 14 restantes » (avant → après la réservation). Le pass est celui du mois
+// où l'on réserve (pas celui de la date réservée), voir passUtilise dans js/slots.js.
+function _billetPassHtml(avant, apres) {
+  var mois = BILLET_MOIS_LONG[new Date().getMonth()];
+  var pct = function (n) { return Math.max(0, Math.min(100, n / PASS_QUOTA * 100)); };
+  return '<div class="billet-pass">'
+    + '<div class="billet-pass-ligne"><span>Pass ' + (/^[aeiou]/.test(mois) ? 'd’' : 'de ') + mois + '</span>'
+    + '<span><b>' + (avant === apres ? apres : avant + ' → ' + apres) + '</b> restante' + (apres > 1 ? 's' : '') + ' sur ' + PASS_QUOTA + '</span></div>'
+    + '<div class="billet-jauge" aria-hidden="true"><i style="width:' + pct(apres) + '%"></i>'
+    + (avant !== apres ? '<i class="utilisee" style="width:' + (pct(avant) - pct(apres)) + '%"></i>' : '') + '</div>'
+    + '</div>';
+}
+var BILLET_RAPPEL = '<ul class="billet-rappel">'
+  + '<li>1 place : vous et <b>2 accompagnants</b> maximum</li>'
+  + '<li>Arrivée au plus tard <b>30 min</b> après le début du créneau</li></ul>';
+// Annulation en deux temps : bouton, puis « Oui, annuler / Non, garder » dans un encadré ambre
+var BILLET_ANNULER = '<button type="button" class="usager-btn billet-btn billet-btn-annuler" id="billet-annuler">Annuler cette réservation</button>'
+  + '<div class="billet-annul" id="billet-annul" hidden>'
+  +   '<p>Annuler cette réservation ? La place sera libérée.</p>'
+  +   '<div class="billet-annul-btns"><button type="button" class="usager-btn usager-btn-ghost billet-btn" id="billet-annul-non">Non, garder</button>'
+  +   '<button type="button" class="usager-btn billet-btn billet-btn-oui" id="billet-annul-oui">Oui, annuler</button></div>'
+  +   '<p class="billet-err" id="billet-annul-err" role="alert"></p>'
+  + '</div>';
+
+function _brancherAnnulation(container, inscription, showView, params, resaId) {
+  var bouton = container.querySelector('#billet-annuler'), boite = container.querySelector('#billet-annul');
+  if (!bouton) return;
+  bouton.addEventListener('click', function () { bouton.hidden = true; boite.hidden = false; container.querySelector('#billet-annul-non').focus(); });
+  container.querySelector('#billet-annul-non').addEventListener('click', function () { boite.hidden = true; bouton.hidden = false; bouton.focus(); });
+  container.querySelector('#billet-annul-oui').addEventListener('click', async function () {
+    var btn = this, err = container.querySelector('#billet-annul-err');
+    btn.disabled = true; btn.textContent = 'Annulation…'; err.textContent = '';
     try {
-      await cancelUserReservation(params.resaId);
-      container.innerHTML =
-        '<div class="usager-success">'
-        + '<div class="usager-success-icon">↩️</div>'
-        + '<div class="usager-success-title" style="color:var(--text-muted)">Réservation annulée</div>'
-        + '<div class="usager-success-detail">' + dateLabel + ' — ' + _escR(params.label) + '</div>'
-        + '</div>'
-        + '<div class="usager-success-actions">'
-        +   '<button class="usager-btn usager-btn-primary" id="btn-reserver-apres">＋ Faire une réservation</button>'
-        +   '<button class="usager-btn usager-btn-ghost" id="btn-accueil-apres">← Accueil</button>'
-        + '</div>';
-      container.querySelector('#btn-reserver-apres').addEventListener('click', function() { renderReserver(container, inscription, showView); });
-      container.querySelector('#btn-accueil-apres').addEventListener('click', function() { showView('accueil'); });
+      await cancelUserReservation(resaId);
+      container.innerHTML = '<button class="usager-back" id="back-reserver">← Réserver</button>'
+        + _billetHtml(params.dateISO, params.label, { ton: 'gris', texte: 'Réservation annulée' }, '<p class="billet-note">La place est libérée pour quelqu’un d’autre.</p>',
+            '<button type="button" class="usager-btn usager-btn-ghost billet-btn" id="billet-accueil">Accueil</button>'
+          + '<button type="button" class="usager-btn usager-btn-primary billet-btn" id="billet-refaire">＋ Faire une réservation</button>');
+      container.querySelector('#back-reserver').addEventListener('click', function () { renderReserver(container, inscription, showView); });
+      container.querySelector('#billet-refaire').addEventListener('click', function () { renderReserver(container, inscription, showView); });
+      container.querySelector('#billet-accueil').addEventListener('click', function () { showView('accueil'); });
     } catch (e) {
       btn.disabled = false; btn.textContent = 'Oui, annuler';
-      errEl.textContent = (messageErreur(e) || 'Impossible d\'annuler.'); errEl.style.display = 'block';
+      err.textContent = messageErreur(e) || 'Impossible d’annuler.';
     }
   });
 }
 
-function _renderConfirmSuccess(container, inscription, showView, dateLabel, params, resaId) {
-  container.innerHTML =
-    '<div class="usager-success">'
-    + '<div class="usager-success-icon">✅</div>'
-    + '<div class="usager-success-title">Réservation confirmée !</div>'
-    + '<div class="usager-success-detail">' + dateLabel + ' — ' + _escR(params.label) + '</div>'
-    + '</div>'
-    + '<div class="usager-success-actions">'
-    +   '<button class="usager-btn usager-btn-primary" id="btn-voir-resas"><img src="icone%20mes%20r%C3%A9servations.svg" alt="" class="usager-btn-icon">Mes réservations</button>'
-    +   '<button class="usager-btn usager-btn-ghost" id="btn-autre-resa">＋ Faire une autre réservation</button>'
-    +   '<button class="usager-btn usager-btn-danger" id="btn-annuler-resa">Annuler cette réservation</button>'
-    + '</div>'
-    + '<div id="cancel-confirm" class="usager-cancel-confirm" style="display:none">'
-    +   '<div class="usager-cancel-confirm-text">Confirmer l\'annulation de cette réservation ?</div>'
-    +   '<div class="usager-cancel-confirm-row">'
-    +     '<button class="usager-btn usager-btn-danger" id="btn-cancel-yes">Oui, annuler</button>'
-    +     '<button class="usager-btn usager-btn-ghost" id="btn-cancel-no">Non, garder</button>'
-    +   '</div>'
-    +   '<div id="cancel-err" class="usager-error" style="display:none;margin-top:8px"></div>'
-    + '</div>';
+// Réservation déjà faite (créneau « réservé » touché dans la liste)
+function _renderResaManage(container, inscription, showView, params) {
+  var etats = {
+    attente: { ton: 'info', texte: 'Réservation à venir' },
+    present: { ton: 'ok', texte: '✓ Présence enregistrée par l’équipe' },
+    parti:   { ton: 'ok', texte: '✓ Présence enregistrée par l’équipe' },
+    absent:  { ton: 'ambre', texte: 'Absence enregistrée : contactez l’équipe si besoin' },
+  };
+  var aVenir = params.resaStatut === 'attente';
+  container.innerHTML = '<button class="usager-back" id="back-reserver">← Retour</button>'
+    + _billetHtml(params.dateISO, params.label, etats[params.resaStatut] || { ton: 'gris', texte: 'Annulation non disponible' },
+        aVenir ? BILLET_RAPPEL : '', aVenir ? BILLET_ANNULER : '');
+  container.querySelector('#back-reserver').addEventListener('click', function () { renderReserver(container, inscription, showView); });
+  _brancherAnnulation(container, inscription, showView, params, params.resaId);
+}
 
-  container.querySelector('#btn-voir-resas').addEventListener('click', function() {
-    showView('reservations');
-  });
-  container.querySelector('#btn-autre-resa').addEventListener('click', function() {
-    renderReserver(container, inscription, showView);
-  });
-  container.querySelector('#btn-annuler-resa').addEventListener('click', function() {
-    container.querySelector('#cancel-confirm').style.display = 'block';
-    container.querySelector('#btn-annuler-resa').style.display = 'none';
-  });
-  container.querySelector('#btn-cancel-no').addEventListener('click', function() {
-    container.querySelector('#cancel-confirm').style.display = 'none';
-    container.querySelector('#btn-annuler-resa').style.display = '';
-  });
-  container.querySelector('#btn-cancel-yes').addEventListener('click', async function() {
-    var btn = container.querySelector('#btn-cancel-yes');
-    var errEl = container.querySelector('#cancel-err');
-    btn.disabled = true; btn.textContent = 'Annulation…';
-    errEl.style.display = 'none';
-    try {
-      await cancelUserReservation(resaId);
-      container.innerHTML =
-        '<div class="usager-success">'
-        + '<div class="usager-success-icon" style="font-size:2rem">↩️</div>'
-        + '<div class="usager-success-title" style="color:var(--text-muted)">Réservation annulée</div>'
-        + '<div class="usager-success-detail">' + dateLabel + ' — ' + _escR(params.label) + '</div>'
-        + '</div>'
-        + '<div class="usager-success-actions">'
-        +   '<button class="usager-btn usager-btn-primary" id="btn-refaire">＋ Faire une réservation</button>'
-        +   '<button class="usager-btn usager-btn-ghost" id="btn-accueil-annul">← Accueil</button>'
-        + '</div>';
-      container.querySelector('#btn-refaire').addEventListener('click', function() { renderReserver(container, inscription, showView); });
-      container.querySelector('#btn-accueil-annul').addEventListener('click', function() { showView('accueil'); });
-    } catch (e) {
-      btn.disabled = false; btn.textContent = 'Oui, annuler';
-      errEl.textContent = (messageErreur(e) || 'Impossible d\'annuler.'); errEl.style.display = 'block';
-    }
-  });
+function _renderConfirmSuccess(container, inscription, showView, params, resaId, pass) {
+  container.innerHTML = _billetHtml(params.dateISO, params.label, { ton: 'ok', texte: '✓ Réservation confirmée' },
+      (pass ? _billetPassHtml(pass.apres, pass.apres) : '') + BILLET_RAPPEL,
+      '<button type="button" class="usager-btn usager-btn-ghost billet-btn" id="btn-autre-resa">＋ Autre réservation</button>'
+    + '<button type="button" class="usager-btn usager-btn-primary billet-btn" id="btn-voir-resas">Mes réservations</button>'
+    + '<div class="billet-annul-zone">' + BILLET_ANNULER + '</div>');
+  container.querySelector('#btn-voir-resas').addEventListener('click', function () { showView('reservations'); });
+  container.querySelector('#btn-autre-resa').addEventListener('click', function () { renderReserver(container, inscription, showView); });
+  _brancherAnnulation(container, inscription, showView, params, resaId);
+  var titre = container.querySelector('.billet-etat');
+  if (titre) { titre.setAttribute('tabindex', '-1'); titre.focus(); }
 }
 
 async function renderConfirmation(container, inscription, showView, params) {
-  var d = new Date(params.dateISO + 'T00:00:00');
-  var dateLabel = d.toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
-
-  var passImpactHtml = '';
+  var pass = null;
   if (inscription.passActif) {
     try {
       var resas   = await getUserReservations(inscription.id);
       var balance = computePassBalance(resas, PASS_QUOTA);
       if (balance.remaining === 0) {
         container.innerHTML = '<button class="usager-back" id="back-reserver">← Retour</button>'
-          + '<div class="usager-error" style="margin-top:12px">Pass épuisé pour ce mois. Aucune réservation possible.</div>';
+          + _billetHtml(params.dateISO, params.label, { ton: 'ambre', texte: 'Pass épuisé pour ce mois : aucune réservation possible.' }, '', '');
         container.querySelector('#back-reserver').addEventListener('click', function() { renderReserver(container, inscription, showView); });
         return;
       }
-      passImpactHtml = '<div class="usager-recap-row"><span class="usager-recap-key">Pass</span>'
-        + '<span class="usager-recap-val pass-impact">' + balance.remaining + ' → ' + (balance.remaining - 1) + '</span></div>';
-    } catch (e) { /* silencieux */ }
+      pass = { avant: balance.remaining, apres: balance.remaining - 1 };
+    } catch (e) { /* silencieux : on n'affiche pas la jauge */ }
   }
 
   container.innerHTML = '<button class="usager-back" id="back-reserver">← Retour</button>'
-    + '<div class="usager-card">'
-    +   '<div class="usager-recap-icon"><img src="icone%20votre%20r%C3%A9servation.svg" alt=""></div>'
-    +   '<div class="usager-recap-title">Votre réservation</div>'
-    +   '<div class="usager-recap-row"><span class="usager-recap-key">Date</span><span class="usager-recap-val">' + dateLabel + '</span></div>'
-    +   '<div class="usager-recap-row"><span class="usager-recap-key">Créneau</span><span class="usager-recap-val">' + _escR(params.label) + '</span></div>'
-    +   passImpactHtml
-    + '</div>'
-    + '<div id="confirm-error" class="usager-error" style="display:none"></div>'
-    + '<button class="usager-btn usager-btn-confirm" id="btn-confirm">✓ Confirmer cette réservation</button>'
-    + '<button class="usager-btn usager-btn-ghost" id="btn-cancel-confirm" style="margin-top:8px">Annuler</button>';
+    + _billetHtml(params.dateISO, params.label, null,
+        (pass ? _billetPassHtml(pass.avant, pass.apres) : '') + BILLET_RAPPEL
+        + '<p id="confirm-error" class="billet-err" role="alert"></p>',
+        '<button type="button" class="usager-btn usager-btn-ghost billet-btn" id="btn-cancel-confirm">Annuler</button>'
+      + '<button type="button" class="usager-btn usager-btn-confirm billet-btn" id="btn-confirm">✓ Confirmer la réservation</button>');
 
-  container.querySelector('#back-reserver').addEventListener('click', function() {
-    renderReserver(container, inscription, showView);
-  });
-  container.querySelector('#btn-cancel-confirm').addEventListener('click', function() {
-    renderReserver(container, inscription, showView);
-  });
+  container.querySelector('#back-reserver').addEventListener('click', function() { renderReserver(container, inscription, showView); });
+  container.querySelector('#btn-cancel-confirm').addEventListener('click', function() { renderReserver(container, inscription, showView); });
   container.querySelector('#btn-confirm').addEventListener('click', async function() {
     // Compte démo : même parcours qu'un vrai compte (réservation simulée dans le navigateur)
     var btn = container.querySelector('#btn-confirm');
     var errEl = container.querySelector('#confirm-error');
     btn.disabled = true;
     btn.textContent = 'Réservation en cours…';
-    errEl.style.display = 'none';
+    errEl.textContent = '';
     try {
       var newResa = await createUserReservation(inscription, params.dateISO, params.creneauId);
-      _renderConfirmSuccess(container, inscription, showView, dateLabel, params, newResa.id);
+      _renderConfirmSuccess(container, inscription, showView, params, newResa.id, pass);
     } catch (e) {
       btn.disabled = false;
-      btn.textContent = '✓ Confirmer cette réservation';
+      btn.textContent = '✓ Confirmer la réservation';
       errEl.textContent = (e && e.message ? messageErreur(e) : 'Réservation impossible.');
-      errEl.style.display = 'block';
     }
   });
 }

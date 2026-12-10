@@ -1613,3 +1613,53 @@ main[tabindex="-1"]:focus { outline: none; }
   .usager-compte-modif .compte-btn { width: 100%; }
 }
 #pwd-form { max-width: 440px; }
+
+/* ── Billet de réservation (valider un créneau, réservation confirmée, gérer une réservation) ── */
+.billet { padding: 0 !important; overflow: hidden; }
+.billet-etat { margin: 0; padding: 10px 20px; font-size: .9375rem; font-weight: 700; }
+.billet-etat:focus { outline: none; }
+.billet-etat.ok    { background: #e8f5e9; color: #1b5e20; }
+.billet-etat.info  { background: #e8f1fb; color: #0d47a1; }
+.billet-etat.ambre { background: #fff3e0; color: #8a4b00; }
+.billet-etat.gris  { background: #eef1f5; color: #4a5260; }
+.billet-tete { display: flex; align-items: center; gap: 18px; padding: 20px; }
+.billet-cal { width: 76px; }
+.billet-cal b { font-size: 30px; }
+.billet-quand { min-width: 0; }
+.billet-heure { margin: 0; font-size: 1.6rem; font-weight: 800; color: var(--text); line-height: 1.15; }
+.billet-date { margin: 4px 0 0; font-size: 1rem; font-weight: 600; color: var(--text); }
+.billet-date::first-letter { text-transform: uppercase; }
+.billet-lieu { margin: 2px 0 0; font-size: .875rem; color: var(--text-muted); }
+/* Corps séparé par une ligne pointillée façon ticket */
+.billet-corps { margin: 0 20px; padding: 16px 0 4px; border-top: 2px dashed #d5dde7; display: flex; flex-direction: column; gap: 12px; }
+.billet-pass-ligne { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .9375rem; color: var(--text-muted); margin-bottom: 6px; }
+.billet-pass-ligne b { color: var(--text); font-size: 1rem; }
+.billet-jauge { display: flex; height: 8px; border-radius: 999px; background: #e3e7ef; overflow: hidden; }
+.billet-jauge i { display: block; height: 100%; background: #2e7d32; }
+.billet-jauge i.utilisee { background: #a5d6a7; }
+.billet-rappel { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--text-muted); }
+.billet-rappel li::before { content: '·'; font-weight: 800; color: #05559b; margin-right: 8px; }
+.billet-rappel b { color: var(--text); }
+.billet-note { margin: 0; color: var(--text-muted); font-size: .9375rem; }
+.billet-err { margin: 0; color: #8a4b00; font-weight: 600; font-size: .9rem; }
+.billet-err:empty { display: none; }
+.billet-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; padding: 16px 20px 20px; }
+.usager-btn.billet-btn { width: auto; padding: 12px 22px; font-size: .9375rem; }
+.billet-annul-zone { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-end; }
+.usager-btn.billet-btn-annuler { background: none; color: #8a4b00; text-decoration: underline; padding: 8px 4px; }
+.usager-btn.billet-btn-annuler:hover { color: #5c3200; }
+.billet-annul { flex-basis: 100%; background: #fff3e0; border: 1px solid #f0b46a; border-radius: 12px; padding: 12px 14px; }
+.billet-annul[hidden] { display: none; }
+.billet-annul p { margin: 0 0 10px; color: #8a4b00; font-weight: 600; }
+.billet-annul-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.usager-btn.billet-btn-oui { background: #8a4b00; color: #fff; }
+.usager-btn.billet-btn-oui:hover { background: #6d3b00; }
+@media (max-width: 480px) {
+  .billet-tete { padding: 16px; gap: 14px; }
+  .billet-cal { width: 64px; }
+  .billet-heure { font-size: 1.35rem; }
+  .billet-corps { margin: 0 16px; }
+  .billet-actions { padding: 14px 16px 16px; flex-direction: column-reverse; align-items: stretch; }
+  .usager-btn.billet-btn { width: 100%; }
+  .billet-annul-zone { align-items: stretch; order: -1; }   /* reste en bas malgré column-reverse */
+}
