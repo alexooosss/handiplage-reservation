@@ -61,7 +61,7 @@ function _prochainChangement(plans, progs, auj) {
 var _plansOnglet = 'plans';
 function _ongletsPlansHtml(actif) {
   // Titre et choix de la partie sur une ligne, comme Événements et Stats
-  return '<div class="pl-tete"><h1 class="pl-h1">Plans et horaires <span class="pl-lock">Responsable</span></h1>'
+  return '<div class="pl-tete"><h1 class="pl-h1">Plans et horaires</h1>'
     + '<div class="pl-onglets" role="tablist" aria-label="Plans et horaires">'
     + '<button type="button" role="tab" data-onglet="plans" aria-selected="' + (actif === 'plans') + '"' + (actif === 'plans' ? ' class="on"' : '') + '>Plans de la plage</button>'
     + '<button type="button" role="tab" data-onglet="horaires" aria-selected="' + (actif === 'horaires') + '"' + (actif === 'horaires' ? ' class="on"' : '') + '>Horaires</button>'
