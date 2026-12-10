@@ -5144,8 +5144,12 @@ header#app-header .header-logout-btn svg { display: block; flex-shrink: 0; }
 /* ── Lot F : même largeur maximale de contenu sur ordinateur (comme Choix et Mailing) ── */
 :root { --contenu-max: 1180px; }
 .pl-wrap, .evs-page { max-width: var(--contenu-max); }
-.stats-view > .st-subtabs, .stats-view > #stats-subview { max-width: var(--contenu-max); margin-left: auto; margin-right: auto; }
-.stats-view > .st-subtabs { display: flex; width: fit-content; margin-left: max(0px, calc((100% - var(--contenu-max)) / 2)); }
+.stats-view > .st-tete, .stats-view > #stats-subview { max-width: var(--contenu-max); margin-left: auto; margin-right: auto; }
+/* Titre « Statistiques » + choix de la partie sur une ligne, comme l'en-tête des Événements */
+.stats-view > .st-tete { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.st-tete h1 { margin: 0; font-size: 22px; }
+.st-tete .st-subtabs { margin-bottom: 0; }
+@media (max-width: 640px) { .st-tete h1 { font-size: 20px; } }
 /* Mon compte : les deux cartes côte à côte sur grand écran, plutôt qu'une colonne étroite au milieu du vide */
 @media (min-width: 1000px) {
   .profil-wrap { max-width: 960px; display: grid; grid-template-columns: 1fr 1fr; align-items: start; }

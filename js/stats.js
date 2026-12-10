@@ -557,10 +557,12 @@ var StatsView = (function () {
   async function renderStats(container) {
     if (!_period) _period = _inSeason() ? 'week' : 'season';
     container.innerHTML = ''
+      // Titre de l'onglet + choix de la partie sur une ligne, comme Événements
+      + '<div class="st-tete"><h1>Statistiques</h1>'
       + '<div class="st-subtabs" role="tablist" aria-label="Vue">'
       +   '<button type="button" role="tab" class="st-subtab' + (_subview === 'stats' ? ' on' : '') + '" aria-selected="' + (_subview === 'stats') + '" data-subview="stats">Statistiques</button>'
       +   '<button type="button" role="tab" class="st-subtab' + (_subview === 'map' ? ' on' : '') + '" aria-selected="' + (_subview === 'map') + '" data-subview="map">Carte des usagers</button>'
-      + '</div>'
+      + '</div></div>'
       + '<div id="stats-subview"></div>';
 
     container.querySelectorAll('[data-subview]').forEach(function (btn) {
