@@ -1326,7 +1326,10 @@ main[tabindex="-1"]:focus { outline: none; }
 .usager-evt { padding: 0 !important; overflow: hidden; gap: 0; }
 .usager-evt-h { margin: 0; font-size: inherit; }
 .usager-evt-tete { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.usager-evt-tete:hover { background: #f7faff; }
+/* Survol seulement à la souris : sur écran tactile, l'état reste collé après un toucher */
+@media (hover: hover) { .usager-evt-tete:hover { background: #f7faff; } }
+/* Liseré vert « inscrit·e » aussi sur l'en-tête, pour qu'aucun fond ne le recouvre */
+.usager-evt.inscrit .usager-evt-tete { box-shadow: inset 4px 0 0 #2e7d32; }
 .usager-evt-tete:focus-visible { outline: 3px solid #1565c0; outline-offset: -3px; }
 .usager-evt-resume { flex: 1; min-width: 0; display: grid; gap: 3px; justify-items: start; }
 .usager-evt-resume .usager-card-title { font-size: 19px; }
