@@ -1,66 +1,80 @@
 'use strict';
 
+// Page Infos : l'essentiel se lit d'un coup d'œil (tuiles chiffrées, règles en une ligne avec
+// une icône), le détail reste disponible sous « En savoir plus », replié par défaut.
+var INFOS_ICONES = {
+  horloge:   '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  ok:        '<path d="M20 6 9 17l-5-5"/>',
+  alerte:    '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  inscrit:   '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/>',
+  courriel:  '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  lieu:      '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  telephone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>'
+};
+
 function renderInfos(container, inscription, showView) {
-  // Mêmes horaires tous les jours : une seule ligne plutôt qu'un tableau de 7 lignes identiques
-  var horaireHtml = '<p class="usager-infos-horaire">'
-    + '<img src="icone%20horaire.svg" class="usager-infos-rule-icon" alt="">'
-    + '<span>Ouvert <strong>tous les jours</strong>, de <strong>8&nbsp;h&nbsp;30 à 18&nbsp;h&nbsp;15</strong></span></p>';
-  var liste = function (items) {
-    return '<ul class="usager-infos-liste">' + items.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>';
+  var icone = function (nom) {
+    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + INFOS_ICONES[nom] + '</svg>';
   };
-  var bref = function (items) {
+  // Tuile : grand chiffre + quelques mots ; les lecteurs d'écran lisent la phrase complète
+  var tuile = function (valeur, libelle, phrase) {
+    return '<li class="infos-tuile"><span class="infos-tuile-val" aria-hidden="true">' + valeur + '</span>'
+      + '<span class="infos-tuile-lib" aria-hidden="true">' + libelle + '</span><span class="sr-only">' + phrase + '</span></li>';
+  };
+  // Règle en une ligne : icône + phrase courte (+ précision facultative en petit)
+  var regle = function (ton, nom, texte, precision) {
+    return '<li class="infos-regle infos-regle-' + ton + '"><span class="infos-regle-icone">' + icone(nom) + '</span>'
+      + '<span><span class="infos-regle-txt">' + texte + '</span>' + (precision ? '<span class="infos-regle-sous">' + precision + '</span>' : '') + '</span></li>';
+  };
+  var page = function (tuiles, regles, detail) {
     return '<section class="usager-card" aria-labelledby="infos-bref-titre">'
-      + '<h2 class="usager-card-title" id="infos-bref-titre">En bref</h2>' + horaireHtml + liste(items) + '</section>';
+      +   '<h2 class="usager-card-title" id="infos-bref-titre">En bref</h2>'
+      +   '<p class="usager-infos-horaire">' + icone('horloge') + '<span>Tous les jours · <strong>8&nbsp;h&nbsp;30 – 18&nbsp;h&nbsp;15</strong></span></p>'
+      +   '<ul class="infos-tuiles">' + tuiles.join('') + '</ul>'
+      + '</section>'
+      + '<section class="usager-card" aria-labelledby="infos-regles-titre">'
+      +   '<h2 class="usager-card-title" id="infos-regles-titre">Bon à savoir</h2>'
+      +   '<ul class="infos-regles">' + regles.join('') + '</ul>'
+      +   '<details class="infos-detail"><summary>En savoir plus</summary>' + detail + '</details>'
+      + '</section>';
   };
-  // Règle à ne pas manquer : ambre doux (pas de rouge)
-  var alerte = function (titre, corps) {
-    return '<section class="usager-card usager-infos-alerte" aria-labelledby="infos-alerte-titre">'
-      + '<h2 class="usager-card-title" id="infos-alerte-titre">' + titre + '</h2>' + corps + '</section>';
-  };
+  var p = function (t) { return '<p class="usager-infos-text">' + t + '</p>'; };
 
   // Espace groupe (structures) : même disposition, règles des groupes à la place de celles des usagers
   var groupe = inscription && inscription.groupe;
   var r = (groupe && inscription.reglages) || {};
+  var delai = r.delai_heures || 48, maxJour = r.max_par_jour || 2;
   var reglesHtml = groupe
-    ? bref([
-        '<strong>1 emplacement = 3 personnes</strong>, accompagnants compris',
-        '<strong>' + (r.max_par_jour || 2) + ' créneaux</strong> maximum par jour',
-        'Demande au moins <strong>' + (r.delai_heures || 48) + ' h à l\'avance</strong>'
-          + (r.vendredi_heure != null ? ' (avant le vendredi ' + r.vendredi_heure + ' h pour le samedi, le dimanche et le lundi)' : '')
-      ])
-    + '<div class="usager-card">'
-    +   '<h2 class="usager-card-title">Venir en groupe</h2>'
-    +   '<p class="usager-infos-text">Les groupes (IME, ESAT, FAM, MAS, EHPAD, associations…) viennent <strong>sur demande</strong> : choisissez un créneau dans « Demander un créneau », l\'équipe valide la demande et vous recevez un e-mail. Vous pouvez annuler jusqu\'au début du créneau.</p>'
-    +   '<p class="usager-infos-text">Un groupe de 7 personnes occupe 3 emplacements.</p>'
-    + '</div>'
-    + '<div class="usager-card">'
-    +   '<h2 class="usager-card-title">Sur place</h2>'
-    +   '<p class="usager-infos-text">Présentez-vous à l\'équipe à votre arrivée : elle vous indique vos emplacements. Le matériel (Tiralo, Hippocampe, Audioplage…) et l\'accompagnement à la baignade se demandent dans la demande de créneau.</p>'
-    +   '<div class="usager-infos-rule">'
-    +     '<img src="icone%20horaire.svg" class="usager-infos-rule-icon" alt="">'
-    +     '<span>Un groupe qui n\'est pas arrivé <strong>30 minutes après le début du créneau</strong> peut perdre ses emplacements, qui sont alors donnés aux personnes présentes.</span>'
-    +   '</div>'
-    + '</div>'
-    + alerte('Prévenir en cas d\'empêchement',
-        '<p class="usager-infos-text">Un empêchement ? <strong>Annulez la demande</strong> depuis « Mes demandes » pour libérer les emplacements. Le jour même, appelez l\'équipe (rubrique Contact).</p>'
-      + '<p class="usager-infos-text">Des absences répétées sans prévenir sont signalées à l\'équipe, qui peut prendre contact avec votre structure.</p>')
-    : bref([
-        '<strong>Inscription obligatoire</strong> avant toute réservation',
-        '<strong>2 créneaux</strong> maximum par jour, <strong>40 réservations</strong> maximum par mois',
-        '1 réservation = 1 place pour 1 personne en situation de handicap et <strong>2 accompagnants</strong> maximum (1 transat et 2 chaises)'
-      ])
-    + '<div class="usager-card">'
-    +   '<h2 class="usager-card-title">Venir sans réservation</h2>'
-    +   '<p class="usager-infos-text">C\'est possible : arrivez de préférence en <strong>début de créneau</strong>. Si toutes les places sont occupées, il faudra <strong>attendre qu\'un emplacement se libère</strong> ; les personnes qui ont réservé passent en priorité.</p>'
-    +   '<div class="usager-infos-rule">'
-    +     '<img src="icone%20horaire.svg" class="usager-infos-rule-icon" alt="">'
-    +     '<span>Une réservation non honorée <strong>30 minutes après le début du créneau</strong> est annulée : la place est donnée aux personnes présentes.</span>'
-    +   '</div>'
-    + '</div>'
-    + alerte('Règle d\'absence',
-        '<p class="usager-infos-text">Après <strong>3 absences sans prévenir</strong> dans un même mois, les réservations en ligne sont suspendues jusqu\'au 1er du mois suivant et vos réservations à venir du mois sont annulées. Vous êtes prévenu·e par e-mail.</p>'
-      + '<p class="usager-infos-text">Vous pouvez toujours venir <strong>sans réservation</strong> pendant cette période.</p>'
-      + '<p class="usager-infos-text">Si une absence a une raison, répondez à cet e-mail ou écrivez-nous depuis <strong>Contact</strong> : l\'équipe peut lever la suspension.</p>');
+    ? page([
+        tuile('3', 'personnes par emplacement', '3 personnes par emplacement, accompagnants compris.'),
+        tuile(String(maxJour), 'créneaux max par jour', maxJour + ' créneaux maximum par jour.'),
+        tuile(delai + '&nbsp;h', 'de délai pour demander', 'Demande au moins ' + delai + ' heures à l\'avance.')
+      ], [
+        regle('bleu', 'courriel', 'Demande validée par l\'équipe', 'Vous recevez un e-mail de confirmation'),
+        regle('bleu', 'lieu', 'À l\'arrivée, présentez-vous à l\'équipe', 'Elle vous indique vos emplacements'),
+        regle('bleu', 'horloge', '30 min de retard = emplacements libérés'),
+        regle('ambre', 'telephone', 'Empêchement ? Annulez dans « Mes demandes »', 'Le jour même : appelez l\'équipe')
+      ],
+        p('Les groupes (IME, ESAT, FAM, MAS, EHPAD, associations…) viennent <strong>sur demande</strong> : choisissez un créneau dans « Demander un créneau », l\'équipe valide la demande et vous recevez un e-mail. Vous pouvez annuler jusqu\'au début du créneau.')
+      + p('Un emplacement accueille 3 personnes, personnes accompagnées et accompagnants compris : un groupe de 7 personnes occupe 3 emplacements.')
+      + (r.vendredi_heure != null ? p('Pour le samedi, le dimanche et le lundi, la demande doit être faite avant le <strong>vendredi ' + r.vendredi_heure + '&nbsp;h</strong>.') : '')
+      + p('Le matériel (Tiralo, Hippocampe, Audioplage…) et l\'accompagnement à la baignade se demandent dans la demande de créneau.')
+      + p('Un groupe qui n\'est pas arrivé 30 minutes après le début du créneau peut perdre ses emplacements, qui sont alors donnés aux personnes présentes. Des absences répétées sans prévenir sont signalées à l\'équipe, qui peut prendre contact avec votre structure.'))
+    : page([
+        tuile('2', 'créneaux max par jour', '2 créneaux maximum par jour.'),
+        tuile('40', 'réservations max par mois', '40 réservations maximum par mois.'),
+        tuile('1&nbsp;+&nbsp;2', 'personne + accompagnants par place', 'Une place : 1 personne en situation de handicap et 2 accompagnants maximum.')
+      ], [
+        regle('bleu', 'inscrit', 'Inscription obligatoire pour réserver'),
+        regle('vert', 'ok', 'Venir sans réserver : possible', 'Les personnes qui ont réservé passent en priorité'),
+        regle('bleu', 'horloge', '30 min de retard = place libérée'),
+        regle('ambre', 'alerte', '3 absences sans prévenir = réservations bloquées', 'Jusqu\'à la fin du mois')
+      ],
+        p('Une place = 1 transat et 2 chaises : 1 personne en situation de handicap et 2 accompagnants maximum.')
+      + p('Sans réservation, arrivez de préférence en début de créneau. Si toutes les places sont occupées, il faudra attendre qu\'un emplacement se libère.')
+      + p('Une réservation non honorée 30 minutes après le début du créneau est annulée : la place est donnée aux personnes présentes.')
+      + p('Après 3 absences sans prévenir dans un même mois, les réservations en ligne sont suspendues jusqu\'au 1er du mois suivant et vos réservations à venir du mois sont annulées. Vous êtes prévenu·e par e-mail. Vous pouvez toujours venir sans réservation pendant cette période.')
+      + p('Si une absence a une raison, répondez à cet e-mail ou écrivez-nous depuis <strong>Contact</strong> : l\'équipe peut lever la suspension.'));
 
   container.innerHTML = ''
     + '<button class="usager-back" id="infos-back">← Accueil</button>'
