@@ -583,6 +583,13 @@ body > header + * { flex: 1 0 auto; width: 100%; }
 .usager-infos-text { font-size: .9375rem; color: var(--text); line-height: 1.5; margin-bottom: 8px; }
 .usager-infos-rule { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; background: rgba(7,114,184,.06); border-left: 3px solid #0772b8; border-radius: 0 8px 8px 0; padding: 10px 12px; font-size: .9rem; color: var(--text); line-height: 1.5; }
 .usager-infos-rule-icon { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; opacity: .75; }
+/* Page Infos : carte « En bref » (horaires sur une ligne + chiffres clés) et règle d'absence en ambre doux */
+h2.usager-card-title { margin-top: 0; }
+.usager-infos-horaire { display: flex; gap: 10px; align-items: center; margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: rgba(7,114,184,.06); font-size: .9375rem; color: var(--text); }
+.usager-infos-liste { margin: 0; padding-left: 20px; font-size: .9375rem; color: var(--text); line-height: 1.5; }
+.usager-infos-liste li + li { margin-top: 6px; }
+.usager-infos-alerte { background: #fff3e0; border: 1px solid #f0b46a; }
+.usager-infos-alerte .usager-card-title { color: #8a4b00; }
 .usager-infos-table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
 .usager-infos-jour { color: var(--text); padding: 6px 0; text-transform: capitalize; }
 .usager-infos-heure { color: var(--text-muted); text-align: right; }
