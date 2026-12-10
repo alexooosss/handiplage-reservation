@@ -95,8 +95,6 @@ async function renderAccueil(container, inscription, showView) {
 
     container.innerHTML = annonceHtml
       + '<h1 class="usager-hello">Bonjour, <span class="usager-hello-name">' + _escA(inscription.prenom) + '</span></h1>'
-      // Responsable sur la plage : rempli par _majResponsable, seulement pendant un créneau en cours
-      + '<p class="usager-responsable" id="usager-responsable" aria-live="polite" hidden></p>'
       + '<div class="usager-summary-row">' + nextCard + passCard + '</div>'
       // Tuiles = vrais boutons : atteignables à la touche Tab, activables avec Entrée ou Espace,
       // annoncés « bouton » par les lecteurs d'écran. Icônes décoratives (alt vide) : le libellé suffit.
@@ -124,14 +122,12 @@ async function renderAccueil(container, inscription, showView) {
       tile.addEventListener('click', function() { showView(tile.dataset.view); });
     });
 
-    _suivreResponsable();
-
   } catch (e) {
     container.innerHTML = '<div class="usager-error">Erreur de chargement : ' + _escA(messageErreur(e)) + '</div>';
   }
 }
 
-// ── Responsable sur la plage ──────────────────────────────────────
+// ── Responsable sur la plage (affiché dans la page Contact) ───────
 // La base (fonction responsable_sur_la_plage) ne renvoie que le prénom et le nom des chef·fes
 // d'équipe présent·es maintenant, et seulement pendant un créneau usager ouvert : rien entre
 // les créneaux, hors saison ou pendant une fermeture. Les usagers ne lisent jamais le planning.
@@ -139,7 +135,7 @@ var _responsableMinuteur = null;
 
 async function _majResponsable() {
   var el = document.getElementById('usager-responsable');
-  if (!el) { clearInterval(_responsableMinuteur); _responsableMinuteur = null; return; }   // on a quitté l'accueil
+  if (!el) { clearInterval(_responsableMinuteur); _responsableMinuteur = null; return; }   // on a quitté la page Contact
   var liste = [];
   try {
     var res = await supabaseClient.rpc('responsable_sur_la_plage');

@@ -192,7 +192,6 @@ var GroupeApp = (function () {
     el.innerHTML = annonceHtml
       + '<h1 class="usager-hello">Bonjour, <span class="usager-hello-name">' + esc(groupe.nom) + '</span></h1>'
       + '<p class="grp-hello-sous">Espace groupe' + (groupe.referent_nom ? ' · ' + esc(groupe.referent_nom) : '') + '</p>'
-      + '<p class="usager-responsable" id="usager-responsable" aria-live="polite" hidden></p>'
       + '<div class="usager-summary-row">' + carteVenue + carte2 + '</div>'
       + '<nav class="usager-tiles" aria-label="Menu principal">'
       + tuile('reserver', 'icone%20r%C3%A9server.svg', 'Demander un créneau',
@@ -210,7 +209,6 @@ var GroupeApp = (function () {
       bascule.querySelector('.usager-annonce-toggle-label').textContent = replie ? 'Afficher' : 'Réduire';
     });
     el.querySelectorAll('.usager-tile[data-view]').forEach(function (t) { t.addEventListener('click', function () { showView(t.dataset.view); }); });
-    if (typeof _suivreResponsable === 'function') _suivreResponsable();
   }
 
   // Grand message (saison terminée…) : même présentation que l'espace usager (classes « um » de usager.css)
@@ -601,6 +599,8 @@ var GroupeApp = (function () {
     var tel = reglages.telephone || CONTACT.telephone, adr = reglages.adresse || CONTACT.adresse, q = encodeURIComponent(adr);
     zone.innerHTML = '<div class="usager-card">'
       + '<div class="usager-card-title">Joindre l’équipe de la Handiplage (CCAS d’Antibes)</div>'
+      // Responsable sur la plage : rempli par _majResponsable (usager-accueil.js), seulement pendant un créneau en cours
+      + '<p class="usager-responsable" id="usager-responsable" aria-live="polite" hidden></p>'
       + '<div class="usager-contact-row"><span class="usager-contact-icon"><img src="icone%20contact.svg" alt=""></span>'
       + '<a href="tel:' + esc(tel.replace(/\s/g, '')) + '" class="usager-contact-link"><span class="sr-only">Téléphone : </span>' + esc(tel) + '</a></div>'
       + '<div class="usager-contact-row"><span class="usager-contact-icon" aria-hidden="true">✉️</span>'
@@ -612,6 +612,7 @@ var GroupeApp = (function () {
       + '<div class="usager-map-wrap"><iframe class="usager-map-iframe" title="Plan : Handiplage d’Antibes, ' + esc(adr) + '" src="https://maps.google.com/maps?q=' + q + '&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>'
       + '<a class="usager-btn usager-btn-primary grp-itineraire" href="https://www.google.com/maps/dir/?api=1&destination=' + q + '" target="_blank" rel="noopener">'
       + 'Obtenir l’itinéraire <span aria-hidden="true">↗</span><span class="sr-only"> dans Google Maps (s’ouvre dans un nouvel onglet)</span></a></div>';
+    if (typeof _suivreResponsable === 'function') _suivreResponsable();
   }
 
   return { init: init, emplacements: emplacements, showView: function (v, p) { showView(v, p); } };

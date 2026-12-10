@@ -118,19 +118,16 @@ body > header + * { flex: 1 0 auto; width: 100%; }
 }
 .usager-hello-name { color: #05559b; }
 @media (min-width: 720px) { .usager-hello { font-size: 1.85rem; margin: 26px 0 20px; } }
-/* Responsable sur la plage (pendant un créneau en cours), sous la salutation */
+/* Responsable sur la plage (pendant un créneau en cours), en tête de la carte Contact */
 .usager-responsable {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  margin: -6px 0 16px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: #fff4e5;
-  border: 1px solid #f5c58a;
-  color: #6b3a00;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid #e3e7ef;
+  color: #1a2340;
   font-size: .9375rem;
-  font-weight: 700;
 }
 .usager-responsable::before {
   content: '';

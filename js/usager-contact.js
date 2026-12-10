@@ -5,6 +5,8 @@ function renderContact(container, inscription, showView) {
     + '<button class="usager-back" id="contact-back">← Accueil</button>'
     + '<div class="usager-card">'
     +   '<div class="usager-card-title">Contact</div>'
+    // Responsable sur la plage : rempli par _majResponsable (usager-accueil.js), seulement pendant un créneau en cours
+    +   '<p class="usager-responsable" id="usager-responsable" aria-live="polite" hidden></p>'
     +   '<div class="usager-contact-row"><span class="usager-contact-icon"><img src="icone%20contact.svg" alt=""></span>'
     +     '<a href="tel:+33492913906" class="usager-contact-link">+33 4 92 91 39 06</a></div>'
     +   '<div class="usager-contact-row"><span class="usager-contact-icon" aria-hidden="true">✉️</span>'
@@ -45,6 +47,8 @@ function renderContact(container, inscription, showView) {
   document.getElementById('contact-back').addEventListener('click', function() {
     showView('accueil');
   });
+
+  if (typeof _suivreResponsable === 'function') _suivreResponsable();
 
   // Venu de « Mon compte » : sujet choisi et début de message à compléter
   if (window._contactPrerempli) {
