@@ -287,6 +287,20 @@
     },
     trombi_retirer: function (a) { tables.trombinoscope = T('trombinoscope').filter(function (x) { return x.user_id !== a.p_user; }); return null; },
     valider_recrue: function (a) { var r = T('recrues').find(function (x) { return x.id === a.p_id; }); if (r) r.statut = 'valide'; return null; },
+    // Visites médicales et sessions PSC1 (migration-recrutement-rdv.sql), version simplifiée : pas de contrôle de rôle
+    choisir_visite: function (a) {
+      var v = a.p_visite ? T('recrutement_visites').find(function (x) { return x.id === a.p_visite; }) : null;
+      if (a.p_visite && !v) erreur('Ce créneau n’existe plus. Choisissez-en un autre.');
+      if (v && v.recrue_id && v.recrue_id !== a.p_recrue) erreur('Ce créneau vient d’être pris. Choisissez-en un autre.');
+      T('recrutement_visites').forEach(function (x) { if (x.recrue_id === a.p_recrue && x !== v) { x.recrue_id = null; x.choisi_at = null; } });
+      if (v) { v.recrue_id = a.p_recrue; v.choisi_at = maintenant(); }
+      var r = T('recrues').find(function (x) { return x.id === a.p_recrue; }); if (r) r.visite_medicale = v ? v.date : null;
+      return null;
+    },
+    choisir_psc1: function (a) {
+      var r = T('recrues').find(function (x) { return x.id === a.p_recrue; }); if (r) r.psc1_session_id = a.p_session || null;
+      return null;
+    },
   };
   // Une erreur levée par une fonction simulée devient une erreur Supabase (message affiché par le site)
   Object.keys(RPC).forEach(function (k) {

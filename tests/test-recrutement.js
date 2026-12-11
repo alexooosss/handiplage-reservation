@@ -1,7 +1,7 @@
 // tests/test-recrutement.js — règles du dossier de recrutement (js/recrutement.js)
 'use strict';
 const assert = require('assert');
-const { libelleMois, formationPsc1, documentsDemandes, verifierDossier, verifierTshirts } = require('../js/recrutement.js');
+const { libelleMois, formationPsc1, documentsDemandes, verifierDossier, verifierTshirts, heureRdv, visitesLibres, sessionsPsc1Proposees, libelleSessionPsc1 } = require('../js/recrutement.js');
 
 // Mois du contrat
 assert.strictEqual(libelleMois(['2026-07', '2026-06']), 'juin et juillet 2026');
@@ -72,5 +72,34 @@ assert.strictEqual(verifierTshirts(3, 2, true, 3).length, 1, "3 t-shirts : 5 ref
   assert.ok(!champs({ ...base, short_taille: "M", tour_tete: "S/M", pointure: 40, tenues: { A1: "L" } }).includes("art-A1"), "article ajouté rempli");
 }
 console.log("✓ tenue réglable");
+
+// Visites médicales et sessions PSC1
+{
+  assert.strictEqual(heureRdv('09:20:00'), '9h20');
+  assert.strictEqual(heureRdv('14:00'), '14h');
+  const auj = '2027-06-01T10:00:00';
+  const visites = [
+    { id: 'a', date: '2027-06-09', heure: '09:40:00', lieu: 'Médecine du travail', recrue_id: null },
+    { id: 'b', date: '2027-06-09', heure: '09:20:00', lieu: 'Médecine du travail', recrue_id: null },
+    { id: 'c', date: '2027-06-09', heure: '10:00:00', lieu: 'Médecine du travail', recrue_id: 'r1' },  // pris
+    { id: 'd', date: '2027-06-01', heure: '15:00:00', lieu: '', recrue_id: null },                    // aujourd'hui : plus proposé
+    { id: 'e', date: '2027-06-03', heure: '08:00:00', lieu: '', recrue_id: null },
+  ];
+  const jours = visitesLibres(visites, auj);
+  assert.deepStrictEqual(jours.map((j) => j.date), ['2027-06-03', '2027-06-09'], 'jours à venir, dans l’ordre');
+  assert.deepStrictEqual(jours[1].creneaux.map((v) => v.id), ['b', 'a'], 'créneaux libres triés par heure, sans le créneau pris');
+  const sessions = [
+    { id: 's1', type: 'initiale', date: '2027-06-12', heure_debut: '08:30', heure_fin: '17:00' },
+    { id: 's2', type: 'recyclage', date: '2027-06-08', heure_debut: '09:00', heure_fin: '12:00' },
+    { id: 's3', type: 'initiale', date: '2027-06-05', date_fin: '2027-06-06', heure_debut: '08:30', heure_fin: '17:00' },
+    { id: 's4', type: 'initiale', date: '2027-05-20' },   // passée
+  ];
+  assert.deepStrictEqual(sessionsPsc1Proposees(sessions, 'initiale', auj).map((s) => s.id), ['s3', 's1']);
+  assert.deepStrictEqual(sessionsPsc1Proposees(sessions, 'recyclage', auj).map((s) => s.id), ['s2']);
+  assert.deepStrictEqual(sessionsPsc1Proposees(sessions, null, auj), [], 'type inconnu : rien de proposé');
+  assert.strictEqual(libelleSessionPsc1(sessions[1]), 'Mardi 8 juin 2027, 9h – 12h');
+  assert.strictEqual(libelleSessionPsc1(sessions[2]), 'Du samedi 5 juin 2027 au dimanche 6 juin 2027, 8h30 – 17h');
+}
+console.log("✓ visites médicales et sessions PSC1");
 
 console.log('✓ test-recrutement.js OK');

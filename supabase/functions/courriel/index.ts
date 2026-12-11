@@ -328,6 +328,40 @@ async function prevenirPieceRefusee(admin: any, id: string) {
   return { success: true, envoyes: 1 }
 }
 
+// Recrutement : la recrue a choisi sa visite médicale ou sa session PSC1 (migration-recrutement-rdv.sql)
+// deno-lint-ignore no-explicit-any
+async function recrueRdv(admin: any, id: string, quoi: string) {
+  const { data: r } = await admin.from('recrues').select('id, prenom, nom, email, psc1_session_id').eq('id', id).single()
+  if (!r?.email) return { success: true, envoyes: 0 }
+  const { data: conf } = await admin.from('recrutement_config').select('telephone_service').eq('id', 1).maybeSingle()
+  const tel = conf?.telephone_service || '04 92 91 38 39'
+  const jour = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  const h = (t: string | null) => String(t ?? '').slice(0, 5).replace(/^0/, '').replace(':00', 'h').replace(':', 'h')
+  let sujet: string, titre: string, details: string[]
+  if (quoi === 'visite') {
+    const { data: v } = await admin.from('recrutement_visites').select('date, heure, lieu').eq('recrue_id', id).maybeSingle()
+    if (!v) return { success: true, envoyes: 0 }
+    sujet = 'Handiplage : votre visite médicale'
+    titre = 'Votre visite médicale est fixée'
+    details = [`Rendez-vous le ${jour(v.date)} à ${h(v.heure)}${v.lieu ? `, ${v.lieu}` : ''}.`, 'Présentez-vous quelques minutes en avance, avec une pièce d’identité.']
+  } else {
+    if (!r.psc1_session_id) return { success: true, envoyes: 0 }
+    const { data: s } = await admin.from('recrutement_psc1_sessions').select('*').eq('id', r.psc1_session_id).maybeSingle()
+    if (!s) return { success: true, envoyes: 0 }
+    const dates = s.date_fin && s.date_fin !== s.date ? `du ${jour(s.date)} au ${jour(s.date_fin)}` : `le ${jour(s.date)}`
+    const heures = s.heure_debut ? `, de ${h(s.heure_debut)}${s.heure_fin ? ` à ${h(s.heure_fin)}` : ''}` : ''
+    sujet = 'Handiplage : votre formation PSC1'
+    titre = s.type === 'recyclage' ? 'Votre recyclage PSC1 est réservé' : 'Votre formation PSC1 est réservée'
+    details = [`${s.type === 'recyclage' ? 'Recyclage PSC1' : 'Formation initiale PSC1'} ${dates}${heures}${s.lieu ? `, ${s.lieu}` : ''}.`]
+  }
+  const site = (Deno.env.get('SITE_URL') ?? 'https://alexooosss.github.io/handiplage-reservation').replace(/\/$/, '')
+  const paragraphes = [`Bonjour ${r.prenom || ''},`.replace(' ,', ','), ...details,
+    `Ce choix est enregistré dans votre dossier de recrutement. Pour le changer, appelez le service au ${tel}.`]
+  await envoyer(admin, { email: r.email, name: `${r.prenom || ''} ${r.nom || ''}`.trim() }, sujet,
+    paragraphes.join('\n\n') + `\n\nMon dossier : ${site}/recrutement.html`, gabarit(titre, paragraphes, { texte: 'Mon dossier', url: `${site}/recrutement.html` }))
+  return { success: true, envoyes: 1 }
+}
+
 // Trombinoscope : un responsable a retiré la photo d'une personne (migration-trombinoscope.sql)
 // deno-lint-ignore no-explicit-any
 async function prevenirPhotoRetiree(admin: any, id: string) {
@@ -903,7 +937,7 @@ Deno.serve(async (req) => {
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
     const { data: s } = await admin.from('taches_secret').select('secret').eq('id', 1).single()
     if (!s || s.secret !== secret) return json({ error: 'Non autorisé' }, 401)
-    let c: { action?: string; id?: string; dates?: string[]; ids?: string[]; changements?: { champ: string; avant: string; apres: string }[] } = {}
+    let c: { action?: string; id?: string; quoi?: string; dates?: string[]; ids?: string[]; changements?: { champ: string; avant: string; apres: string }[] } = {}
     try { c = await req.json() } catch { /* corps vide : bilan */ }
     try {
       if (c.action === 'changements') return json(await envoyerChangements(admin))
@@ -920,6 +954,7 @@ Deno.serve(async (req) => {
       if (c.action === 'groupe_fiche' && c.id) return json(await groupeFicheModifiee(admin, c.id, c.changements ?? []))
       if (c.action === 'groupes_rappels') return json({ success: true, ...(await rappelsGroupes(admin)) })
       if (c.action === 'usagers_conservation') return json(await avisConservation(admin, c.ids ?? []))
+      if (c.action === 'recrue_rdv' && c.id) return json(await recrueRdv(admin, c.id, c.quoi ?? ''))
       return json(await bilan(admin))
     } catch (e) { return json({ error: (e as Error).message }, 500) }
   }

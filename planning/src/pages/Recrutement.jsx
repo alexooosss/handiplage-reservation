@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { UserPlus, Mail, Phone, FileText, Check, X, Printer, Settings, Shirt, ClipboardList, AlertTriangle, CheckCircle2, ExternalLink, Loader2, ChevronRight, History } from "lucide-react";
+import { UserPlus, Mail, Phone, FileText, Check, X, Printer, Settings, Shirt, ClipboardList, AlertTriangle, CheckCircle2, ExternalLink, Loader2, ChevronRight, History, Stethoscope, Trash2, Plus } from "lucide-react";
 import { supabase, RESERVATION_URL } from "../supabase.js";
 import { monthName, pkey, uid, findPerson } from "../data.js";
 import { PageHead, Panel } from "../ui.jsx";
@@ -26,6 +26,29 @@ const formationPsc1 = (r) => {
   const lim = new Date(); lim.setFullYear(lim.getFullYear() - 2);
   return new Date(`${r.psc1_date}T12:00:00`) >= lim ? "Recyclage" : "Formation initiale";
 };
+
+/* ---------- Visites médicales et sessions PSC1 (migration-recrutement-rdv.sql) ---------- */
+const heureFr = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || "")); return m ? `${Number(m[1])}h${m[2] === "00" ? "" : m[2]}` : ""; };
+const jourFr = (iso, annee = false) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", ...(annee ? { year: "numeric" } : {}) });
+const maj1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const ajoutMin = (t, n) => { const [h, m] = t.split(":").map(Number); const x = h * 60 + m + n; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
+// Heures des créneaux d'une plage : de 9:00 à 12:00 toutes les 20 min → 9:00, 9:20 … 11:40 (sans « à » : un seul créneau)
+export const decouperPlage = (de, a, pas) => {
+  if (!/^\d{2}:\d{2}$/.test(de || "")) return [];
+  if (!a || a <= de || !(pas > 0)) return [de];
+  const out = [];
+  for (let t = de; t < a && out.length < 60; t = ajoutMin(t, pas)) out.push(t);
+  return out;
+};
+const TYPES_PSC1 = { initiale: "Formation initiale", recyclage: "Recyclage" };
+const libelleSession = (s) => {
+  if (!s) return "";
+  const dates = s.date_fin && s.date_fin !== s.date ? `Du ${jourFr(s.date)} au ${jourFr(s.date_fin)}` : maj1(jourFr(s.date));
+  const heures = s.heure_debut ? `${heureFr(s.heure_debut)}${s.heure_fin ? ` – ${heureFr(s.heure_fin)}` : ""}` : "";
+  return dates + (heures ? `, ${heures}` : "");
+};
+const aujourdhuiIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const typeCle = (r) => ({ "Formation initiale": "initiale", Recyclage: "recyclage" })[formationPsc1(r)] || null;
 
 // Mois de la saison où la personne figure dans l'équipe du planning
 // La personne est retrouvée par son compte (identifiant fixe) ; le nom ne sert que pour une fiche pas encore reliée
@@ -65,6 +88,7 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
   const [recrues, setRecrues] = useState(null);
   const [docs, setDocs] = useState([]);
   const [config, setConfig] = useState(null);
+  const [rdv, setRdv] = useState({ actif: false, visites: [], sessions: [] });
   const [erreur, setErreur] = useState(false);
   const [onglet, setOnglet] = useState("dossiers");
   const [ouvert, setOuvert] = useState(null);   // id de la recrue affichée dans la fiche
@@ -72,13 +96,19 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
   const saison = Number((season?.open || "").slice(0, 4)) || new Date().getFullYear();
 
   const charger = useCallback(async () => {
-    const [r, d, c] = await Promise.all([
+    const [r, d, c, v, s] = await Promise.all([
       supabase.from("recrues").select("*").order("created_at", { ascending: false }),
       supabase.from("recrue_documents").select("*").order("created_at"),
       supabase.from("recrutement_config").select("*").eq("id", 1).maybeSingle(),
+      supabase.from("recrutement_visites").select("*").order("date").order("heure"),
+      supabase.from("recrutement_psc1_sessions").select("*").order("date"),
     ]);
     if (r.error || d.error) { setErreur(true); setRecrues([]); return; }
     setErreur(false); setRecrues(r.data); setDocs(d.data); setConfig(c.data || {});
+    // Sans la migration « recrutement-rdv » : l'ancien fonctionnement (date de visite saisie à la main)
+    const inscrits = {};
+    r.data.forEach((x) => { if (x.psc1_session_id) inscrits[x.psc1_session_id] = (inscrits[x.psc1_session_id] || 0) + 1; });
+    setRdv({ actif: !v.error && !s.error, visites: v.data || [], sessions: s.data || [], inscrits });
   }, []);
   useEffect(() => { charger(); }, [charger]);
 
@@ -88,7 +118,7 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
     <>
       <PageHead title="Recrutement" sub="Invitez les recrues, vérifiez leurs documents, puis validez leur dossier : la personne rejoint l’équipe et accède à son planning.">
         <div className="seg" role="group" aria-label="Sections du recrutement">
-          {[["dossiers", "Dossiers", ClipboardList], ["inviter", "Inviter", UserPlus], ["anciens", "Anciens", History], ["tenues", "Commande des tenues", Shirt], ["reglages", "Réglages", Settings]].map(([k, l, I]) => (
+          {[["dossiers", "Dossiers", ClipboardList], ["inviter", "Inviter", UserPlus], ["anciens", "Anciens", History], ["rdv", "Visites et PSC1", Stethoscope], ["tenues", "Commande des tenues", Shirt], ["reglages", "Réglages", Settings]].map(([k, l, I]) => (
             <button key={k} aria-pressed={onglet === k} onClick={() => { setOnglet(k); if (k !== "inviter") setPrefill(null); }}><I size={15} />{l}{k === "dossiers" && aVerifier ? ` · ${aVerifier} à vérifier` : ""}</button>
           ))}
         </div>
@@ -97,14 +127,15 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
       {erreur && <div className="note danger" role="alert"><AlertTriangle size={16} /><span>Les dossiers n’ont pas pu être chargés. Vérifiez que la migration « recrutement » a bien été exécutée dans Supabase, puis rechargez la page.</span></div>}
       {recrues === null && <div className="panel empty-state"><Loader2 size={24} className="spin" /><p>Chargement des dossiers…</p></div>}
 
-      {recrues && onglet === "dossiers" && <Dossiers recrues={recrues} docs={docs} months={months} monthTeams={monthTeams} ouvrir={setOuvert} inviter={() => setOnglet("inviter")} say={say} />}
+      {recrues && onglet === "dossiers" && <Dossiers recrues={recrues} docs={docs} rdv={rdv} months={months} monthTeams={monthTeams} ouvrir={setOuvert} inviter={() => setOnglet("inviter")} say={say} />}
       {recrues && onglet === "inviter" && <Inviter key={prefill?.id || "nouveau"} prefill={prefill} months={months} say={say} apres={() => { charger(); setPrefill(null); setOnglet("dossiers"); }} />}
       {onglet === "anciens" && <Vivier saison={saison} say={say} inviter={(v) => { setPrefill(v); setOnglet("inviter"); }} />}
+      {recrues && onglet === "rdv" && <RendezVous rdv={rdv} recrues={recrues} say={say} recharger={charger} />}
       {recrues && onglet === "tenues" && <TenuesCommande recrues={recrues.filter((r) => !r.saison || r.saison === saison)} saison={saison} say={say} recharger={charger} />}
       {recrues && onglet === "reglages" && config && <Reglages config={config} say={say} apres={charger} />}
 
       {ouvert && recrues && (
-        <Fiche key={ouvert} r={recrues.find((x) => x.id === ouvert)} docs={docs.filter((d) => d.recrue_id === ouvert)} config={config || {}}
+        <Fiche key={ouvert} r={recrues.find((x) => x.id === ouvert)} docs={docs.filter((d) => d.recrue_id === ouvert)} config={config || {}} rdv={rdv}
           months={months} archives={archives} monthTeams={monthTeams} setMonthTeams={setMonthTeams} say={say} recharger={charger} chargerComptes={chargerComptes} fermer={() => setOuvert(null)} />
       )}
     </>
@@ -112,7 +143,7 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
 }
 
 /* ---------- Liste des dossiers ---------- */
-function Dossiers({ recrues, docs, months = [], monthTeams = {}, ouvrir, inviter, say }) {
+function Dossiers({ recrues, docs, rdv, months = [], monthTeams = {}, ouvrir, inviter, say }) {
   if (!recrues.length) {
     return (
       <div className="panel empty-state">
@@ -149,8 +180,16 @@ function Dossiers({ recrues, docs, months = [], monthTeams = {}, ouvrir, inviter
                     {r.statut === "invite" && <button className="btn btn-quiet btn-sm rec-renvoyer" onClick={() => renvoyerInvitation(r, say)}><Mail size={14} />Renvoyer<span className="sr"> l’invitation à {nomComplet(r)}</span></button>}
                   </td>
                   <td>{a.valides} / {a.attendus} validés{a.aVerifier ? ` · ${a.aVerifier} à vérifier` : ""}{a.refuses ? ` · ${a.refuses} refusé${a.refuses > 1 ? "s" : ""}` : ""}</td>
-                  <td>{formationPsc1(r) || "—"}{r.formation_psc1 ? " ✓" : ""}</td>
-                  <td>{r.visite_medicale ? dateFr(r.visite_medicale) : "—"}</td>
+                  <td>{(() => {
+                    const s = rdv.actif && rdv.sessions.find((x) => x.id === r.psc1_session_id);
+                    return <>{formationPsc1(r) || "—"}{r.formation_psc1 ? " ✓" : ""}
+                      {s ? <span className="rec-equipe-txt">{maj1(jourFr(s.date))}</span> : rdv.actif && formationPsc1(r) && r.statut !== "valide" && !r.formation_psc1 ? <span className="rec-equipe-txt ambre">Session à choisir</span> : null}</>;
+                  })()}</td>
+                  <td>{(() => {
+                    const v = rdv.actif && rdv.visites.find((x) => x.recrue_id === r.id);
+                    if (v) return <>{dateFr(v.date)}<span className="rec-equipe-txt">à {heureFr(v.heure)}</span></>;
+                    return r.visite_medicale ? dateFr(r.visite_medicale) : "—";
+                  })()}</td>
                 </tr>
               );
             })}
@@ -209,9 +248,13 @@ function Inviter({ months, say, apres, prefill }) {
 }
 
 /* ---------- Fiche d'une recrue ---------- */
-function Fiche({ r, docs, config, months = [], archives = [], monthTeams, setMonthTeams, say, recharger, chargerComptes, fermer }) {
+function Fiche({ r, docs, config, rdv = { actif: false, visites: [], sessions: [] }, months = [], archives = [], monthTeams, setMonthTeams, say, recharger, chargerComptes, fermer }) {
   const [motifs, setMotifs] = useState({});
   const [admin, setAdmin] = useState({ visite_medicale: r?.visite_medicale || "", formation_handiplagiste: !!r?.formation_handiplagiste, formation_psc1: !!r?.formation_psc1, note_interne: r?.note_interne || "" });
+  // Rendez-vous choisis (par la recrue ou attribués ici) : modifiables par le ou la responsable, sans e-mail
+  const maVisite = rdv.visites.find((v) => v.recrue_id === r?.id) || null;
+  const [visiteSel, setVisiteSel] = useState(maVisite?.id || "");
+  const [sessionSel, setSessionSel] = useState(r?.psc1_session_id || "");
   const [occupe, setOccupe] = useState(false);
   const [vue, setVue] = useState(null);         // index du document ouvert dans la visionneuse
   // Liens temporaires vers les fichiers, demandés un par un, seulement quand un document est affiché
@@ -239,9 +282,21 @@ function Fiche({ r, docs, config, months = [], archives = [], monthTeams, setMon
     return true;
   };
   const enregistrerAdmin = async () => {
-    const { error } = await supabase.from("recrues").update({ ...admin, visite_medicale: admin.visite_medicale || null }).eq("id", r.id);
+    // Avec les rendez-vous, la date de visite vient du créneau choisi (choisir_visite), pas d'une saisie libre
+    const { visite_medicale, ...suivi } = admin;
+    const { error } = await supabase.from("recrues").update(rdv.actif ? suivi : { ...suivi, visite_medicale: visite_medicale || null }).eq("id", r.id);
     if (error) { say("Enregistrement impossible."); return; }
-    await recharger(); say("Suivi enregistré.");
+    if (rdv.actif && visiteSel !== (maVisite?.id || "")) {
+      const { error: e } = await supabase.rpc("choisir_visite", { p_recrue: r.id, p_visite: visiteSel || null });
+      if (e) { await recharger(); say(`Visite médicale non enregistrée : ${e.message}`); return; }
+    }
+    if (rdv.actif && sessionSel !== (r.psc1_session_id || "")) {
+      const { error: e } = await supabase.rpc("choisir_psc1", { p_recrue: r.id, p_session: sessionSel || null });
+      if (e) { await recharger(); say(`Session PSC1 non enregistrée : ${e.message}`); return; }
+    }
+    await recharger();
+    say(rdv.actif && (visiteSel !== (maVisite?.id || "") || sessionSel !== (r.psc1_session_id || ""))
+      ? `Suivi enregistré. Pensez à prévenir ${r.prenom} du changement par téléphone.` : "Suivi enregistré.");
   };
   // Valider : la personne rejoint l'équipe de chaque mois du contrat, puis son compte devient handiplagiste
   const valider = async () => {
@@ -316,6 +371,7 @@ function Fiche({ r, docs, config, months = [], archives = [], monthTeams, setMon
           </section>
           <section><h3 className="rec-h3">4. PSC1</h3>
             {ligne("PSC1", r.psc1_possede === null ? null : r.psc1_possede ? `Oui, le ${dateFr(r.psc1_date)}` : "Non")}{ligne("Formation à suivre", formationPsc1(r))}
+            {rdv.actif && ligne("Session", (() => { const x = rdv.sessions.find((y) => y.id === r.psc1_session_id); return x ? `${libelleSession(x)}${x.lieu ? ` · ${x.lieu}` : ""}` : "Pas encore choisie"; })())}
           </section>
 
           <section><h3 className="rec-h3">5. Documents · {a.valides} / {a.attendus} validés</h3>
@@ -353,7 +409,32 @@ function Fiche({ r, docs, config, months = [], archives = [], monthTeams, setMon
 
           <section><h3 className="rec-h3">Suivi par le responsable</h3>
             <div className="stack" style={{ gap: 10 }}>
-              <label className="field"><span className="field-label">Date de la visite médicale</span><input className="input" type="date" value={admin.visite_medicale || ""} onChange={(e) => setAdmin({ ...admin, visite_medicale: e.target.value })} /></label>
+              {rdv.actif ? (() => {
+                const auj = aujourdhuiIso();
+                const libres = rdv.visites.filter((v) => v.id === maVisite?.id || (!v.recrue_id && v.date >= auj));
+                const type = typeCle(r);
+                const inscrits = (id) => (rdv.inscrits?.[id] || 0);
+                const options = (t) => rdv.sessions.filter((s) => s.type === t && (s.id === r.psc1_session_id || s.date >= auj));
+                return <>
+                  <label className="field"><span className="field-label">Visite médicale</span>
+                    <select className="select" value={visiteSel} onChange={(e) => setVisiteSel(e.target.value)}>
+                      <option value="">Aucun rendez-vous</option>
+                      {libres.map((v) => <option key={v.id} value={v.id}>{maj1(jourFr(v.date))} à {heureFr(v.heure)}{v.lieu ? ` · ${v.lieu}` : ""}</option>)}
+                    </select>
+                    <span className="hint">{maVisite ? `Rendez-vous ${maVisite.choisi_at ? "fixé" : "attribué"}. Un changement ici n’envoie pas d’e-mail : prévenez ${r.prenom} par téléphone.` : "Créneaux libres créés dans l’onglet « Visites et PSC1 »."}</span>
+                  </label>
+                  <label className="field"><span className="field-label">Session PSC1{type ? ` (conseillée : ${TYPES_PSC1[type].toLowerCase()})` : ""}</span>
+                    <select className="select" value={sessionSel} onChange={(e) => setSessionSel(e.target.value)}>
+                      <option value="">Aucune session</option>
+                      {Object.entries(TYPES_PSC1).map(([t, l]) => options(t).length > 0 && (
+                        <optgroup key={t} label={l}>{options(t).map((s) => <option key={s.id} value={s.id}>{libelleSession(s)}{s.lieu ? ` · ${s.lieu}` : ""} · {inscrits(s.id)} inscrit·e{inscrits(s.id) > 1 ? "s" : ""}</option>)}</optgroup>
+                      ))}
+                    </select>
+                  </label>
+                </>;
+              })() : (
+                <label className="field"><span className="field-label">Date de la visite médicale</span><input className="input" type="date" value={admin.visite_medicale || ""} onChange={(e) => setAdmin({ ...admin, visite_medicale: e.target.value })} /></label>
+              )}
               <label className="check"><input type="checkbox" checked={admin.formation_handiplagiste} onChange={(e) => setAdmin({ ...admin, formation_handiplagiste: e.target.checked })} />Formation Handiplagiste suivie</label>
               <label className="check"><input type="checkbox" checked={admin.formation_psc1} onChange={(e) => setAdmin({ ...admin, formation_psc1: e.target.checked })} />Formation PSC1 suivie ({formationPsc1(r)?.toLowerCase() || "à déterminer"})</label>
               <label className="field"><span className="field-label">Note interne</span><textarea className="input" rows={2} value={admin.note_interne} onChange={(e) => setAdmin({ ...admin, note_interne: e.target.value })} /></label>
@@ -430,10 +511,174 @@ function Reglages({ config, say, apres }) {
         <div className="split">{champ("limite_tenue", "Date limite pour les tailles de tenue", "date")}{champ("limite_documents", "Date limite pour les documents", "date")}</div>
         <div className="split">{champ("telephone_service", "Téléphone du service")}{champ("email_service", "E-mail du service", "email")}</div>
         {champ("formation_handiplagiste", "Formation Handiplagiste (date, horaires, lieu)", "textarea", "Ex. : jeudi 11 juin 2026 de 8h30 à 17h, base nautique, bd James Wyllie.")}
-        {champ("psc1_recyclage", "Recyclage PSC1 (dates)", "textarea", "Pour les personnes titulaires d’un PSC1 depuis moins de 2 ans.")}
-        {champ("psc1_initiale", "Formation initiale PSC1 (dates)", "textarea", "Pour les personnes sans PSC1, ou titulaires depuis plus de 2 ans.")}
+        <p className="hint" style={{ margin: 0 }}>Les sessions PSC1 et les rendez-vous de visite médicale se créent dans l’onglet « Visites et PSC1 » du Recrutement : les recrues y choisissent leur date.</p>
         <button className="btn btn-primary" style={{ alignSelf: "flex-start" }} onClick={enregistrer}>Enregistrer</button>
       </div>
     </Panel>
+  );
+}
+
+/* ---------- Visites médicales et sessions PSC1 ---------- */
+function RendezVous({ rdv, recrues, say, recharger }) {
+  const auj = aujourdhuiIso();
+  const [passes, setPasses] = useState(false);
+  const [v, setV] = useState({ date: "", de: "09:00", a: "12:00", pas: 20, lieu: "" });
+  const [s, setS] = useState({ type: "initiale", date: "", date_fin: "", heure_debut: "08:30", heure_fin: "17:00", lieu: "" });
+  const [occupe, setOccupe] = useState(false);
+  const nomDe = (id) => { const r = recrues.find((x) => x.id === id); return r ? nomComplet(r) : "Recrue"; };
+  const heures = decouperPlage(v.de, v.a, Number(v.pas));
+  const existe = (h) => rdv.visites.some((x) => x.date === v.date && String(x.heure).slice(0, 5) === h);
+  const nouvelles = heures.filter((h) => !existe(h));
+
+  if (!rdv.actif) {
+    return <div className="note warn" role="alert"><AlertTriangle size={16} /><span>Pour proposer des dates aux recrues, exécutez d’abord la migration « migration-recrutement-rdv.sql » dans Supabase, puis rechargez la page.</span></div>;
+  }
+
+  const creerVisites = async (e) => {
+    e.preventDefault();
+    if (!v.date) { say("Choisissez la date des rendez-vous."); return; }
+    if (!nouvelles.length) { say(heures.length ? "Ces créneaux existent déjà." : "Indiquez l’heure du premier rendez-vous."); return; }
+    setOccupe(true);
+    const { error } = await supabase.from("recrutement_visites").insert(nouvelles.map((h) => ({ date: v.date, heure: h, lieu: v.lieu.trim() })));
+    setOccupe(false);
+    if (error) { say("Les créneaux n’ont pas pu être créés."); return; }
+    await recharger();
+    setV({ ...v, date: "" });
+    say(`${nouvelles.length} créneau${nouvelles.length > 1 ? "x" : ""} de visite médicale ajouté${nouvelles.length > 1 ? "s" : ""} le ${jourFr(v.date)}. Les recrues peuvent les choisir dans leur dossier.`);
+  };
+  const supprimerVisite = async (x) => {
+    if (x.recrue_id && !window.confirm(`${nomDe(x.recrue_id)} a choisi ce rendez-vous. Le supprimer quand même ? Pensez à prévenir la personne par téléphone : elle pourra en choisir un autre.`)) return;
+    const { error } = await supabase.from("recrutement_visites").delete().eq("id", x.id);
+    if (error) { say("Le créneau n’a pas pu être supprimé."); return; }
+    await recharger(); say(x.recrue_id ? `Rendez-vous supprimé. Prévenez ${nomDe(x.recrue_id)} par téléphone.` : "Créneau supprimé.");
+  };
+  const supprimerLibres = async (date, liste) => {
+    const libres = liste.filter((x) => !x.recrue_id);
+    if (!libres.length || !window.confirm(`Supprimer les ${libres.length} créneau${libres.length > 1 ? "x" : ""} libre${libres.length > 1 ? "s" : ""} du ${jourFr(date)} ? Les rendez-vous déjà pris sont gardés.`)) return;
+    const { error } = await supabase.from("recrutement_visites").delete().in("id", libres.map((x) => x.id));
+    if (error) { say("Les créneaux n’ont pas pu être supprimés."); return; }
+    await recharger(); say("Créneaux libres supprimés.");
+  };
+  const creerSession = async (e) => {
+    e.preventDefault();
+    if (!s.date) { say("Choisissez la date de la session."); return; }
+    if (s.date_fin && s.date_fin < s.date) { say("La date de fin est avant la date de début."); return; }
+    setOccupe(true);
+    const { error } = await supabase.from("recrutement_psc1_sessions").insert({ type: s.type, date: s.date, date_fin: s.date_fin || null, heure_debut: s.heure_debut || null, heure_fin: s.heure_fin || null, lieu: s.lieu.trim() });
+    setOccupe(false);
+    if (error) { say("La session n’a pas pu être créée."); return; }
+    await recharger(); say(`Session ajoutée : ${TYPES_PSC1[s.type].toLowerCase()}, ${jourFr(s.date)}.`);
+    setS({ ...s, date: "", date_fin: "" });
+  };
+  const supprimerSession = async (x, inscrits) => {
+    const msg = inscrits.length
+      ? `${inscrits.length} recrue${inscrits.length > 1 ? "s ont" : " a"} choisi cette session (${inscrits.map(nomComplet).join(", ")}). La supprimer quand même ? Pensez à les prévenir par téléphone : ${inscrits.length > 1 ? "elles pourront" : "la personne pourra"} en choisir une autre.`
+      : "Supprimer cette session ?";
+    if (!window.confirm(msg)) return;
+    const { error } = await supabase.from("recrutement_psc1_sessions").delete().eq("id", x.id);
+    if (error) { say("La session n’a pas pu être supprimée."); return; }
+    await recharger(); say(inscrits.length ? `Session supprimée. Prévenez ${inscrits.map((r) => r.prenom).join(", ")} par téléphone.` : "Session supprimée.");
+  };
+
+  // Visites regroupées par jour ; les jours passés sont masqués sauf demande
+  const jours = {};
+  rdv.visites.filter((x) => passes || x.date >= auj).forEach((x) => { (jours[x.date] = jours[x.date] || []).push(x); });
+  const sessions = rdv.sessions.filter((x) => passes || (x.date_fin || x.date) >= auj)
+    .sort((a, b) => (a.date + (a.heure_debut || "")).localeCompare(b.date + (b.heure_debut || "")));
+  const ilYaDuPasse = rdv.visites.some((x) => x.date < auj) || rdv.sessions.some((x) => (x.date_fin || x.date) < auj);
+  // Recrues de la saison sans rendez-vous : à relancer
+  const sansVisite = recrues.filter((r) => r.statut !== "valide" && !rdv.visites.some((x) => x.recrue_id === r.id)).length;
+  const sansSession = recrues.filter((r) => r.statut !== "valide" && !r.psc1_session_id).length;
+
+  return (
+    <div className="stack" style={{ gap: 18 }}>
+      <p className="hint" style={{ margin: 0 }}>
+        Créez les rendez-vous de visite médicale (un par personne) et les sessions PSC1. Chaque recrue choisit dans son dossier : la visite parmi les créneaux libres,
+        la session PSC1 selon sa situation (recyclage si PSC1 de moins de 2 ans, sinon formation initiale). Elle reçoit un e-mail de confirmation ; pour changer, elle appelle le service.
+        {(sansVisite || sansSession) ? ` Dossiers en cours sans visite : ${sansVisite} · sans session PSC1 : ${sansSession}.` : ""}
+      </p>
+      {ilYaDuPasse && <label className="check" style={{ alignSelf: "flex-start" }}><input type="checkbox" checked={passes} onChange={(e) => setPasses(e.target.checked)} />Afficher aussi les dates passées</label>}
+
+      <Panel title="Visites médicales">
+        <form className="rdv-form" onSubmit={creerVisites} noValidate>
+          <label className="field"><span className="field-label">Date</span><input className="input" type="date" value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} /></label>
+          <label className="field"><span className="field-label">De</span><input className="input" type="time" value={v.de} onChange={(e) => setV({ ...v, de: e.target.value })} /></label>
+          <label className="field"><span className="field-label">À</span><input className="input" type="time" value={v.a} onChange={(e) => setV({ ...v, a: e.target.value })} /></label>
+          <label className="field"><span className="field-label">Un rendez-vous toutes les</span>
+            <select className="select" value={v.pas} onChange={(e) => setV({ ...v, pas: Number(e.target.value) })}>{[10, 15, 20, 30, 45, 60].map((p) => <option key={p} value={p}>{p} min</option>)}</select>
+          </label>
+          <label className="field rdv-lieu"><span className="field-label">Lieu</span><input className="input" value={v.lieu} placeholder="ex. Médecine du travail, 12 rue…" onChange={(e) => setV({ ...v, lieu: e.target.value })} /></label>
+          <div className="rdv-form-fin">
+            <span className="hint">{!v.date || !heures.length ? "Pour un seul rendez-vous, laissez « À » vide ou égal à « De »."
+              : !nouvelles.length ? "Ces rendez-vous existent déjà ce jour-là."
+              : `${nouvelles.length} rendez-vous : ${nouvelles.map(heureFr).join(", ")}${nouvelles.length < heures.length ? ` (${heures.length - nouvelles.length} déjà créé${heures.length - nouvelles.length > 1 ? "s" : ""})` : ""}`}</span>
+            <button className="btn btn-primary" type="submit" disabled={occupe}><Plus size={16} />Créer {nouvelles.length > 1 ? `les ${nouvelles.length} rendez-vous` : "le rendez-vous"}</button>
+          </div>
+        </form>
+        {!Object.keys(jours).length && <p className="muted" style={{ marginTop: 14 }}>Aucun rendez-vous à venir.</p>}
+        <div className="rdv-jours">
+          {Object.keys(jours).sort().map((d) => {
+            const liste = jours[d];
+            const pris = liste.filter((x) => x.recrue_id).length;
+            // Un seul lieu dans la journée : affiché une fois sous la date
+            const lieux = [...new Set(liste.map((x) => x.lieu).filter(Boolean))];
+            return (
+              <section key={d} className={`rdv-jour${d < auj ? " passe" : ""}`}>
+                <header>
+                  <h3>{maj1(jourFr(d, true))}</h3>
+                  <span className="muted">{pris} / {liste.length} pris</span>
+                  {lieux.length === 1 && <p className="rdv-jour-lieu">{lieux[0]}</p>}
+                </header>
+                <ul className="rdv-creneaux">
+                  {liste.map((x) => (
+                    <li key={x.id} className={x.recrue_id ? "pris" : ""}>
+                      <b>{heureFr(x.heure)}</b>
+                      <span>{x.recrue_id ? nomDe(x.recrue_id) : "Libre"}{lieux.length > 1 && x.lieu ? <small> · {x.lieu}</small> : null}</span>
+                      <button className="icon-btn" aria-label={`Supprimer le rendez-vous de ${heureFr(x.heure)}`} onClick={() => supprimerVisite(x)}><Trash2 size={15} /></button>
+                    </li>
+                  ))}
+                </ul>
+                {liste.length > pris && d >= auj && <button className="btn btn-quiet btn-sm rdv-vider" onClick={() => supprimerLibres(d, liste)}><Trash2 size={14} />Supprimer les créneaux libres</button>}
+              </section>
+            );
+          })}
+        </div>
+      </Panel>
+
+      <Panel title="Sessions PSC1">
+        <form className="rdv-form" onSubmit={creerSession} noValidate>
+          <label className="field"><span className="field-label">Type</span>
+            <select className="select" value={s.type} onChange={(e) => setS({ ...s, type: e.target.value })}>{Object.entries(TYPES_PSC1).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          </label>
+          <label className="field"><span className="field-label">Date</span><input className="input" type="date" value={s.date} onChange={(e) => setS({ ...s, date: e.target.value })} /></label>
+          <label className="field"><span className="field-label">Jusqu’au (facultatif)</span><input className="input" type="date" value={s.date_fin} min={s.date || undefined} onChange={(e) => setS({ ...s, date_fin: e.target.value })} /></label>
+          <label className="field"><span className="field-label">De</span><input className="input" type="time" value={s.heure_debut} onChange={(e) => setS({ ...s, heure_debut: e.target.value })} /></label>
+          <label className="field"><span className="field-label">À</span><input className="input" type="time" value={s.heure_fin} onChange={(e) => setS({ ...s, heure_fin: e.target.value })} /></label>
+          <label className="field rdv-lieu"><span className="field-label">Lieu</span><input className="input" value={s.lieu} placeholder="ex. Caserne des pompiers, av. …" onChange={(e) => setS({ ...s, lieu: e.target.value })} /></label>
+          <div className="rdv-form-fin">
+            <span className="hint">Pas de limite de places : le nombre d’inscrit·es s’affiche ci-dessous.</span>
+            <button className="btn btn-primary" type="submit" disabled={occupe}><Plus size={16} />Ajouter la session</button>
+          </div>
+        </form>
+        {!sessions.length && <p className="muted" style={{ marginTop: 14 }}>Aucune session à venir.</p>}
+        {sessions.length > 0 && (
+          <ul className="rdv-sessions">
+            {sessions.map((x) => {
+              const inscrits = recrues.filter((r) => r.psc1_session_id === x.id);
+              return (
+                <li key={x.id} className={(x.date_fin || x.date) < auj ? "passe" : ""}>
+                  <span className={`chip ${x.type === "recyclage" ? "brand" : "neutral"}`}>{TYPES_PSC1[x.type]}</span>
+                  <div className="rdv-session-txt">
+                    <b>{libelleSession(x)}</b>{x.lieu && <span className="muted"> · {x.lieu}</span>}
+                    <div className="rdv-inscrits">{inscrits.length ? `${inscrits.length} inscrit·e${inscrits.length > 1 ? "s" : ""} : ${inscrits.map(nomComplet).join(", ")}` : "Aucun·e inscrit·e"}</div>
+                  </div>
+                  <button className="icon-btn" aria-label={`Supprimer la session du ${jourFr(x.date)}`} onClick={() => supprimerSession(x, inscrits)}><Trash2 size={15} /></button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
+    </div>
   );
 }

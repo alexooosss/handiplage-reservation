@@ -31,10 +31,12 @@
   <section class="pub-card rec-rappels" aria-labelledby="rappels-titre">
     <h2 class="pub-card-title" id="rappels-titre">À faire aussi</h2>
     <ul class="rec-liste">
-      <li>Appelez le service au <a id="rec-tel" href="#"></a> pour vous inscrire à la formation PSC1 et pour fixer votre visite médicale d'embauche.</li>
+      <li id="rec-appel">Appelez le service au <a id="rec-tel" href="#"></a> pour vous inscrire à la formation PSC1 et pour fixer votre visite médicale d'embauche.</li>
       <li id="rec-formation-handi" hidden></li>
       <li id="rec-formation-psc1" hidden></li>
     </ul>
+    <!-- Visite médicale : choix d'un créneau proposé par les responsables -->
+    <div class="rec-rdv" id="rec-visite" hidden></div>
   </section>
 
   <div id="rec-erreurs" class="pub-errors" tabindex="-1"></div>
@@ -113,6 +115,8 @@
         <input type="date" id="r-psc1-date" aria-required="true">
       </div>
       <p class="rec-psc1-conseil" id="rec-psc1-conseil" role="status"></p>
+      <!-- Sessions PSC1 proposées d'après la réponse ci-dessus -->
+      <div class="rec-rdv" id="rec-psc1-sessions" hidden></div>
     </section>
 
     <section class="pub-card">

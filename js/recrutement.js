@@ -96,8 +96,48 @@ function verifierTshirts(coton, antiuv, obligatoire, total) {
   return [];
 }
 
+/* ── Visites médicales et sessions PSC1 (migration-recrutement-rdv.sql) ── */
+
+// « 09:20:00 » → « 9h20 » ; « 14:00 » → « 14h »
+function heureRdv(t) {
+  var m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+  return m ? Number(m[1]) + 'h' + (m[2] === '00' ? '' : m[2]) : '';
+}
+// « 2027-06-09 » → « mardi 9 juin 2027 »
+function jourRdv(iso) {
+  return iso ? new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+}
+function _isoJour(d) { d = d ? new Date(d) : new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+// Créneaux de visite libres à partir de demain, regroupés par jour : [{ date, creneaux: [...] }]
+function visitesLibres(visites, aujourdhui) {
+  var auj = _isoJour(aujourdhui), jours = {};
+  (visites || []).filter(function (v) { return !v.recrue_id && v.date > auj; })
+    .sort(function (a, b) { return (a.date + a.heure).localeCompare(b.date + b.heure); })
+    .forEach(function (v) { (jours[v.date] = jours[v.date] || []).push(v); });
+  return Object.keys(jours).sort().map(function (d) { return { date: d, creneaux: jours[d] }; });
+}
+
+// Sessions PSC1 proposées : celles du type de la personne, à partir de demain, dans l'ordre des dates
+function sessionsPsc1Proposees(sessions, type, aujourdhui) {
+  if (!type) return [];
+  var auj = _isoJour(aujourdhui);
+  return (sessions || []).filter(function (s) { return s.type === type && s.date > auj; })
+    .sort(function (a, b) { return (a.date + (a.heure_debut || '')).localeCompare(b.date + (b.heure_debut || '')); });
+}
+
+// « Samedi 6 juin 2027, 8h30 – 17h » ; sur plusieurs jours : « Du samedi 6 juin 2027 au dimanche 7 juin 2027, … »
+function libelleSessionPsc1(s) {
+  if (!s) return '';
+  var dates = s.date_fin && s.date_fin !== s.date ? 'Du ' + jourRdv(s.date) + ' au ' + jourRdv(s.date_fin) : jourRdv(s.date);
+  dates = dates.charAt(0).toUpperCase() + dates.slice(1);
+  var heures = s.heure_debut ? heureRdv(s.heure_debut) + (s.heure_fin ? ' – ' + heureRdv(s.heure_fin) : '') : '';
+  return dates + (heures ? ', ' + heures : '');
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { REC_DOCUMENTS: REC_DOCUMENTS, libelleMois: libelleMois, formationPsc1: formationPsc1, documentsDemandes: documentsDemandes, verifierDossier: verifierDossier, verifierTshirts: verifierTshirts };
+  module.exports = { REC_DOCUMENTS: REC_DOCUMENTS, libelleMois: libelleMois, formationPsc1: formationPsc1, documentsDemandes: documentsDemandes, verifierDossier: verifierDossier, verifierTshirts: verifierTshirts,
+    heureRdv: heureRdv, jourRdv: jourRdv, visitesLibres: visitesLibres, sessionsPsc1Proposees: sessionsPsc1Proposees, libelleSessionPsc1: libelleSessionPsc1 };
 }
 
 /* ─────────────── Page ─────────────── */
@@ -122,6 +162,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
 
   var recrueId = session.user.app_metadata.recrue_id;
   var dossier = null, docs = [], config = {}, articles = null;
+  // Visites médicales et sessions PSC1 ; rdvActif = false tant que la migration n'est pas passée (ancien fonctionnement)
+  var visites = [], sessionsPsc1 = [], rdvActif = false;
+
+  async function chargerRdv() {
+    var v = await supabaseClient.from('recrutement_visites').select('*').order('date').order('heure');
+    var s = await supabaseClient.from('recrutement_psc1_sessions').select('*').order('date');
+    rdvActif = !v.error && !s.error;
+    visites = v.data || []; sessionsPsc1 = s.data || [];
+  }
 
   async function charger() {
     var r = await supabaseClient.from('recrues').select('*').eq('id', recrueId).single();
@@ -133,6 +182,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     config = c.data || {};
     var a = await supabaseClient.from('tenues_articles').select('*').order('ordre');
     articles = a.error || !(a.data || []).length ? null : a.data;
+    await chargerRdv();
   }
 
   try { await charger(); }
@@ -170,6 +220,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     if (b) b.addEventListener('click', signOut);
     var fige = dossier.statut === 'valide';
     document.querySelectorAll('#rec-form input, #rec-form select, #rec-form button, #rec-envoyer').forEach(function (el) { el.disabled = fige; });
+    // Session PSC1 choisie : les réponses PSC1 restent figées
+    if (rdvActif && dossier.psc1_session_id) document.querySelectorAll('input[name="psc1"], #r-psc1-date').forEach(function (el) { el.disabled = true; });
     $('rec-envoyer').textContent = dossier.statut === 'envoye' ? 'Renvoyer mon dossier' : 'Envoyer mon dossier';
   }
 
@@ -244,12 +296,118 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     $('rec-total').textContent = (d.tshirt_coton !== null || d.tshirt_antiuv !== null) ? 'Total : ' + total + ' / ' + nbT + (total === nbT ? ' ✓' : '') : '';
     $('bloc-psc1-date').hidden = d.psc1_possede !== true;
     var f = d.psc1_possede === null ? null : formationPsc1(d.psc1_possede, d.psc1_date);
-    var txt = '';
-    if (f === 'recyclage') txt = 'Vous suivrez la formation de recyclage PSC1' + (config.psc1_recyclage ? ' : ' + config.psc1_recyclage : '.');
-    if (f === 'initiale') txt = 'Vous suivrez la formation initiale PSC1' + (config.psc1_initiale ? ' : ' + config.psc1_initiale : '.');
-    $('rec-psc1-conseil').textContent = txt;
+    var nomF = f === 'recyclage' ? 'la formation de recyclage PSC1' : 'la formation initiale PSC1';
+    var txt = '', resume = '';
+    var choisie = rdvActif && dossier.psc1_session_id ? sessionsPsc1.find(function (s) { return s.id === dossier.psc1_session_id; }) : null;
+    if (choisie) {
+      resume = (choisie.type === 'recyclage' ? 'Recyclage PSC1' : 'Formation initiale PSC1') + ' : ' + libelleSessionPsc1(choisie) + (choisie.lieu ? ', ' + choisie.lieu : '') + '.';
+    } else if (f && rdvActif) {
+      txt = 'Vous suivrez ' + nomF + '.';
+      resume = 'Formation PSC1 : choisissez votre session dans la partie 4.';
+    } else if (f) {
+      // Ancien fonctionnement (dates écrites dans les réglages), tant que la migration n'est pas passée
+      var dates = f === 'recyclage' ? config.psc1_recyclage : config.psc1_initiale;
+      txt = 'Vous suivrez ' + nomF + (dates ? ' : ' + dates : '.');
+      resume = txt;
+    }
+    $('rec-psc1-conseil').textContent = choisie ? '' : txt;
     var li = $('rec-formation-psc1');
-    li.hidden = !txt; li.textContent = txt;
+    li.hidden = !resume; li.textContent = resume;
+    if (rdvActif) afficherSessionsPsc1(f, choisie);
+  }
+
+  /* ── Visite médicale et session PSC1 : la recrue choisit parmi les dates des responsables ── */
+  var telService = function () { return config.telephone_service || '04 92 91 38 39'; };
+  var lienTel = function () { return '<a href="tel:' + telService().replace(/\s/g, '') + '">' + esc(telService()) + '</a>'; };
+  var maj1 = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+  function afficherVisite() {
+    var zone = $('rec-visite');
+    if (!rdvActif) { zone.hidden = true; return; }
+    $('rec-appel').hidden = true;
+    zone.hidden = false;
+    var mienne = visites.find(function (v) { return v.recrue_id === recrueId; });
+    var titre = '<h3 class="rec-rdv-titre">Ma visite médicale d\'embauche</h3>';
+    if (mienne) {
+      zone.innerHTML = titre + '<p class="rec-rdv-ok"><span aria-hidden="true">✓</span> <strong>' + esc(maj1(jourRdv(mienne.date))) + ' à ' + heureRdv(mienne.heure) + '</strong>'
+        + (mienne.lieu ? ', ' + esc(mienne.lieu) : '') + '.</p>'
+        + '<p class="pub-hint">Pour changer de rendez-vous, appelez le service au ' + lienTel() + '.</p>';
+      return;
+    }
+    var jours = visitesLibres(visites);
+    if (!jours.length) {
+      zone.innerHTML = titre + '<p class="pub-hint">Les rendez-vous ne sont pas encore proposés. Revenez bientôt, ou appelez le service au ' + lienTel() + '.</p>';
+      return;
+    }
+    zone.innerHTML = titre + '<p class="pub-hint">Choisissez un rendez-vous. Une fois confirmé, il ne peut être changé que par téléphone.</p>'
+      + '<fieldset class="rec-rdv-choix"><legend class="sr-only">Rendez-vous de visite médicale disponibles</legend>'
+      + jours.map(function (j) {
+          var lieux = j.creneaux.map(function (v) { return v.lieu; }).filter(function (l, i, t) { return l && t.indexOf(l) === i; });
+          return '<div class="rec-rdv-jour"><p class="rec-rdv-date">' + esc(maj1(jourRdv(j.date))) + (lieux.length === 1 ? ' <span>· ' + esc(lieux[0]) + '</span>' : '') + '</p>'
+            + '<div class="rec-rdv-heures">' + j.creneaux.map(function (v) {
+                return '<label class="rec-rdv-pastille"><input type="radio" name="rdv-visite" value="' + v.id + '"><span>' + heureRdv(v.heure)
+                  + (lieux.length > 1 && v.lieu ? ' · ' + esc(v.lieu) : '') + '</span></label>';
+              }).join('') + '</div></div>';
+        }).join('') + '</fieldset>'
+      + '<button type="button" class="pub-btn rec-btn-petit" id="rdv-visite-ok">Confirmer ce rendez-vous</button>'
+      + '<p class="rec-rdv-etat" id="rdv-visite-etat" role="status"></p>';
+    $('rdv-visite-ok').addEventListener('click', async function () {
+      var choix = zone.querySelector('input[name="rdv-visite"]:checked'), etat = $('rdv-visite-etat'), btn = this;
+      if (!choix) { etat.textContent = 'Choisissez d\'abord une date et une heure.'; return; }
+      btn.disabled = true; etat.textContent = 'Enregistrement…';
+      var r = await supabaseClient.rpc('choisir_visite', { p_recrue: recrueId, p_visite: choix.value });
+      await chargerRdv();
+      if (r.error) { afficherVisite(); $('rdv-visite-etat').textContent = r.error.message || 'Le rendez-vous n\'a pas pu être enregistré. Réessayez.'; return; }
+      afficherVisite();
+      zone.insertAdjacentHTML('beforeend', '<p class="rec-rdv-etat" role="status">Rendez-vous enregistré. Un e-mail de confirmation vous est envoyé.</p>');
+    });
+  }
+
+  var _clePsc1 = null;
+  function afficherSessionsPsc1(type, choisie) {
+    var zone = $('rec-psc1-sessions');
+    var cle = (choisie ? choisie.id : '') + '|' + type + '|' + sessionsPsc1.length + '|' + dossier.statut;
+    if (cle === _clePsc1) return;       // pas de nouveau rendu pendant la saisie (le choix en cours resterait sinon effacé)
+    _clePsc1 = cle;
+    // Session choisie : les réponses PSC1 sont figées (elles décident du type de formation)
+    document.querySelectorAll('input[name="psc1"], #r-psc1-date').forEach(function (el) { if (choisie) el.disabled = true; });
+    if (choisie) {
+      zone.hidden = false;
+      zone.innerHTML = '<p class="rec-rdv-ok"><span aria-hidden="true">✓</span> <strong>' + (choisie.type === 'recyclage' ? 'Recyclage PSC1' : 'Formation initiale PSC1') + '</strong> : '
+        + esc(libelleSessionPsc1(choisie)) + (choisie.lieu ? ', ' + esc(choisie.lieu) : '') + '.</p>'
+        + '<p class="pub-hint">Pour changer de session, appelez le service au ' + lienTel() + '.</p>';
+      return;
+    }
+    if (!type) { zone.hidden = true; zone.innerHTML = ''; return; }
+    zone.hidden = false;
+    var liste = sessionsPsc1Proposees(sessionsPsc1, type);
+    var nom = type === 'recyclage' ? 'recyclage' : 'formation initiale';
+    if (!liste.length) {
+      zone.innerHTML = '<p class="pub-hint">Les dates de ' + nom + ' PSC1 ne sont pas encore proposées. Revenez bientôt, ou appelez le service au ' + lienTel() + '.</p>';
+      return;
+    }
+    zone.innerHTML = '<fieldset class="rec-rdv-choix"><legend class="rec-rdv-legende">Choisissez votre session de ' + nom + ' :</legend>'
+      + liste.map(function (s) {
+          return '<label class="pub-radio rec-rdv-session"><input type="radio" name="rdv-psc1" value="' + s.id + '"> <span><strong>' + esc(libelleSessionPsc1(s)) + '</strong>'
+            + (s.lieu ? '<br><span class="rec-rdv-lieu">' + esc(s.lieu) + '</span>' : '') + '</span></label>';
+        }).join('') + '</fieldset>'
+      + '<button type="button" class="pub-btn rec-btn-petit" id="rdv-psc1-ok">Choisir cette session</button>'
+      + '<p class="rec-rdv-etat" id="rdv-psc1-etat" role="status"></p>';
+    $('rdv-psc1-ok').addEventListener('click', async function () {
+      var choix = zone.querySelector('input[name="rdv-psc1"]:checked'), etat = $('rdv-psc1-etat'), btn = this;
+      if (!choix) { etat.textContent = 'Choisissez d\'abord une session.'; return; }
+      btn.disabled = true; etat.textContent = 'Enregistrement…';
+      // Les réponses PSC1 sont enregistrées d'abord : la base vérifie que la session correspond
+      if (!(await enregistrer())) { btn.disabled = false; etat.textContent = 'Vos informations n\'ont pas pu être enregistrées. Corrigez les points signalés, puis réessayez.'; return; }
+      var r = await supabaseClient.rpc('choisir_psc1', { p_recrue: recrueId, p_session: choix.value });
+      if (r.error) { btn.disabled = false; etat.textContent = r.error.message || 'La session n\'a pas pu être enregistrée. Réessayez.'; return; }
+      var d = await supabaseClient.from('recrues').select('*').eq('id', recrueId).single();
+      if (!d.error) dossier = d.data;
+      await chargerRdv();
+      majAides();
+      var e = $('rec-psc1-sessions');
+      e.insertAdjacentHTML('beforeend', '<p class="rec-rdv-etat" role="status">Session enregistrée. Un e-mail de confirmation vous est envoyé.</p>');
+    });
   }
   $('rec-form').addEventListener('input', majAides);
   $('rec-form').addEventListener('change', function () { majAides(); afficherDocs(); });
@@ -381,6 +539,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     $('rec-etat').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
+  afficherVisite();
   afficherDocs();
   majEtat();
   document.body.classList.remove('rec-attente');

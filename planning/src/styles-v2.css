@@ -548,3 +548,29 @@ table.data.compact td, table.data.compact th { padding: 6px 8px; }
 }
 .mcell.on[data-t="J"] { background: var(--s-J); color: var(--s-J-ink); }
 .pc[data-t="J"] { background: var(--s-J); color: var(--s-J-ink); }
+
+/* ── Recrutement : visites médicales et sessions PSC1 ── */
+.rec-equipe-txt.ambre { color: #8a4b00; font-weight: 700; }
+.rdv-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-items: end; }
+.rdv-form .rdv-lieu { grid-column: span 2; }
+.rdv-form-fin { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.rdv-jours { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: 18px; }
+.rdv-jour { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.rdv-jour.passe, .rdv-sessions li.passe { opacity: .6; }
+.rdv-jour header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-bottom: 8px; }
+.rdv-jour h3 { margin: 0; font-size: 15px; }
+.rdv-jour-lieu { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--ink-3); }
+.rdv-vider { margin-top: 8px; }
+.rdv-creneaux { list-style: none; margin: 0; padding: 0; }
+.rdv-creneaux li { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.rdv-creneaux li:first-child { border-top: 0; }
+.rdv-creneaux li b { min-width: 52px; }
+.rdv-creneaux li span { flex: 1; color: var(--ink-3); }
+.rdv-creneaux li.pris span { color: inherit; font-weight: 600; }
+.rdv-creneaux small { font-weight: 400; color: var(--ink-3); }
+.rdv-sessions { list-style: none; margin: 18px 0 0; padding: 0; }
+.rdv-sessions li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.rdv-sessions li:first-child { border-top: 0; }
+.rdv-session-txt { flex: 1; font-size: 14px; }
+.rdv-inscrits { margin-top: 2px; font-size: 13px; color: var(--ink-3); }
+@media (max-width: 600px) { .rdv-form .rdv-lieu { grid-column: 1 / -1; } }
