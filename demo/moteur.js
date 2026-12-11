@@ -69,6 +69,7 @@
     }, function () { return enregistre; });
     return p.then(function (d) {
       tables = d.tables; comptes = d.comptes || {};
+      (tables.recrutement_visites || []).forEach(function (v) { if (!('sur_place' in v)) v.sur_place = false; }); // colonne ajoutée par migration-visites-visio.sql
       base = window.FauxSupabase.creerBase(tables, { rpc: RPC, fonctions: FONCTIONS, utilisateur: compte() || {} });
     });
   })();
@@ -299,8 +300,8 @@
       var v = a.p_visite ? T('recrutement_visites').find(function (x) { return x.id === a.p_visite; }) : null;
       if (a.p_visite && !v) erreur('Ce créneau n’existe plus. Choisissez-en un autre.');
       if (v && v.recrue_id && v.recrue_id !== a.p_recrue) erreur('Ce créneau vient d’être pris. Choisissez-en un autre.');
-      T('recrutement_visites').forEach(function (x) { if (x.recrue_id === a.p_recrue && x !== v) { x.recrue_id = null; x.choisi_at = null; } });
-      if (v) { v.recrue_id = a.p_recrue; v.choisi_at = maintenant(); }
+      T('recrutement_visites').forEach(function (x) { if (x.recrue_id === a.p_recrue && x !== v) { x.recrue_id = null; x.choisi_at = null; x.sur_place = false; } });
+      if (v) { if (v.recrue_id !== a.p_recrue) v.sur_place = false; v.recrue_id = a.p_recrue; v.choisi_at = maintenant(); }
       var r = T('recrues').find(function (x) { return x.id === a.p_recrue; }); if (r) r.visite_medicale = v ? v.date : null;
       return null;
     },

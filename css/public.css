@@ -743,3 +743,4 @@ body.rec-page { background: #f6f8fb; }
 .rec-rdv-etat { margin: 8px 0 0; font-weight: 600; color: #05559b; }
 .rec-rdv-etat:empty { display: none; }
 #rec-psc1-sessions .rec-rdv-ok + .pub-hint, #rec-visite .rec-rdv-ok + .pub-hint { margin-top: 6px; }
+.rec-rdv .pub-hint + .pub-hint { margin-top: 6px; }

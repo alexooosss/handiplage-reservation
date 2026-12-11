@@ -96,19 +96,21 @@ export default function Recrutement({ months, monthTeams, setMonthTeams, archive
   const saison = Number((season?.open || "").slice(0, 4)) || new Date().getFullYear();
 
   const charger = useCallback(async () => {
-    const [r, d, c, v, s] = await Promise.all([
+    const [r, d, c, v, s, vis] = await Promise.all([
       supabase.from("recrues").select("*").order("created_at", { ascending: false }),
       supabase.from("recrue_documents").select("*").order("created_at"),
       supabase.from("recrutement_config").select("*").eq("id", 1).maybeSingle(),
       supabase.from("recrutement_visites").select("*").order("date").order("heure"),
       supabase.from("recrutement_psc1_sessions").select("*").order("date"),
+      supabase.from("recrutement_visites").select("sur_place").limit(1),
     ]);
     if (r.error || d.error) { setErreur(true); setRecrues([]); return; }
     setErreur(false); setRecrues(r.data); setDocs(d.data); setConfig(c.data || {});
     // Sans la migration « recrutement-rdv » : l'ancien fonctionnement (date de visite saisie à la main)
     const inscrits = {};
     r.data.forEach((x) => { if (x.psc1_session_id) inscrits[x.psc1_session_id] = (inscrits[x.psc1_session_id] || 0) + 1; });
-    setRdv({ actif: !v.error && !s.error, visites: v.data || [], sessions: s.data || [], inscrits });
+    // visio : migration-visites-visio.sql passée (visite en visio par défaut, « sur place » coché à la main)
+    setRdv({ actif: !v.error && !s.error, visio: !vis.error, visites: v.data || [], sessions: s.data || [], inscrits });
   }, []);
   useEffect(() => { charger(); }, [charger]);
 
@@ -187,7 +189,7 @@ function Dossiers({ recrues, docs, rdv, months = [], monthTeams = {}, ouvrir, in
                   })()}</td>
                   <td>{(() => {
                     const v = rdv.actif && rdv.visites.find((x) => x.recrue_id === r.id);
-                    if (v) return <>{dateFr(v.date)}<span className="rec-equipe-txt">à {heureFr(v.heure)}</span></>;
+                    if (v) return <>{dateFr(v.date)}<span className="rec-equipe-txt">à {heureFr(v.heure)}{rdv.visio ? (v.sur_place ? " · sur place" : " · visio") : ""}</span></>;
                     return r.visite_medicale ? dateFr(r.visite_medicale) : "—";
                   })()}</td>
                 </tr>
@@ -255,6 +257,7 @@ function Fiche({ r, docs, config, rdv = { actif: false, visites: [], sessions: [
   const maVisite = rdv.visites.find((v) => v.recrue_id === r?.id) || null;
   const [visiteSel, setVisiteSel] = useState(maVisite?.id || "");
   const [sessionSel, setSessionSel] = useState(r?.psc1_session_id || "");
+  const [surPlace, setSurPlace] = useState(!!maVisite?.sur_place);
   const [occupe, setOccupe] = useState(false);
   const [vue, setVue] = useState(null);         // index du document ouvert dans la visionneuse
   // Liens temporaires vers les fichiers, demandés un par un, seulement quand un document est affiché
@@ -290,12 +293,18 @@ function Fiche({ r, docs, config, rdv = { actif: false, visites: [], sessions: [
       const { error: e } = await supabase.rpc("choisir_visite", { p_recrue: r.id, p_visite: visiteSel || null });
       if (e) { await recharger(); say(`Visite médicale non enregistrée : ${e.message}`); return; }
     }
+    // Visio par défaut ; « sur place » quand la recrue a appelé pour dire qu'elle ne peut pas la faire en visio
+    const surPlaceChange = rdv.visio && visiteSel && (visiteSel !== (maVisite?.id || "") ? surPlace : surPlace !== !!maVisite?.sur_place);
+    if (surPlaceChange) {
+      const { error: e } = await supabase.from("recrutement_visites").update({ sur_place: surPlace }).eq("id", visiteSel);
+      if (e) { await recharger(); say("Le mode de la visite (visio ou sur place) n’a pas pu être enregistré."); return; }
+    }
     if (rdv.actif && sessionSel !== (r.psc1_session_id || "")) {
       const { error: e } = await supabase.rpc("choisir_psc1", { p_recrue: r.id, p_session: sessionSel || null });
       if (e) { await recharger(); say(`Session PSC1 non enregistrée : ${e.message}`); return; }
     }
     await recharger();
-    say(rdv.actif && (visiteSel !== (maVisite?.id || "") || sessionSel !== (r.psc1_session_id || ""))
+    say(rdv.actif && (visiteSel !== (maVisite?.id || "") || sessionSel !== (r.psc1_session_id || "") || surPlaceChange)
       ? `Suivi enregistré. Pensez à prévenir ${r.prenom} du changement par téléphone.` : "Suivi enregistré.");
   };
   // Valider : la personne rejoint l'équipe de chaque mois du contrat, puis son compte devient handiplagiste
@@ -417,12 +426,17 @@ function Fiche({ r, docs, config, rdv = { actif: false, visites: [], sessions: [
                 const options = (t) => rdv.sessions.filter((s) => s.type === t && (s.id === r.psc1_session_id || s.date >= auj));
                 return <>
                   <label className="field"><span className="field-label">Visite médicale</span>
-                    <select className="select" value={visiteSel} onChange={(e) => setVisiteSel(e.target.value)}>
+                    <select className="select" value={visiteSel} onChange={(e) => { setVisiteSel(e.target.value); setSurPlace(e.target.value === maVisite?.id ? !!maVisite?.sur_place : false); }}>
                       <option value="">Aucun rendez-vous</option>
-                      {libres.map((v) => <option key={v.id} value={v.id}>{maj1(jourFr(v.date))} à {heureFr(v.heure)}{v.lieu ? ` · ${v.lieu}` : ""}</option>)}
+                      {libres.map((v) => <option key={v.id} value={v.id}>{maj1(jourFr(v.date))} à {heureFr(v.heure)}{!rdv.visio && v.lieu ? ` · ${v.lieu}` : ""}</option>)}
                     </select>
                     <span className="hint">{maVisite ? `Rendez-vous ${maVisite.choisi_at ? "fixé" : "attribué"}. Un changement ici n’envoie pas d’e-mail : prévenez ${r.prenom} par téléphone.` : "Créneaux libres créés dans l’onglet « Visites et PSC1 »."}</span>
                   </label>
+                  {rdv.visio && visiteSel && (() => {
+                    const lieu = rdv.visites.find((v) => v.id === visiteSel)?.lieu;
+                    return <label className="check"><input type="checkbox" checked={surPlace} onChange={(e) => setSurPlace(e.target.checked)} />
+                      Sur place{lieu ? ` (${lieu})` : ""} : {r.prenom} ne peut pas faire la visite en visio</label>;
+                  })()}
                   <label className="field"><span className="field-label">Session PSC1{type ? ` (conseillée : ${TYPES_PSC1[type].toLowerCase()})` : ""}</span>
                     <select className="select" value={sessionSel} onChange={(e) => setSessionSel(e.target.value)}>
                       <option value="">Aucune session</option>
@@ -595,11 +609,13 @@ function RendezVous({ rdv, recrues, say, recharger }) {
     let { error } = await supabase.from("recrutement_visites").update({ date: ed.date, heure: ed.heure, lieu: ed.lieu.trim() }).eq("id", x.id);
     if (!error && avant && avant !== apres) error = (await supabase.rpc("choisir_visite", { p_recrue: avant, p_visite: null })).error;
     if (!error && apres) error = (await supabase.rpc("choisir_visite", { p_recrue: apres, p_visite: x.id })).error;
+    // Après choisir_visite (qui remet la visio par défaut quand la personne change)
+    if (!error && rdv.visio && apres) error = (await supabase.from("recrutement_visites").update({ sur_place: !!ed.sur_place }).eq("id", x.id)).error;
     setOccupe(false);
     await recharger();
     if (error) { say(`Modification incomplète : ${error.message}`); return; }
     setEd(null);
-    const change = avant !== apres || ed.date !== x.date || ed.heure !== h5(x.heure);
+    const change = avant !== apres || ed.date !== x.date || ed.heure !== h5(x.heure) || (rdv.visio && !!ed.sur_place !== !!x.sur_place);
     const aPrevenir = [...new Set([avant, apres].filter(Boolean))];
     say(change && aPrevenir.length ? `Rendez-vous modifié. Prévenez ${aPrevenir.map(nomDe).join(" et ")} par téléphone.` : "Rendez-vous modifié.");
   };
@@ -661,6 +677,7 @@ function RendezVous({ rdv, recrues, say, recharger }) {
       {ilYaDuPasse && <label className="check" style={{ alignSelf: "flex-start" }}><input type="checkbox" checked={passes} onChange={(e) => setPasses(e.target.checked)} />Afficher aussi les dates passées</label>}
 
       <Panel title="Visites médicales">
+        {rdv.visio && <p className="hint rdv-visio">Les visites se font en visio : la médecine du travail envoie le lien à la personne. Le lieu sert si quelqu’un ne peut pas faire la visio : la personne appelle le service, et vous cochez « sur place » sur son rendez-vous.</p>}
         <form className="rdv-form" onSubmit={creerVisites} noValidate>
           <label className="field"><span className="field-label">Date</span><input className="input" type="date" value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} /></label>
           <label className="field"><span className="field-label">De</span><input className="input" type="time" value={v.de} onChange={(e) => setV({ ...v, de: e.target.value })} /></label>
@@ -668,7 +685,7 @@ function RendezVous({ rdv, recrues, say, recharger }) {
           <label className="field"><span className="field-label">Un rendez-vous toutes les</span>
             <select className="select" value={v.pas} onChange={(e) => setV({ ...v, pas: Number(e.target.value) })}>{[10, 15, 20, 30, 45, 60].map((p) => <option key={p} value={p}>{p} min</option>)}</select>
           </label>
-          <label className="field rdv-lieu"><span className="field-label">Lieu</span><input className="input" value={v.lieu} placeholder="ex. Médecine du travail, 12 rue…" onChange={(e) => setV({ ...v, lieu: e.target.value })} /></label>
+          <label className="field rdv-lieu"><span className="field-label">{rdv.visio ? "Lieu si pas en visio" : "Lieu"}</span><input className="input" value={v.lieu} placeholder="ex. Médecine du travail, 12 rue…" onChange={(e) => setV({ ...v, lieu: e.target.value })} /></label>
           <div className="rdv-form-fin">
             <span className="hint">{!v.date || !heures.length ? "Pour un seul rendez-vous, laissez « À » vide ou égal à « De »."
               : !nouvelles.length ? "Ces rendez-vous existent déjà ce jour-là."
@@ -688,17 +705,20 @@ function RendezVous({ rdv, recrues, say, recharger }) {
                 {ed?.quoi === "jour" && ed.jour === d ? (
                   <div className="rdv-edit" role="group" aria-label={`Modifier la journée du ${jourFr(d)}`}>
                     <label className="field"><span className="field-label">Date</span><input className="input" type="date" {...champEd("date")} /></label>
-                    <label className="field rdv-edit-large"><span className="field-label">Lieu {lieux.length > 1 ? "(remplace celui de chaque créneau)" : ""}</span><input className="input" {...champEd("lieu")} /></label>
+                    <label className="field rdv-edit-large"><span className="field-label">{rdv.visio ? "Lieu si pas en visio" : "Lieu"} {lieux.length > 1 ? "(remplace celui de chaque créneau)" : ""}</span><input className="input" {...champEd("lieu")} /></label>
                     {pris > 0 && <p className="hint rdv-edit-large" style={{ margin: 0 }}>{pris} rendez-vous déjà pris : la date de leur dossier suit. Pensez à prévenir ces personnes.</p>}
                     {boutonsEd(() => enregistrerJour(liste))}
                   </div>
                 ) : (
                   <header>
-                    <h3>{maj1(jourFr(d, true))}</h3>
-                    <span className="muted">{pris} / {liste.length} pris</span>
+                    <div className="rdv-jour-titre">
+                      <h3>{maj1(jourFr(d, true))}</h3>
+                      <span className="muted">{pris} / {liste.length} pris</span>
+                      {lieux.length === 1 && <p className="rdv-jour-lieu">{rdv.visio ? `En visio · sur place si besoin : ${lieux[0]}` : lieux[0]}</p>}
+                      {rdv.visio && !lieux.length && <p className="rdv-jour-lieu">En visio</p>}
+                    </div>
                     <button className="icon-btn rdv-jour-modif" aria-label={`Modifier la journée du ${jourFr(d)} (date, lieu)`} title="Modifier la journée (date, lieu)"
                       onClick={() => setEd({ quoi: "jour", jour: d, date: d, lieu: lieux.length === 1 ? lieux[0] : "", lieuAvant: lieux.length === 1 ? lieux[0] : "" })}><Pencil size={15} /></button>
-                    {lieux.length === 1 && <p className="rdv-jour-lieu">{lieux[0]}</p>}
                   </header>
                 )}
                 <ul className="rdv-creneaux">
@@ -707,7 +727,7 @@ function RendezVous({ rdv, recrues, say, recharger }) {
                       <div className="rdv-edit" role="group" aria-label={`Modifier le rendez-vous de ${heureFr(x.heure)}`}>
                         <label className="field"><span className="field-label">Date</span><input className="input" type="date" {...champEd("date")} /></label>
                         <label className="field"><span className="field-label">Heure</span><input className="input" type="time" {...champEd("heure")} /></label>
-                        <label className="field rdv-edit-large"><span className="field-label">Lieu</span><input className="input" {...champEd("lieu")} /></label>
+                        <label className="field rdv-edit-large"><span className="field-label">{rdv.visio ? "Lieu si pas en visio" : "Lieu"}</span><input className="input" {...champEd("lieu")} /></label>
                         <label className="field rdv-edit-large"><span className="field-label">Personne</span>
                           <select className="select" {...champEd("recrue")}>
                             <option value="">Libre</option>
@@ -717,15 +737,16 @@ function RendezVous({ rdv, recrues, say, recharger }) {
                             })}
                           </select>
                         </label>
+                        {rdv.visio && ed.recrue && <label className="check rdv-edit-large"><input type="checkbox" checked={!!ed.sur_place} onChange={(e) => setEd({ ...ed, sur_place: e.target.checked })} />Sur place : la personne ne peut pas faire la visite en visio</label>}
                         {boutonsEd(() => enregistrerVisite(x))}
                       </div>
                     </li>
                   ) : (
                     <li key={x.id} className={x.recrue_id ? "pris" : ""}>
                       <b>{heureFr(x.heure)}</b>
-                      <span>{x.recrue_id ? nomDe(x.recrue_id) : "Libre"}{lieux.length > 1 && x.lieu ? <small> · {x.lieu}</small> : null}</span>
+                      <span>{x.recrue_id ? nomDe(x.recrue_id) : "Libre"}{rdv.visio && x.recrue_id && x.sur_place ? <em className="rdv-sur-place"> · sur place</em> : null}{lieux.length > 1 && x.lieu ? <small> · {x.lieu}</small> : null}</span>
                       <button className="icon-btn" aria-label={`Modifier le rendez-vous de ${heureFr(x.heure)}`} title="Modifier"
-                        onClick={() => setEd({ quoi: "visite", id: x.id, date: x.date, heure: h5(x.heure), lieu: x.lieu || "", recrue: x.recrue_id || "" })}><Pencil size={15} /></button>
+                        onClick={() => setEd({ quoi: "visite", id: x.id, date: x.date, heure: h5(x.heure), lieu: x.lieu || "", recrue: x.recrue_id || "", sur_place: !!x.sur_place })}><Pencil size={15} /></button>
                       <button className="icon-btn" aria-label={`Supprimer le rendez-vous de ${heureFr(x.heure)}`} title="Supprimer" onClick={() => supprimerVisite(x)}><Trash2 size={15} /></button>
                     </li>
                   ))}

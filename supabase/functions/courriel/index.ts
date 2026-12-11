@@ -339,11 +339,17 @@ async function recrueRdv(admin: any, id: string, quoi: string) {
   const h = (t: string | null) => String(t ?? '').slice(0, 5).replace(/^0/, '').replace(':00', 'h').replace(':', 'h')
   let sujet: string, titre: string, details: string[]
   if (quoi === 'visite') {
-    const { data: v } = await admin.from('recrutement_visites').select('date, heure, lieu').eq('recrue_id', id).maybeSingle()
+    // select('*') : la colonne sur_place n'existe qu'après migration-visites-visio.sql
+    const { data: v } = await admin.from('recrutement_visites').select('*').eq('recrue_id', id).maybeSingle()
     if (!v) return { success: true, envoyes: 0 }
     sujet = 'Handiplage : votre visite médicale'
     titre = 'Votre visite médicale est fixée'
-    details = [`Rendez-vous le ${jour(v.date)} à ${h(v.heure)}${v.lieu ? `, ${v.lieu}` : ''}.`, 'Présentez-vous quelques minutes en avance, avec une pièce d’identité.']
+    if (!('sur_place' in v) || v.sur_place) {
+      details = [`Rendez-vous le ${jour(v.date)} à ${h(v.heure)}${v.lieu ? `, sur place : ${v.lieu}` : ''}.`, 'Présentez-vous quelques minutes en avance, avec une pièce d’identité.']
+    } else {
+      details = [`Rendez-vous le ${jour(v.date)} à ${h(v.heure)}, en visio.`, 'La médecine du travail vous enverra le lien de connexion. Gardez une pièce d’identité à portée de main.',
+        `Vous ne pouvez pas faire la visite en visio ? Appelez le service au ${tel}${v.lieu ? ` : elle aura lieu sur place, ${v.lieu}` : ''}.`]
+    }
   } else {
     if (!r.psc1_session_id) return { success: true, envoyes: 0 }
     const { data: s } = await admin.from('recrutement_psc1_sessions').select('*').eq('id', r.psc1_session_id).maybeSingle()

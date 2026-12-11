@@ -328,10 +328,19 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
     zone.hidden = false;
     var mienne = visites.find(function (v) { return v.recrue_id === recrueId; });
     var titre = '<h3 class="rec-rdv-titre">Ma visite médicale d\'embauche</h3>';
+    // Visio par défaut (migration-visites-visio.sql) : la médecine du travail envoie le lien ; sur place si la personne ne peut pas
+    var visio = !visites.length || 'sur_place' in visites[0];
+    var horsVisio = function (lieu) {
+      return 'Vous ne pouvez pas faire la visite en visio ? Appelez le service au ' + lienTel() + (lieu ? ' : elle aura lieu sur place, ' + esc(lieu) + '.' : '.');
+    };
     if (mienne) {
+      var surPlace = !visio || mienne.sur_place;
       zone.innerHTML = titre + '<p class="rec-rdv-ok"><span aria-hidden="true">✓</span> <strong>' + esc(maj1(jourRdv(mienne.date))) + ' à ' + heureRdv(mienne.heure) + '</strong>'
-        + (mienne.lieu ? ', ' + esc(mienne.lieu) : '') + '.</p>'
-        + '<p class="pub-hint">Pour changer de rendez-vous, appelez le service au ' + lienTel() + '.</p>';
+        + (surPlace ? (mienne.lieu ? ', sur place : ' + esc(mienne.lieu) : '') : ', en visio') + '.</p>'
+        + (visio && !mienne.sur_place
+          ? '<p class="pub-hint">La médecine du travail vous enverra le lien de connexion.</p><p class="pub-hint">Pour changer de rendez-vous, ou si vous ne pouvez pas faire la visite en visio'
+            + (mienne.lieu ? ' (elle aura alors lieu sur place, ' + esc(mienne.lieu) + ')' : '') + ', appelez le service au ' + lienTel() + '.</p>'
+          : '<p class="pub-hint">Pour changer de rendez-vous, appelez le service au ' + lienTel() + '.</p>');
       return;
     }
     var jours = visitesLibres(visites);
@@ -339,14 +348,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (async fun
       zone.innerHTML = titre + '<p class="pub-hint">Les rendez-vous ne sont pas encore proposés. Revenez bientôt, ou appelez le service au ' + lienTel() + '.</p>';
       return;
     }
-    zone.innerHTML = titre + '<p class="pub-hint">Choisissez un rendez-vous. Une fois confirmé, il ne peut être changé que par téléphone.</p>'
+    var tousLieux = visites.filter(function (v) { return !v.recrue_id; }).map(function (v) { return v.lieu; }).filter(function (l, i, t) { return l && t.indexOf(l) === i; });
+    zone.innerHTML = titre + (visio ? '<p class="pub-hint"><strong>La visite se fait en visio</strong> : la médecine du travail vous enverra le lien de connexion. ' + horsVisio(tousLieux.length === 1 ? tousLieux[0] : '') + '</p>' : '')
+      + '<p class="pub-hint">Choisissez un rendez-vous. Une fois confirmé, il ne peut être changé que par téléphone.</p>'
       + '<fieldset class="rec-rdv-choix"><legend class="sr-only">Rendez-vous de visite médicale disponibles</legend>'
       + jours.map(function (j) {
           var lieux = j.creneaux.map(function (v) { return v.lieu; }).filter(function (l, i, t) { return l && t.indexOf(l) === i; });
-          return '<div class="rec-rdv-jour"><p class="rec-rdv-date">' + esc(maj1(jourRdv(j.date))) + (lieux.length === 1 ? ' <span>· ' + esc(lieux[0]) + '</span>' : '') + '</p>'
+          return '<div class="rec-rdv-jour"><p class="rec-rdv-date">' + esc(maj1(jourRdv(j.date))) + (!visio && lieux.length === 1 ? ' <span>· ' + esc(lieux[0]) + '</span>' : '') + '</p>'
             + '<div class="rec-rdv-heures">' + j.creneaux.map(function (v) {
                 return '<label class="rec-rdv-pastille"><input type="radio" name="rdv-visite" value="' + v.id + '"><span>' + heureRdv(v.heure)
-                  + (lieux.length > 1 && v.lieu ? ' · ' + esc(v.lieu) : '') + '</span></label>';
+                  + (!visio && lieux.length > 1 && v.lieu ? ' · ' + esc(v.lieu) : '') + '</span></label>';
               }).join('') + '</div></div>';
         }).join('') + '</fieldset>'
       + '<button type="button" class="pub-btn rec-btn-petit" id="rdv-visite-ok">Confirmer ce rendez-vous</button>'

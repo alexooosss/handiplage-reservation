@@ -557,7 +557,8 @@ table.data.compact td, table.data.compact th { padding: 6px 8px; }
 .rdv-jours { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: 18px; }
 .rdv-jour { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .rdv-jour.passe, .rdv-sessions li.passe { opacity: .6; }
-.rdv-jour header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-bottom: 8px; }
+.rdv-jour header { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+.rdv-jour-titre { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .rdv-jour h3 { margin: 0; font-size: 15px; }
 .rdv-jour-lieu { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--ink-3); }
 .rdv-vider { margin-top: 8px; }
@@ -565,7 +566,9 @@ table.data.compact td, table.data.compact th { padding: 6px 8px; }
 .rdv-creneaux li { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .rdv-creneaux li:first-child { border-top: 0; }
 .rdv-creneaux li.edition, .rdv-sessions li.edition { display: block; }
-.rdv-jour-modif { margin-left: auto; }
+.rdv-jour-modif { flex: none; }
+.rdv-visio { margin: 0 0 12px; }
+.rdv-creneaux li span em.rdv-sur-place { font-style: normal; font-weight: 600; color: #8a4b00; }
 .rdv-edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; align-items: end; padding: 10px; margin: 4px 0; border-radius: 10px; background: var(--sunk); }
 .rdv-edit-large { grid-column: 1 / -1; }
 .rdv-edit-fin { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
