@@ -7,8 +7,8 @@
   var RACINE = DIR.replace(/demo\/$/, '');
   var CLE_DONNEES = 'hp_demo_donnees', CLE_COURRIELS = 'hp_demo_courriels';
   var ss = window.sessionStorage, ls = window.localStorage;
-  var ACCUEIL = { usager: 'usager.html', groupe: 'groupe.html', equipe: 'index.html', handiplagiste: 'planning/', responsable: 'choix.html' };
-  var NOMS_ROLES = { usager: 'Usager·e', groupe: 'Groupe', equipe: 'Équipe de la plage', handiplagiste: 'Handiplagiste', responsable: 'Responsable' };
+  var ACCUEIL = { usager: 'usager.html', groupe: 'groupe.html', equipe: 'index.html', handiplagiste: 'planning/', recrue: 'recrutement.html', responsable: 'choix.html' };
+  var NOMS_ROLES = { usager: 'Usager·e', groupe: 'Groupe', equipe: 'Équipe de la plage', handiplagiste: 'Handiplagiste', recrue: 'Recrue (dossier à compléter)', responsable: 'Responsable' };
 
   // ── 1. Horloge : la démo se passe le 13 juillet 2027 (pleine saison) ; l'heure avance normalement ──
   var JOUR = '2027-07-13', HEURE = '10:52';
@@ -59,7 +59,14 @@
   var pret = (function () {
     var enregistre = null;
     try { enregistre = JSON.parse(ls.getItem(CLE_DONNEES) || 'null'); } catch (e) { enregistre = null; }
-    var p = enregistre ? Promise.resolve(enregistre) : vraiFetch(DIR + 'donnees.json', { cache: 'no-cache' }).then(function (r) { return r.json(); });
+    var neuf = vraiFetch(DIR + 'donnees.json', { cache: 'no-cache' }).then(function (r) { return r.json(); });
+    // Données gardées d'une ancienne version de la démo : les tables et comptes ajoutés depuis sont repris de donnees.json
+    var p = !enregistre ? neuf : neuf.then(function (n) {
+      Object.keys(n.tables || {}).forEach(function (t) { if (!enregistre.tables[t]) enregistre.tables[t] = n.tables[t]; });
+      enregistre.comptes = enregistre.comptes || {};
+      Object.keys(n.comptes || {}).forEach(function (k) { if (!enregistre.comptes[k]) enregistre.comptes[k] = n.comptes[k]; });
+      return enregistre;
+    }, function () { return enregistre; });
     return p.then(function (d) {
       tables = d.tables; comptes = d.comptes || {};
       base = window.FauxSupabase.creerBase(tables, { rpc: RPC, fonctions: FONCTIONS, utilisateur: compte() || {} });

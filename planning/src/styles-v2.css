@@ -564,6 +564,11 @@ table.data.compact td, table.data.compact th { padding: 6px 8px; }
 .rdv-creneaux { list-style: none; margin: 0; padding: 0; }
 .rdv-creneaux li { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .rdv-creneaux li:first-child { border-top: 0; }
+.rdv-creneaux li.edition, .rdv-sessions li.edition { display: block; }
+.rdv-jour-modif { margin-left: auto; }
+.rdv-edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; align-items: end; padding: 10px; margin: 4px 0; border-radius: 10px; background: var(--sunk); }
+.rdv-edit-large { grid-column: 1 / -1; }
+.rdv-edit-fin { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .rdv-creneaux li b { min-width: 52px; }
 .rdv-creneaux li span { flex: 1; color: var(--ink-3); }
 .rdv-creneaux li.pris span { color: inherit; font-weight: 600; }

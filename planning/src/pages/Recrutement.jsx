@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { UserPlus, Mail, Phone, FileText, Check, X, Printer, Settings, Shirt, ClipboardList, AlertTriangle, CheckCircle2, ExternalLink, Loader2, ChevronRight, History, Stethoscope, Trash2, Plus } from "lucide-react";
+import { UserPlus, Mail, Phone, FileText, Check, X, Printer, Settings, Shirt, ClipboardList, AlertTriangle, CheckCircle2, ExternalLink, Loader2, ChevronRight, History, Stethoscope, Trash2, Plus, Pencil } from "lucide-react";
 import { supabase, RESERVATION_URL } from "../supabase.js";
 import { monthName, pkey, uid, findPerson } from "../data.js";
 import { PageHead, Panel } from "../ui.jsx";
@@ -525,7 +525,12 @@ function RendezVous({ rdv, recrues, say, recharger }) {
   const [v, setV] = useState({ date: "", de: "09:00", a: "12:00", pas: 20, lieu: "" });
   const [s, setS] = useState({ type: "initiale", date: "", date_fin: "", heure_debut: "08:30", heure_fin: "17:00", lieu: "" });
   const [occupe, setOccupe] = useState(false);
+  // Modification en cours : { quoi: "visite" | "jour" | "session", ...champs }
+  const [ed, setEd] = useState(null);
   const nomDe = (id) => { const r = recrues.find((x) => x.id === id); return r ? nomComplet(r) : "Recrue"; };
+  const h5 = (t) => String(t || "").slice(0, 5);
+  const champEd = (k) => ({ value: ed?.[k] ?? "", onChange: (e) => setEd({ ...ed, [k]: e.target.value }) });
+  const recruesTriees = [...recrues].sort((a, b) => nomComplet(a).localeCompare(nomComplet(b), "fr"));
   const heures = decouperPlage(v.de, v.a, Number(v.pas));
   const existe = (h) => rdv.visites.some((x) => x.date === v.date && String(x.heure).slice(0, 5) === h);
   const nouvelles = heures.filter((h) => !existe(h));
@@ -580,6 +585,62 @@ function RendezVous({ rdv, recrues, say, recharger }) {
     await recharger(); say(inscrits.length ? `Session supprimée. Prévenez ${inscrits.map((r) => r.prenom).join(", ")} par téléphone.` : "Session supprimée.");
   };
 
+  /* ── Modifier à la main ── */
+  // Un rendez-vous : date, heure, lieu et personne. La date du dossier suit via choisir_visite (sans e-mail pour un ou une responsable).
+  const enregistrerVisite = async (x) => {
+    if (!ed.date || !ed.heure) { say("Indiquez la date et l’heure du rendez-vous."); return; }
+    if (rdv.visites.some((y) => y.id !== x.id && y.date === ed.date && h5(y.heure) === ed.heure)) { say("Un rendez-vous existe déjà à cette heure ce jour-là."); return; }
+    const avant = x.recrue_id || "", apres = ed.recrue || "";
+    setOccupe(true);
+    let { error } = await supabase.from("recrutement_visites").update({ date: ed.date, heure: ed.heure, lieu: ed.lieu.trim() }).eq("id", x.id);
+    if (!error && avant && avant !== apres) error = (await supabase.rpc("choisir_visite", { p_recrue: avant, p_visite: null })).error;
+    if (!error && apres) error = (await supabase.rpc("choisir_visite", { p_recrue: apres, p_visite: x.id })).error;
+    setOccupe(false);
+    await recharger();
+    if (error) { say(`Modification incomplète : ${error.message}`); return; }
+    setEd(null);
+    const change = avant !== apres || ed.date !== x.date || ed.heure !== h5(x.heure);
+    const aPrevenir = [...new Set([avant, apres].filter(Boolean))];
+    say(change && aPrevenir.length ? `Rendez-vous modifié. Prévenez ${aPrevenir.map(nomDe).join(" et ")} par téléphone.` : "Rendez-vous modifié.");
+  };
+  // Une journée entière : nouvelle date et lieu pour tous ses créneaux
+  const enregistrerJour = async (liste) => {
+    if (!ed.date) { say("Indiquez la date."); return; }
+    if (ed.date !== ed.jour) {
+      const heures = new Set(liste.map((x) => h5(x.heure)));
+      const conflit = rdv.visites.filter((y) => y.date === ed.date && heures.has(h5(y.heure)));
+      if (conflit.length) { say(`Le ${jourFr(ed.date)} a déjà des rendez-vous aux mêmes heures (${conflit.map((y) => heureFr(y.heure)).join(", ")}).`); return; }
+    }
+    const maj = { date: ed.date };
+    if (ed.lieu !== ed.lieuAvant) maj.lieu = ed.lieu.trim();
+    setOccupe(true);
+    let { error } = await supabase.from("recrutement_visites").update(maj).in("id", liste.map((x) => x.id));
+    const pris = liste.filter((x) => x.recrue_id);
+    if (!error && ed.date !== ed.jour) for (const x of pris) { error = (await supabase.rpc("choisir_visite", { p_recrue: x.recrue_id, p_visite: x.id })).error; if (error) break; }
+    setOccupe(false);
+    await recharger();
+    if (error) { say(`Modification incomplète : ${error.message}`); return; }
+    setEd(null);
+    say(pris.length && (ed.date !== ed.jour || maj.lieu !== undefined) ? `Journée modifiée. Prévenez par téléphone : ${pris.map((x) => nomDe(x.recrue_id)).join(", ")}.` : "Journée modifiée.");
+  };
+  const enregistrerSession = async (x, inscrits) => {
+    if (!ed.date) { say("Choisissez la date de la session."); return; }
+    if (ed.date_fin && ed.date_fin < ed.date) { say("La date de fin est avant la date de début."); return; }
+    if (ed.type !== x.type && inscrits.length && !window.confirm(`${inscrits.map(nomComplet).join(", ")} ${inscrits.length > 1 ? "restent inscrit·es" : "reste inscrit·e"} à cette session, qui devient « ${TYPES_PSC1[ed.type].toLowerCase()} ». Vérifiez que cela correspond à leur situation. Continuer ?`)) return;
+    setOccupe(true);
+    const { error } = await supabase.from("recrutement_psc1_sessions").update({ type: ed.type, date: ed.date, date_fin: ed.date_fin || null, heure_debut: ed.heure_debut || null, heure_fin: ed.heure_fin || null, lieu: ed.lieu.trim() }).eq("id", x.id);
+    setOccupe(false);
+    if (error) { say("La session n’a pas pu être modifiée."); return; }
+    await recharger(); setEd(null);
+    say(inscrits.length ? `Session modifiée. Prévenez par téléphone : ${inscrits.map(nomComplet).join(", ")}.` : "Session modifiée.");
+  };
+  const boutonsEd = (enregistrer) => (
+    <div className="rdv-edit-fin">
+      <button type="button" className="btn btn-primary btn-sm" disabled={occupe} onClick={enregistrer}><Check size={15} />Enregistrer</button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEd(null)}>Annuler</button>
+    </div>
+  );
+
   // Visites regroupées par jour ; les jours passés sont masqués sauf demande
   const jours = {};
   rdv.visites.filter((x) => passes || x.date >= auj).forEach((x) => { (jours[x.date] = jours[x.date] || []).push(x); });
@@ -624,17 +685,48 @@ function RendezVous({ rdv, recrues, say, recharger }) {
             const lieux = [...new Set(liste.map((x) => x.lieu).filter(Boolean))];
             return (
               <section key={d} className={`rdv-jour${d < auj ? " passe" : ""}`}>
-                <header>
-                  <h3>{maj1(jourFr(d, true))}</h3>
-                  <span className="muted">{pris} / {liste.length} pris</span>
-                  {lieux.length === 1 && <p className="rdv-jour-lieu">{lieux[0]}</p>}
-                </header>
+                {ed?.quoi === "jour" && ed.jour === d ? (
+                  <div className="rdv-edit" role="group" aria-label={`Modifier la journée du ${jourFr(d)}`}>
+                    <label className="field"><span className="field-label">Date</span><input className="input" type="date" {...champEd("date")} /></label>
+                    <label className="field rdv-edit-large"><span className="field-label">Lieu {lieux.length > 1 ? "(remplace celui de chaque créneau)" : ""}</span><input className="input" {...champEd("lieu")} /></label>
+                    {pris > 0 && <p className="hint rdv-edit-large" style={{ margin: 0 }}>{pris} rendez-vous déjà pris : la date de leur dossier suit. Pensez à prévenir ces personnes.</p>}
+                    {boutonsEd(() => enregistrerJour(liste))}
+                  </div>
+                ) : (
+                  <header>
+                    <h3>{maj1(jourFr(d, true))}</h3>
+                    <span className="muted">{pris} / {liste.length} pris</span>
+                    <button className="icon-btn rdv-jour-modif" aria-label={`Modifier la journée du ${jourFr(d)} (date, lieu)`} title="Modifier la journée (date, lieu)"
+                      onClick={() => setEd({ quoi: "jour", jour: d, date: d, lieu: lieux.length === 1 ? lieux[0] : "", lieuAvant: lieux.length === 1 ? lieux[0] : "" })}><Pencil size={15} /></button>
+                    {lieux.length === 1 && <p className="rdv-jour-lieu">{lieux[0]}</p>}
+                  </header>
+                )}
                 <ul className="rdv-creneaux">
-                  {liste.map((x) => (
+                  {liste.map((x) => ed?.quoi === "visite" && ed.id === x.id ? (
+                    <li key={x.id} className="edition">
+                      <div className="rdv-edit" role="group" aria-label={`Modifier le rendez-vous de ${heureFr(x.heure)}`}>
+                        <label className="field"><span className="field-label">Date</span><input className="input" type="date" {...champEd("date")} /></label>
+                        <label className="field"><span className="field-label">Heure</span><input className="input" type="time" {...champEd("heure")} /></label>
+                        <label className="field rdv-edit-large"><span className="field-label">Lieu</span><input className="input" {...champEd("lieu")} /></label>
+                        <label className="field rdv-edit-large"><span className="field-label">Personne</span>
+                          <select className="select" {...champEd("recrue")}>
+                            <option value="">Libre</option>
+                            {recruesTriees.map((r) => {
+                              const autre = rdv.visites.find((y) => y.recrue_id === r.id && y.id !== x.id);
+                              return <option key={r.id} value={r.id}>{nomComplet(r)}{autre ? ` (a déjà ${jourFr(autre.date)} ${heureFr(autre.heure)} : sera libéré)` : ""}</option>;
+                            })}
+                          </select>
+                        </label>
+                        {boutonsEd(() => enregistrerVisite(x))}
+                      </div>
+                    </li>
+                  ) : (
                     <li key={x.id} className={x.recrue_id ? "pris" : ""}>
                       <b>{heureFr(x.heure)}</b>
                       <span>{x.recrue_id ? nomDe(x.recrue_id) : "Libre"}{lieux.length > 1 && x.lieu ? <small> · {x.lieu}</small> : null}</span>
-                      <button className="icon-btn" aria-label={`Supprimer le rendez-vous de ${heureFr(x.heure)}`} onClick={() => supprimerVisite(x)}><Trash2 size={15} /></button>
+                      <button className="icon-btn" aria-label={`Modifier le rendez-vous de ${heureFr(x.heure)}`} title="Modifier"
+                        onClick={() => setEd({ quoi: "visite", id: x.id, date: x.date, heure: h5(x.heure), lieu: x.lieu || "", recrue: x.recrue_id || "" })}><Pencil size={15} /></button>
+                      <button className="icon-btn" aria-label={`Supprimer le rendez-vous de ${heureFr(x.heure)}`} title="Supprimer" onClick={() => supprimerVisite(x)}><Trash2 size={15} /></button>
                     </li>
                   ))}
                 </ul>
@@ -665,6 +757,22 @@ function RendezVous({ rdv, recrues, say, recharger }) {
           <ul className="rdv-sessions">
             {sessions.map((x) => {
               const inscrits = recrues.filter((r) => r.psc1_session_id === x.id);
+              if (ed?.quoi === "session" && ed.id === x.id) return (
+                <li key={x.id} className="edition">
+                  <div className="rdv-edit" role="group" aria-label={`Modifier la session du ${jourFr(x.date)}`}>
+                    <label className="field"><span className="field-label">Type</span>
+                      <select className="select" {...champEd("type")}>{Object.entries(TYPES_PSC1).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                    </label>
+                    <label className="field"><span className="field-label">Date</span><input className="input" type="date" {...champEd("date")} /></label>
+                    <label className="field"><span className="field-label">Jusqu’au (facultatif)</span><input className="input" type="date" min={ed.date || undefined} {...champEd("date_fin")} /></label>
+                    <label className="field"><span className="field-label">De</span><input className="input" type="time" {...champEd("heure_debut")} /></label>
+                    <label className="field"><span className="field-label">À</span><input className="input" type="time" {...champEd("heure_fin")} /></label>
+                    <label className="field rdv-edit-large"><span className="field-label">Lieu</span><input className="input" {...champEd("lieu")} /></label>
+                    {inscrits.length > 0 && <p className="hint rdv-edit-large" style={{ margin: 0 }}>Inscrit·es : {inscrits.map(nomComplet).join(", ")}. Pour changer la session d’une personne, ouvrez son dossier.</p>}
+                    {boutonsEd(() => enregistrerSession(x, inscrits))}
+                  </div>
+                </li>
+              );
               return (
                 <li key={x.id} className={(x.date_fin || x.date) < auj ? "passe" : ""}>
                   <span className={`chip ${x.type === "recyclage" ? "brand" : "neutral"}`}>{TYPES_PSC1[x.type]}</span>
@@ -672,7 +780,9 @@ function RendezVous({ rdv, recrues, say, recharger }) {
                     <b>{libelleSession(x)}</b>{x.lieu && <span className="muted"> · {x.lieu}</span>}
                     <div className="rdv-inscrits">{inscrits.length ? `${inscrits.length} inscrit·e${inscrits.length > 1 ? "s" : ""} : ${inscrits.map(nomComplet).join(", ")}` : "Aucun·e inscrit·e"}</div>
                   </div>
-                  <button className="icon-btn" aria-label={`Supprimer la session du ${jourFr(x.date)}`} onClick={() => supprimerSession(x, inscrits)}><Trash2 size={15} /></button>
+                  <button className="icon-btn" aria-label={`Modifier la session du ${jourFr(x.date)}`} title="Modifier"
+                    onClick={() => setEd({ quoi: "session", id: x.id, type: x.type, date: x.date, date_fin: x.date_fin || "", heure_debut: h5(x.heure_debut), heure_fin: h5(x.heure_fin), lieu: x.lieu || "" })}><Pencil size={15} /></button>
+                  <button className="icon-btn" aria-label={`Supprimer la session du ${jourFr(x.date)}`} title="Supprimer" onClick={() => supprimerSession(x, inscrits)}><Trash2 size={15} /></button>
                 </li>
               );
             })}
